@@ -21,7 +21,8 @@ COPY --from=build /app/dist ./
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 
 # Default backend target (can override at runtime with BACKEND_URL env var)
-ENV BACKEND_URL=http://backend:5000
+# Point to your live backend on Render by default
+ENV BACKEND_URL=https://m-decorator-invoice.onrender.com
 
 # Copy lightweight health page
 RUN echo "ok" > /usr/share/nginx/html/healthz
