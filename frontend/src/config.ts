@@ -11,4 +11,4 @@ export const VENDOR = {
 // - Prod (build): defaults to same-origin (""), so frontend calls /api/... on the same domain
 // You can override with VITE_API_BASE if you deploy backend separately.
 const DEV = (import.meta as any)?.env?.DEV;
-export const API_BASE: string = (import.meta as any)?.env?.VITE_API_BASE || (DEV ? 'http://localhost:5000' : '');
+export const API_BASE: string =  'http://localhost:5000'

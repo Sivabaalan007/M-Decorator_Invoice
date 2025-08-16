@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import { Invoice } from '../types.js';
-import { startDoc, resolveFonts, border, header, getHeading, buildPdfFilename, footer, PAGE_BOTTOM_RESERVE } from './utils.js';
+import { startDoc, resolveFonts, border, header, getHeading, buildPdfFilename, PAGE_BOTTOM_RESERVE } from './utils.js';
 
 export function renderQuote(res: Response, invoice: Invoice) {
   const filename = buildPdfFilename(invoice);
@@ -13,7 +13,23 @@ export function renderQuote(res: Response, invoice: Invoice) {
   header(doc, fonts, getHeading(invoice.docType), invoice);
 
   const contentX = 30; const tableW = pageWidth - 60;
-  const headerY = 20 + 72 + 16 + 120 + 16; // roughly below cards
+  // Add "From" card like receipt, below header
+  const cardY = 20 + 72 + 16;
+  const cardW = tableW;
+  const cardH = 90;
+  doc.save();
+  doc.roundedRect(contentX, cardY, cardW, cardH, 10).fill('#ffffff');
+  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX, cardY, cardW, cardH, 10).stroke();
+  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('From', contentX + 12, cardY + 10);
+  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(invoice.company?.name || '-', contentX + 12, cardY + 28, { width: cardW - 24 });
+  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
+  let fy = cardY + 48;
+  if (invoice.company?.address) { doc.text(invoice.company.address, contentX + 12, fy, { width: cardW - 24 }); fy = (doc as any).y + 2; }
+  if (invoice.company?.phone)  { doc.text(`Phone: ${invoice.company.phone}`, contentX + 12, fy, { width: cardW - 24 }); fy = (doc as any).y + 2; }
+  if (invoice.company?.email)  { doc.text(`Email: ${invoice.company.email}`, contentX + 12, fy, { width: cardW - 24 }); }
+  doc.restore();
+
+  const headerY = cardY + cardH + 16; // start items below card
 
   // Group items by category parsed from "Category - Item" description
   const groups: Record<string, string[]> = {};
@@ -60,10 +76,11 @@ export function renderQuote(res: Response, invoice: Invoice) {
   Object.entries(groups).forEach(([cat, items]) => {
     // Category header bar
     if (y + 40 > pageHeight - PAGE_BOTTOM_RESERVE) { doc.addPage(); border(doc); y = 50; }
-    doc.save();
-    doc.roundedRect(contentX, y, tableW, 26, 8).fill('#eef2ff');
-    doc.fillColor('#4338ca').font(fonts.fontBold).fontSize(11);
-    doc.text(cat, contentX + 10, y + 6, { width: tableW - 20 });
+  doc.save();
+  doc.roundedRect(contentX, y, tableW, 26, 8).fill('#eef2ff');
+  doc.fillColor('#4338ca').font(fonts.fontBold).fontSize(11);
+  // Keep category header on one line to avoid implicit page flow
+  doc.text(cat, contentX + 10, y + 6, { width: tableW - 20, lineBreak: false, ellipsis: true });
     doc.restore();
     y += 32;
 
@@ -86,17 +103,34 @@ export function renderQuote(res: Response, invoice: Invoice) {
       if (zebra) { doc.save(); doc.rect(contentX, y, tableW, rowH).fill('#f9f9ff'); doc.restore(); }
       zebra = !zebra;
 
-      doc.fillColor('#111827').font(fonts.fontRegular).fontSize(10);
-      doc.text(name, itemX, y + 6, { width: typeX - itemX - 8 });
-      doc.text(type || '-', typeX, y + 6, { width: qtyX - typeX - 8 });
-      doc.text(String(qty), qtyX, y + 6, { width: contentX + tableW - qtyX - 8, align: 'right' });
+  doc.fillColor('#111827').font(fonts.fontRegular).fontSize(10);
+  // Prevent wrapping so PDFKit doesn't auto-advance page; truncate long text with ellipsis
+  doc.text(name, itemX, y + 6, { width: typeX - itemX - 8, lineBreak: false, ellipsis: true });
+  doc.text(type || '-', typeX, y + 6, { width: qtyX - typeX - 8, lineBreak: false, ellipsis: true });
+  doc.text(String(qty), qtyX, y + 6, { width: contentX + tableW - qtyX - 8, align: 'right', lineBreak: false });
       y += rowH;
     }
 
     y += 10; // space between groups
   });
 
-  // Quotes do not show totals; keep minimal.
-  footer(doc, invoice);
+  // Thank you message (use same method as receipt.ts)
+  const thankText = 'Thank you for the business!';
+  doc.save();
+  doc.fontSize(16).fillColor('#ff7fb5');
+  const tW = doc.widthOfString(thankText);
+  const lineH = (doc as any).currentLineHeight ? (doc as any).currentLineHeight() : 18;
+  // Place a bit below the last content block
+  let thankY = y + 24;
+  // Ensure it fits on the current page; otherwise, add a page and keep inside border
+  if (thankY + lineH > pageHeight - 40) {
+    doc.addPage();
+    border(doc);
+    thankY = 50; // top inside border on new page
+  }
+  const thankX = pageWidth / 2 - tW / 2;
+  doc.text(thankText, thankX, thankY, { width: tW + 2, lineBreak: false });
+  doc.restore();
+
   doc.end();
 }

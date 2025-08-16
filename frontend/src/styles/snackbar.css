@@ -48,3 +48,15 @@
 .snackbar-error { background: #991b1b; }
 .snackbar-info { background: #1f2937; }
 .snackbar-warning { background: #8a5a00; }
+
+/* Mobile: show snackbar at the top, not the bottom */
+@media (max-width: 720px) {
+  .snackbar-root {
+    top: 12px;
+    bottom: auto;
+    transform: translateY(-12px);
+  }
+  .snackbar-root.open {
+    transform: translateY(0);
+  }
+}

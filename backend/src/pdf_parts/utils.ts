@@ -512,6 +512,39 @@ export function drawReceiptTextIcon(doc: PDFKit.PDFDocument, x: number, y: numbe
   doc.restore();
 }
 
+// Message-square-quote icon (approximation of provided lucide SVG)
+export function drawMessageSquareQuoteIcon(doc: PDFKit.PDFDocument, x: number, y: number, size: number, color: string) {
+  const s = size / 24;
+  const X = (px: number) => x + px * s;
+  const Y = (py: number) => y + py * s;
+  const lw = Math.max(1, Math.floor(size / 12));
+  doc.save();
+  doc.lineWidth(lw).strokeColor(color).lineCap('round').lineJoin('round');
+  // Outer rounded rect area (message square)
+  doc.roundedRect(X(3), Y(3), 18 * s, 14 * s, 2 * s).stroke();
+  // Tail at bottom-right
+  doc.moveTo(X(16), Y(17))
+     .lineTo(X(19), Y(17))
+     .lineTo(X(21), Y(21))
+     .lineTo(X(21), Y(17))
+     .stroke();
+  // Quote marks (two small hook shapes)
+  // Left quote: roughly at (8, 13) with a small hook up to (10, 9)
+  doc.moveTo(X(8), Y(13));
+  doc.lineTo(X(10), Y(13));
+  doc.lineTo(X(10), Y(11));
+  doc.moveTo(X(10), Y(11));
+  doc.lineTo(X(8), Y(11));
+  // Right quote: at (14, 13) similar shape
+  doc.moveTo(X(14), Y(13));
+  doc.lineTo(X(16), Y(13));
+  doc.lineTo(X(16), Y(11));
+  doc.moveTo(X(16), Y(11));
+  doc.lineTo(X(14), Y(11));
+  doc.stroke();
+  doc.restore();
+}
+
 // Calendar with cog icon based on the provided lucide SVG (24x24 viewBox)
 export function drawCalendarCogIcon(doc: PDFKit.PDFDocument, x: number, y: number, size: number, color: string) {
   const s = size / 24;
@@ -769,8 +802,17 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
   // Ensure the title never wraps to the next line by giving it an explicit width >= its measured width
   const safeWidth = titleWidth + 16; // a little breathing room
   doc.fillColor('#ffffff').text(title, textX, titleY, { width: safeWidth, lineBreak: false });
+  } else if (String(invoice.docType) === 'quote') {
+    const iconSize = 24;
+    const gap = 8;
+    const textX = rightMargin - titleWidth;
+    const iconX = textX - gap - iconSize;
+    const iconY = headerY + (headerH - iconSize) / 2;
+    drawMessageSquareQuoteIcon(doc, iconX, iconY, iconSize, '#ffffff');
+    const safeWidth = titleWidth + 16;
+    doc.fillColor('#ffffff').text(title, textX, titleY, { width: safeWidth, lineBreak: false });
   } else {
-    // For non-receipt, keep simple right-aligned title
+    // For other types, keep simple right-aligned title
     doc.fillColor('#ffffff').text(title, 0, titleY, { align: 'right', width: pageWidth - 60 });
   }
   // Meta lines
@@ -792,10 +834,10 @@ export function border(doc: PDFKit.PDFDocument) {
 }
 
 export function getHeading(docType?: string) {
-  switch (docType) { case 'quote': return 'Quote'; case 'receipt': return 'Receipt'; default: return 'Invoice'; }
+  switch (docType) { case 'quote': return 'Quotation'; case 'receipt': return 'Receipt'; default: return 'Invoice'; }
 }
 export function getNumberLabel(docType?: string) {
-  switch (docType) { case 'quote': return 'Quote #'; case 'receipt': return 'Receipt #'; default: return 'Invoice #'; }
+  switch (docType) { case 'quote': return 'Quote No'; case 'receipt': return 'Receipt No'; default: return 'Invoice No'; }
 }
 export function getDateLabel(docType?: string) {
   switch (docType) { case 'quote': return 'Quote Date'; case 'receipt': return 'Receipt Date'; default: return 'Invoice Date'; }
@@ -809,22 +851,27 @@ export function footer(doc: PDFKit.PDFDocument, invoice: any) {
   const pageWidth = (doc as any).page.width as number;
   const pageHeight = (doc as any).page.height as number;
   // Place footer inside the border (border is 20px margin, so inside is at pageHeight - 40)
-  const y = pageHeight - 50; // 10px from the bottom border
+  // We'll clamp the baseline so text never overflows and never forces a new page.
+  const yBase = pageHeight - 50; // target ~10px above bottom border
   const centerX = pageWidth / 2;
 
   const text = 'Thank you for business!';
   doc.save();
   // Save current cursor position to restore after drawing footer
   const currentY = (doc as any).y;
-  
+
   doc.fontSize(10).fillColor('#6b7280');
   const textW = doc.widthOfString(text);
+  const lineH = (doc as any).currentLineHeight ? (doc as any).currentLineHeight() : 12;
+  // Keep inside bottom border (20px) and ensure full line fits without page break
+  const maxBaseline = pageHeight - 40 - lineH; // bottom border top minus line height
+  const y = Math.min(yBase, maxBaseline);
   const textX = centerX - textW / 2;
-  
+
   // Set cursor to footer position manually and draw without flowing text
   (doc as any).y = y;
   doc.text(text, textX, y, { width: textW + 2, lineBreak: false, continued: false });
-  
+
   // Restore original cursor position so footer doesn't affect document flow
   (doc as any).y = currentY;
   doc.restore();

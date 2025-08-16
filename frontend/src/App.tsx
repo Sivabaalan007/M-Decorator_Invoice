@@ -132,8 +132,20 @@ export default function App() {
     // Also refresh on doc type change if empty (numbers are not shown/edited)
   }, [docType]);
 
+  // Reentrancy guard for very fast double-taps on mobile
+  const [submitting, setSubmitting] = useState(false);
   const onSubmit = async (data: InvoiceForm) => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
+      // Detect platform upfront and, for iOS Safari, open a placeholder tab immediately
+      // so it's created within the original user gesture. We'll navigate it later.
+      const isIOS = /iP(ad|hone|od)/i.test(navigator.userAgent);
+      const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+      const popupRef = (isIOS && isSafari) ? window.open('', '_blank') : null;
+      if (popupRef) {
+        try { popupRef.document.title = 'Preparing PDF…'; popupRef.document.body.innerHTML = '<p style="font:14px system-ui;margin:16px">Preparing PDF…</p>'; } catch {}
+      }
       // Guard: For receipts, Received Date is mandatory; do not call API if missing
       if ((data.docType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
         showSnack('Please select the Received Date before generating the receipt.', 'error');
@@ -159,20 +171,49 @@ export default function App() {
       }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
   // Prefer server filename from Content-Disposition
   const cd = res.headers.get('Content-Disposition') || '';
   const m = /filename="?([^";]+)"?/i.exec(cd);
   const serverName = m ? m[1] : undefined;
   const prefix = getDocPrefix(payload.docType);
   const normalizedNo = (payload.invoiceNumber || 'download').replace(/-tn$/i, '-TN');
-  a.download = serverName || `${prefix}-${normalizedNo}.pdf`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const filename = serverName || `${prefix}-${normalizedNo}.pdf`;
+
+  // iOS Safari has limitations with the download attribute + Blob URLs.
+  // Strategy:
+  // - On iOS, open a new tab immediately (keeps user gesture), then set its location to the Blob URL.
+  // - Elsewhere, append an <a> with download attribute to DOM, click, then revoke after a short delay.
+  if (isIOS && isSafari) {
+    if (popupRef) {
+      // Navigate already-opened tab to the PDF
+      popupRef.location.href = url; // opens PDF viewer on iOS
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } else {
+      // Fallback if popup blocked: try without new tab
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    }
+  } else {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener noreferrer';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
   showSnack('PDF downloaded successfully.', 'success');
     } catch (err: any) {
   showSnack('Failed to generate PDF. ' + (err?.message || 'Please try again.'), 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -431,7 +472,7 @@ export default function App() {
   {/* Notes removed per request */}
 
         <div className="actions">
-          <button type="submit" disabled={isSubmitting}>Generate PDF</button>
+          <button type="submit" disabled={isSubmitting || submitting}>Generate PDF</button>
         </div>
       </form>
   </div>

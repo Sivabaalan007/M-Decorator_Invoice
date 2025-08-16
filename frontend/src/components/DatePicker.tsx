@@ -58,12 +58,23 @@ export default function DatePicker({ value, onChange, placeholder='dd/mm/yyyy', 
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
+    const onAnyDown = (e: Event) => {
       if (!wrapRef.current) return;
-      if (!wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node | null;
+      if (target && !wrapRef.current.contains(target)) {
+        setOpen(false);
+      }
     };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
+    // Use pointerdown so it also works on touch + pen, with mouse fallback
+    document.addEventListener('pointerdown', onAnyDown);
+    document.addEventListener('mousedown', onAnyDown);
+    // Some older mobile UAs only dispatch touchstart; mark passive to avoid scroll blocking
+    document.addEventListener('touchstart', onAnyDown, { passive: true } as any);
+    return () => {
+      document.removeEventListener('pointerdown', onAnyDown);
+      document.removeEventListener('mousedown', onAnyDown);
+      document.removeEventListener('touchstart', onAnyDown as any);
+    };
   }, []);
 
   useEffect(() => {
