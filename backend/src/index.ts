@@ -20,7 +20,8 @@ const swaggerDefinition = {
     version: '1.0.0',
     description: 'API for generating invoice PDFs',
   },
-  servers: [{ url: `http://localhost:${PORT}` }],
+  // Use a relative server URL so the docs work on any host (Render, localhost, etc.)
+  servers: [{ url: '/' }],
   tags: [
     { name: 'Health', description: 'Service health' },
     { name: 'PDF', description: 'PDF generation' },
@@ -140,6 +141,11 @@ const swaggerDefinition = {
 const swaggerSpec = swaggerJSDoc({ definition: swaggerDefinition as any, apis: [] });
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs.json', (_req: Request, res: Response) => { res.json(swaggerSpec); });
+
+// Friendly root: redirect to API docs instead of "Cannot GET /"
+app.get('/', (_req: Request, res: Response) => {
+  res.redirect('/api-docs');
+});
 
 app.get('/health', (_req: Request, res: Response) => {
   res.json({ ok: true, uptime: process.uptime() });
