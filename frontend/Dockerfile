@@ -1,14 +1,13 @@
-# Frontend Dockerfile (Vite build + Nginx static)
+# Frontend Dockerfile (build context: frontend/)
 FROM node:20-alpine AS build
 WORKDIR /app
 
 # Install deps
-COPY package.json ./root-package.json
-COPY frontend/package.json ./package.json
+COPY package.json package-lock.json* ./
 RUN npm install --production=false
 
 # Copy source and build
-COPY frontend/ ./
+COPY . .
 RUN npm run build
 
 # Runtime (Nginx)
@@ -19,7 +18,7 @@ WORKDIR /usr/share/nginx/html
 COPY --from=build /app/dist ./
 
 # Nginx config with templated backend URL for /api proxy
-COPY frontend/deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 
 # Default backend target (can override at runtime with BACKEND_URL env var)
 ENV BACKEND_URL=http://backend:5000

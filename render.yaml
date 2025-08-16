@@ -22,6 +22,7 @@ services:
     plan: free
     autoDeploy: true
     dockerfilePath: backend/Dockerfile
+  healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production

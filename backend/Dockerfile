@@ -1,14 +1,16 @@
-# Backend Dockerfile (Node + Express + PDFKit)
-FROM node:20-alpine AS base
+# Backend Dockerfile (build context: backend/)
+FROM node:20-alpine AS build
 WORKDIR /app
 
-# Install dependencies
-COPY package.json ./root-package.json
-COPY backend/package.json ./package.json
+# Install deps
+COPY package.json package-lock.json* ./
 RUN npm install --production=false
 
 # Copy source
-COPY backend/ ./
+COPY tsconfig.json ./tsconfig.json
+COPY src ./src
+COPY assets ./assets
+COPY .env.example ./
 
 # Build TypeScript
 RUN npm run build
@@ -17,14 +19,15 @@ RUN npm run build
 FROM node:20-alpine
 WORKDIR /app
 
-# Copy only what's needed to run
-COPY --from=base /app/package.json ./package.json
-COPY --from=base /app/node_modules ./node_modules
-COPY --from=base /app/dist ./dist
-COPY --from=base /app/assets ./assets
-
 ENV NODE_ENV=production
-ENV PORT=5000
+
+# Copy only what's needed to run
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/assets ./assets
+
+# Render will set PORT; app already reads process.env.PORT
 EXPOSE 5000
 
 CMD ["node", "dist/index.js"]
