@@ -1,0 +1,30 @@
+.date-field .date-button{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:#7a234b;padding:4px;border-radius:8px;cursor:pointer}
+.date-field .date-button:hover{background:rgba(122,35,75,0.06)}
+.datepicker-popover{position:absolute;top:calc(100% + 0.5rem);left:0;margin:0;border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:var(--shadow);padding:0.625rem;z-index:1000;box-sizing:border-box;width:100%;max-width:min(90vw, 24rem)}
+.datepicker-popover::backdrop{background:transparent}
+.dp-head{display:flex;align-items:center;justify-content:space-between;padding:4px 6px}
+.dp-head .title{font-weight:600;color:#7a234b}
+.dp-head .nav{background:transparent;border:1px solid var(--border);border-radius:8px;padding:4px 8px;cursor:pointer}
+.dp-grid{display:grid;grid-template-columns:repeat(7,var(--dp-cell));gap:clamp(0.25rem, 1vw, 0.5rem);padding:clamp(0.5rem, 1.5vw, 0.75rem);justify-content:center;justify-items:center}
+.dp-grid .dow{font-size:0.85rem;color:var(--muted);text-align:center}
+.dp-grid .cell{height:var(--dp-cell);width:var(--dp-cell);display:grid;place-items:center;border-radius:0.5rem;border:1px solid transparent;background:#fff;color:#374151;padding:0}
+.dp-grid .cell:hover{background:linear-gradient(135deg, rgba(255,126,179,.08), rgba(255,209,102,.08))}
+.dp-grid .cell.out{color:#9ca3af}
+.dp-grid .cell.disabled{opacity:.45;cursor:not-allowed}
+.dp-grid .cell.selected{background:linear-gradient(135deg, var(--accent), var(--accent-2));color:#4a044e;font-weight:600}
+.dp-footer{display:flex;align-items:center;gap:8px;padding:4px 6px}
+.dp-footer .link{background:transparent;border:0;color:#7a234b;cursor:pointer}
+.date-field.open{z-index:1001}
+.label-icon{display:inline-flex;align-items:center;gap:8px;font-size:var(--label-font-size);color:var(--muted)}
+.label-icon svg{color:#7a234b}
+
+@media (max-width: 720px){
+  /* Datepicker: make grid fluid */
+  .dp-grid{grid-template-columns:repeat(7, var(--dp-cell))}
+}
+
+@media (max-width: 480px){
+  /* Datepicker under input; responsive spacing */
+  .datepicker-popover{position:absolute;left:0;right:auto;top:calc(100% + 0.375rem);transform:none;width:100%;max-width:100%;max-height:60vh;overflow:auto;padding:0.5rem}
+  .dp-grid{grid-template-columns:repeat(7, var(--dp-cell));gap:clamp(0.25rem, 1.5vw, 0.5rem);justify-content:center;justify-items:center}
+}

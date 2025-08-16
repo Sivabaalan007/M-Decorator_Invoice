@@ -1,0 +1,26 @@
+:root{
+  /* Dynamic variables are set at runtime based on month via App.tsx */
+  --bg: linear-gradient(135deg, #fff5f8 0%, #fffdf2 100%);
+  --fg:#3b3b3b;
+  --muted:#6b7280;
+  --card: rgba(255,255,255,0.92);
+  --accent:#ff7eb3;
+  --accent-2:#ffd166;
+  --accent-3:#7bdff2;
+  --danger:#ef4444;
+  --border:#f3d5e6;
+  --input:#ffffff;
+  --shadow: 0 10px 30px rgba(255, 126, 179, 0.18), 0 6px 18px rgba(0,0,0,0.08);
+  /* Typography & sizing */
+  --base-font-size: 16px;           /* comfortable base size */
+  --label-font-size: 13.5px;        /* field label size */
+  --input-font-size: clamp(0.9rem, 2.6vw, 0.95rem); /* input & segmented text */
+  --h2-font-size: 19px;             /* section heading */
+  --control-h: 52px;                /* unified control height */
+  --radius: 12px;
+  /* Responsive sizing variables */
+  --dp-cell: clamp(1.4rem, 4.5vw, 2rem);   /* calendar day size */
+  --tab-font: clamp(0.78rem, 1.6vw, 0.95rem);
+  --tab-pad-y: clamp(0.35rem, 1vw, 0.5rem);
+  --tab-pad-x: clamp(0.6rem, 2vw, 1rem);
+}

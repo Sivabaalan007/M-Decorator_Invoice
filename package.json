@@ -1,0 +1,23 @@
+{
+  "name": "m-decorator_invoice",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Full-stack TypeScript app: React + Vite frontend and Express backend for generating invoice PDFs.",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "start": "npm run start -w backend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "clean": "rimraf backend/dist frontend/dist",
+    "lint": "echo No linter configured yet",
+    "format": "echo No formatter configured yet"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "rimraf": "^5.0.10"
+  }
+}
