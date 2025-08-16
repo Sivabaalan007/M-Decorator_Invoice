@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import type { Invoice, DocType } from './types';
 import { VENDOR, API_BASE } from './config';
 import DatePicker from './components/DatePicker';
 import DecoratorTemplate from './components/DecoratorTemplateCompact';
+import Snackbar from './components/Snackbar';
 const logo = (import.meta as any)?.env?.BASE_URL ? ((import.meta as any).env.BASE_URL + 'mlogo.png') : '/mlogo.png';
 
 type InvoiceForm = Invoice;
@@ -76,8 +77,18 @@ export default function App() {
   useEffect(() => {
     applyMonthlyTheme();
   }, []);
-  const { register, handleSubmit, control, watch, setValue, formState: { errors, isSubmitting } } = useForm<InvoiceForm>({ defaultValues });
+  const { register, handleSubmit, control, watch, setValue, setFocus, formState: { errors, isSubmitting } } = useForm<InvoiceForm>({ defaultValues });
   const { fields, append, remove } = useFieldArray({ control, name: 'items' });
+
+  // Snackbar state
+  const [snackOpen, setSnackOpen] = useState(false);
+  const [snackMsg, setSnackMsg] = useState('');
+  const [snackVariant, setSnackVariant] = useState<'success' | 'error' | 'info' | 'warning'>('info');
+  const showSnack = (message: string, variant: 'success' | 'error' | 'info' | 'warning' = 'info') => {
+    setSnackMsg(message);
+    setSnackVariant(variant);
+    setSnackOpen(true);
+  };
 
   const items = watch('items');
   const docType = watch('docType') as DocType | undefined;
@@ -123,6 +134,12 @@ export default function App() {
 
   const onSubmit = async (data: InvoiceForm) => {
     try {
+      // Guard: For receipts, Received Date is mandatory; do not call API if missing
+      if ((data.docType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
+        showSnack('Please select the Received Date before generating the receipt.', 'error');
+        try { setFocus('payment.date' as any); } catch {}
+        return;
+      }
   let invNo = data.invoiceNumber || generateDocNumber();
   invNo = invNo.replace(/-tn$/i, '-TN');
   const payload: InvoiceForm = { ...data, invoiceNumber: invNo };
@@ -136,7 +153,8 @@ export default function App() {
       });
       if (!res.ok) {
         const text = await res.text();
-        alert(`Server error: ${res.status} - ${text}`);
+        // Avoid native alert; show inline error
+        showSnack(`Failed to generate PDF (${res.status}). ${text || 'Please try again.'}`, 'error');
         return;
       }
   const blob = await res.blob();
@@ -150,11 +168,41 @@ export default function App() {
   const prefix = getDocPrefix(payload.docType);
   const normalizedNo = (payload.invoiceNumber || 'download').replace(/-tn$/i, '-TN');
   a.download = serverName || `${prefix}-${normalizedNo}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
+  a.click();
+  URL.revokeObjectURL(url);
+  showSnack('PDF downloaded successfully.', 'success');
     } catch (err: any) {
-      alert('Failed to generate PDF: ' + (err?.message || String(err)));
+  showSnack('Failed to generate PDF. ' + (err?.message || 'Please try again.'), 'error');
     }
+  };
+
+  // Show a concise popup message if required fields are missing
+  const onInvalid = (errs: any) => {
+    // Figure out the first field to focus
+    if (errs?.client?.name) {
+      setFocus('client.name');
+    } else if (Array.isArray(errs?.items) && errs.items[0]?.description) {
+      setFocus('items.0.description');
+    } else if (errs?.invoiceDate) {
+      setFocus('invoiceDate' as any);
+    } else if (docType === 'receipt' && errs?.payment?.date) {
+      setFocus('payment.date' as any);
+    }
+
+    // Build a human readable list of missing fields
+    const missing: string[] = [];
+  if (errs?.client?.name) { missing.push('Client name'); }
+  if (errs?.invoiceDate) { missing.push('Invoice date'); }
+  if (docType === 'receipt' && errs?.payment?.date) { missing.push('Received date'); }
+    if (Array.isArray(errs?.items)) {
+      const hasDescErr = errs.items.some((e: any) => e?.description);
+      if (hasDescErr) missing.push('at least one Line item description');
+    }
+
+    const msg = missing.length
+      ? `Please fill required fields: ${missing.join(', ')}.`
+      : 'Please fill the required fields before generating the PDF.';
+    showSnack(msg, 'error');
   };
 
   const applyDecoratorTemplate = (templateItems: { description: string; quantity: number; unitPrice: number }[]) => {
@@ -163,6 +211,7 @@ export default function App() {
   };
 
   return (
+    <>
     <div className="container">
       <div className="brand">
         <div className="brand-left">
@@ -197,7 +246,7 @@ export default function App() {
           </button>
         ))}
       </div>
-  <form onSubmit={handleSubmit(onSubmit)}>
+  <form onSubmit={handleSubmit(onSubmit, onInvalid)}>
         {/* Hidden doc number; autogenerated and not shown/editable */}
         <input type="hidden" {...register('invoiceNumber')} />
         {/* Hidden company fields to include in payload without occupying UI space */}
@@ -320,10 +369,12 @@ export default function App() {
                 <Controller
                   name="payment.date"
                   control={control}
+                  rules={{ required: docType === 'receipt' ? 'Received date is required' : false as any }}
                   render={({ field }) => (
                     <DatePicker value={field.value as any} onChange={field.onChange} />
                   )}
                 />
+                {errors.payment?.date && <small>{String(errors.payment.date.message || 'Required')}</small>}
               </label>
               <label>
                 <span className="label-icon"><IconCash/> <span>Method</span></span>
@@ -351,7 +402,16 @@ export default function App() {
                 <input className="desc" placeholder="Description" {...register(`items.${idx}.description`, { required: 'Description is required' })} />
                 <input className="qty" type="number" min={0} step={1} {...register(`items.${idx}.quantity`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })} />
                 <input className="price" type="number" min={0} step={0.01} {...register(`items.${idx}.unitPrice`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })} />
-                <button type="button" className="danger" onClick={() => remove(idx)} disabled={fields.length === 1}>Remove</button>
+                <button
+                  type="button"
+                  className="danger row-remove-btn"
+                  title="Remove item"
+                  aria-label="Remove item"
+                  onClick={() => remove(idx)}
+                  disabled={fields.length === 1}
+                >
+                  ✕
+                </button>
               </div>
             ))}
             <button type="button" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>+ Add Item</button>
@@ -374,7 +434,9 @@ export default function App() {
           <button type="submit" disabled={isSubmitting}>Generate PDF</button>
         </div>
       </form>
-    </div>
+  </div>
+  <Snackbar open={snackOpen} message={snackMsg} variant={snackVariant} onClose={() => setSnackOpen(false)} />
+  </>
   );
 }
 

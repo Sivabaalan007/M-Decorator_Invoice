@@ -170,6 +170,8 @@
   .template-content { padding: 12px 16px; max-height: 300px; }
   .template-footer { padding: 12px 16px; flex-direction: column; gap: 12px; align-items: stretch; }
   .apply-template-btn { width: 100%; }
+  .template-actions { flex-wrap: wrap; gap: 6px; }
+  .toggle-all-btn { padding: 6px 10px; font-size: 12px; }
   .category-items { padding-left: 16px; }
   .category-table { padding: 8px 0 0 16px; }
   .items-table { font-size: 13px; }
@@ -203,4 +205,29 @@
   .editable-segments { gap: 1px; }
   .editable-segment { font-size: 11px; padding: 1px 3px; min-width: 20px; }
   .category-table { padding: 4px 0 0 8px; overflow-x: auto; }
+}
+
+/* Mobile-first compaction for category header/action buttons */
+@media (max-width: 720px) {
+  /* Keep header in a row but allow wrapping; avoid tall stacked buttons */
+  .category-header { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .category-header .category-toggle,
+  .category-header .category-select-btn { height: 34px; padding: 0 10px; border-radius: 8px; width: auto; min-width: 0; }
+  .category-select-btn { min-width: 0; padding: 6px 10px; font-size: 12px; box-shadow: none; background: #eef2ff; color: #1e3a8a; border: 1px solid #c7d2fe; }
+  .category-select-btn:hover { background: #e0e7ff; transform: none; }
+  .category-select-btn.danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; box-shadow: none; }
+  .category-select-btn.danger:hover { background: #fecaca; }
+  /* Place actions inline after the toggle, let toggle grow */
+  .drag-handle { order: 0; font-size: 18px; line-height: 1; background: transparent !important; border: 0 !important; padding: 0 4px !important; cursor: grab; }
+  .category-toggle { order: 1; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+  .category-tools { order: 2; display: inline-flex; gap: 6px; margin-left: auto; }
+  .category-header > .category-select-btn { order: 2; }
+}
+
+@media (max-width: 480px) {
+  /* Even more compact on very small phones */
+  .category-header { gap: 4px; }
+  .category-header .category-toggle,
+  .category-header .category-select-btn { height: 32px; padding: 0 8px; }
+  .category-select-btn { font-size: 11px; }
 }

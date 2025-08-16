@@ -44,3 +44,42 @@
   .decorator-table th, .decorator-table td { padding: 3px 2px; }
   .compact-checkbox { width: 12px !important; height: 12px !important; min-height: 12px !important; }
 }
+/* Compact row delete button in the table */
+.row-delete-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+
+@media (max-width: 720px) {
+  .row-delete-btn { width: 28px; height: 28px; font-size: 14px; }
+}
+
+@media (max-width: 480px) {
+  .row-delete-btn { width: 26px; height: 26px; font-size: 13px; }
+}
+
+/* Make drag handle more touch-friendly on mobile */
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none; /* prevent scroll from hijacking drag */
+}
+
+@media (max-width: 480px) {
+  .drag-handle { min-width: 26px; height: 26px; }
+}

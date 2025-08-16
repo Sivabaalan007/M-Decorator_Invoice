@@ -1,0 +1,50 @@
+.snackbar-root {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none; /* let clicks pass except on the snackbar itself */
+  z-index: 9999;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.snackbar-root.open {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.snackbar {
+  font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, 'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji';
+  background: #111;
+  color: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow, 0 6px 16px rgba(0,0,0,0.2));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  max-width: min(90vw, 560px);
+}
+
+.snackbar .snackbar-icon { opacity: 0.9; }
+.snackbar .snackbar-message { white-space: pre-line; }
+.snackbar .snackbar-close {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  margin-left: 4px;
+}
+
+.snackbar-success { background: #05603a; }
+.snackbar-error { background: #991b1b; }
+.snackbar-info { background: #1f2937; }
+.snackbar-warning { background: #8a5a00; }

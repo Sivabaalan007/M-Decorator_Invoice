@@ -4,7 +4,9 @@ import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } 
 import { CSS } from '@dnd-kit/utilities';
 
 // Sortable item wrapper for each category row (module scope)
-function SortableCategory({ id, children }: { id: string; children: (args: { listeners: any }) => React.ReactNode }) {
+type SortableCategoryProps = Readonly<{ id: string; children: (args: { listeners: any }) => React.ReactNode }>
+function SortableCategory(props: SortableCategoryProps) {
+  const { id, children } = props;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -50,8 +52,8 @@ interface EditableCellProps {
   setEditingCell: (cell: { rowId: string; field: string } | null) => void;
   updateCellValue: (rowId: string, field: string, value: string) => void;
 }
-
-function EditableCell({ value, rowId, field, placeholder = "", type = "text", suffix = "", options, editingCell, setEditingCell, updateCellValue }: EditableCellProps) {
+function EditableCell(props: Readonly<EditableCellProps>) {
+  const { value, rowId, field, placeholder = "", type = "text", suffix = "", options, editingCell, setEditingCell, updateCellValue } = props;
   const isEditing = editingCell?.rowId === rowId && editingCell?.field === field;
 
   if (isEditing) {
@@ -239,7 +241,8 @@ const rawData = [
   { category: "Wedding", name: "Vinayagar Garland" },
 ];
 
-export default function DecoratorTemplate({ onApplyTemplate }: DecoratorTemplateProps) {
+export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps>) {
+  const { onApplyTemplate } = props;
   const [showTemplate, setShowTemplate] = useState(false);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editingCell, setEditingCell] = useState<{
@@ -250,8 +253,15 @@ export default function DecoratorTemplate({ onApplyTemplate }: DecoratorTemplate
   // Track categories in an ordered list so we can re-arrange them
   const [categories, setCategories] = useState<string[]>(() => Array.from(new Set(rawData.map(r => r.category))));
   // dnd-kit sensors for mouse/touch/keyboard
+  // Sensors: on mobile, prefer a small press delay instead of movement distance
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        // A short press helps avoid scroll/tap conflicts on touch devices
+        delay: 120,
+        tolerance: 5,
+      },
+    }),
     useSensor(KeyboardSensor)
   );
   const sortableItems = useMemo(() => categories, [categories]);
@@ -608,10 +618,10 @@ export default function DecoratorTemplate({ onApplyTemplate }: DecoratorTemplate
                               updateCellValue={updateCellValue}
                             />
                           </td>
-                          <td style={{ textAlign: 'center' }}>
+              <td style={{ textAlign: 'center' }}>
                             <button
                               type="button"
-                              className="danger"
+                className="danger row-delete-btn"
                               onClick={getRowDeleteHandler(row.id)}
                               title="Delete item"
                             >

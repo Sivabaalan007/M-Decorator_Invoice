@@ -127,6 +127,24 @@ button{
 button:hover{transform: translateY(-1px)}
 button:active{transform: translateY(0)}
 button.danger{background: linear-gradient(135deg, #ff6b6b, #ff8e8e); color:#fff; box-shadow: 0 6px 12px rgba(239,68,68,.25)}
+/* Compact danger buttons used as icon-only delete controls */
+.row-remove-btn{
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+}
+@media (max-width: 720px){
+  .row-remove-btn{ width: 32px; height: 32px; font-size: 16px; }
+}
+@media (max-width: 480px){
+  .row-remove-btn{ width: 30px; height: 30px; font-size: 15px; }
+}
 
 .actions{display:flex;justify-content:flex-end}
 .totals{display:flex;justify-content:flex-end}
@@ -151,16 +169,36 @@ button.danger{background: linear-gradient(135deg, #ff6b6b, #ff8e8e); color:#fff;
   input, textarea{min-height: calc(var(--control-h) - 2px)}
 }
 
-/* Stack line items earlier to avoid overflow on many phones */
+/* Mobile layout: compact two-line line item
+   Line 1: Description + small remove icon at end
+   Line 2: Qty | Price | remove (same column for alignment) */
 @media (max-width: 640px){
-  .row{grid-template-columns:1fr}
-  .qty,.price{grid-column:1}
+  .row{
+    grid-template-columns: 1fr 1fr auto;
+    grid-template-areas:
+      'desc desc remove'
+      'qty  price remove';
+    gap: 8px;
+    align-items: center;
+  }
+  .row .desc{ grid-area: desc; }
+  .row .qty{ grid-area: qty; }
+  .row .price{ grid-area: price; }
+  .row .row-remove-btn{ grid-area: remove; justify-self: end; align-self: center; }
+  /* Tighten numeric fields */
+  .row .qty, .row .price{ min-width: 0; text-align: center; }
 }
 
 @media (max-width: 480px){
   :root{--control-h:48px;--h2-font-size:18px}
-  .row{grid-template-columns:1fr}
-  .qty,.price{grid-column:1}
+  .row{
+    grid-template-columns: 1fr 1fr auto;
+    grid-template-areas:
+      'desc desc remove'
+      'qty  price remove';
+    gap: 6px;
+  }
+  .row .row-remove-btn{ width: 28px; height: 28px; font-size: 15px; }
   .actions{justify-content:stretch}
   .actions button{width:100%}
 }
