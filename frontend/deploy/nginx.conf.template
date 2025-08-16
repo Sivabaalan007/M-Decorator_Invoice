@@ -6,6 +6,9 @@ server {
   root   /usr/share/nginx/html;
   index  index.html;
 
+  # Resolve dynamic upstream hostnames when using variables in proxy_pass
+  resolver 1.1.1.1 8.8.8.8 ipv6=off valid=300s;
+
   # Health check
   location = /healthz {
     add_header Content-Type text/plain;
@@ -14,7 +17,9 @@ server {
 
   # Proxy API to backend service
   location /api/ {
-  proxy_pass ${BACKEND_URL}/api/;
+    # Use a variable to avoid concatenation issues and preserve full request URI
+    set $backend_origin ${BACKEND_URL};
+    proxy_pass $backend_origin;
   proxy_http_version 1.1;
   proxy_set_header Connection "";
   proxy_ssl_server_name on;
