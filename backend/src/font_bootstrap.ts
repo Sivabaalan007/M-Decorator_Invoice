@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
-const IS_SERVERLESS = !!process.env.VERCEL || !!process.env.NOW_REGION || !!process.env.AWS_REGION;
-// Vercel/Serverless FS is read-only except /tmp – use it for ephemeral font downloads
+const IS_SERVERLESS = !!process.env.AWS_REGION || !!process.env.GCP_PROJECT || !!process.env.AZURE_REGION;
+// In serverless/container platforms with read-only FS, use /tmp for ephemeral font downloads
 const CACHE_DIR = IS_SERVERLESS ? path.join('/tmp', 'fonts-cache') : path.resolve(process.cwd(), 'backend/.cache/fonts');
 
 async function ensureDir(dir: string) {

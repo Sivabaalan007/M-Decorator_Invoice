@@ -36,27 +36,21 @@ npm run dev
 - Backend: 5000
 - Frontend: 5173
 
-## Deploying to Vercel
+## Deploying to Render
 
-This repo is configured to deploy both frontend and backend on Vercel:
+This repo is configured to deploy both frontend and backend on Render using Docker via `render.yaml`.
 
-- Frontend: built with Vite and served statically.
-- Backend: serverless API under `backend/api/*` with endpoints like `/api/generate-pdf`.
+- Frontend: Vite build served by Nginx (Dockerfile in `frontend/`). Nginx proxies `/api/*` to your backend using the `BACKEND_URL` env var.
+- Backend: Express server (Dockerfile in `backend/`). Exposes `/health` and `/api/generate-pdf`.
 
 Steps:
 
 1. Push the repo to GitHub.
-2. In Vercel, import the project.
-3. Framework preset: Other. Root is the repo root.
-4. Environment variables (Project Settings → Environment Variables):
-	- `VITE_API_BASE` → set to your Vercel URL, e.g. `https://<your-project>.vercel.app`
-	- Optional for logo tweak: `MD_LOGO`, `MD_LOGO_ZOOM`, `MD_LOGO_BIAS`
-5. Deploy.
+2. In Render, create a Blueprint from this repository. Render will detect `render.yaml` and provision both services.
+3. After the backend is live, Render will inject the backend URL into the frontend via the `BACKEND_URL` env var defined in `render.yaml`.
+4. Deploy.
 
-The `vercel.json` routes `/api/*` to serverless functions in `backend/api`. Frontend is served from `frontend/dist`.
-
-Local dev: run `npm run dev` at repo root. Set `frontend/.env` with `VITE_API_BASE=http://localhost:5000`.
-If you need to change ports, update the code or Vite config accordingly.
+Local dev: run `npm run dev` at repo root. The frontend proxies to the backend using the Nginx config in the container at deploy time; in dev, the frontend calls the backend URL you configure in your code or `.env`.
 
 ## Notes
 
