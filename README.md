@@ -36,6 +36,26 @@ npm run dev
 - Backend: 5000
 - Frontend: 5173
 
+## Deploying to Vercel
+
+This repo is configured to deploy both frontend and backend on Vercel:
+
+- Frontend: built with Vite and served statically.
+- Backend: serverless API under `backend/api/*` with endpoints like `/api/generate-pdf`.
+
+Steps:
+
+1. Push the repo to GitHub.
+2. In Vercel, import the project.
+3. Framework preset: Other. Root is the repo root.
+4. Environment variables (Project Settings → Environment Variables):
+	- `VITE_API_BASE` → set to your Vercel URL, e.g. `https://<your-project>.vercel.app`
+	- Optional for logo tweak: `MD_LOGO`, `MD_LOGO_ZOOM`, `MD_LOGO_BIAS`
+5. Deploy.
+
+The `vercel.json` routes `/api/*` to serverless functions in `backend/api`. Frontend is served from `frontend/dist`.
+
+Local dev: run `npm run dev` at repo root. Set `frontend/.env` with `VITE_API_BASE=http://localhost:5000`.
 If you need to change ports, update the code or Vite config accordingly.
 
 ## Notes

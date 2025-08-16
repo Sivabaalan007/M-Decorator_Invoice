@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import type { Invoice, DocType } from './types';
-import { VENDOR } from './config';
+import { VENDOR, API_BASE } from './config';
 import DatePicker from './components/DatePicker';
 import DecoratorTemplate from './components/DecoratorTemplateCompact';
 const logo = '/mlogo.png';
@@ -129,7 +129,7 @@ export default function App() {
       if ((payload as any).payment && typeof (payload as any).payment.amount !== 'number') {
         (payload as any).payment.amount = Number((payload as any).payment.amount || 0);
       }
-      const res = await fetch('http://localhost:5000/api/generate-pdf', {
+  const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

@@ -5,3 +5,10 @@ export const VENDOR = {
   phone: '9841732896',
   email: 'mdecorater001@gmail.com',
 };
+
+// API base URL
+// - Dev (vite): defaults to http://localhost:5000
+// - Prod (build): defaults to same-origin (""), so frontend calls /api/... on the same domain
+// You can override with VITE_API_BASE if you deploy backend separately.
+const DEV = (import.meta as any)?.env?.DEV;
+export const API_BASE: string = (import.meta as any)?.env?.VITE_API_BASE || (DEV ? 'http://localhost:5000' : '');
