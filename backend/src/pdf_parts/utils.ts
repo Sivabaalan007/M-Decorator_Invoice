@@ -97,13 +97,21 @@ const roots = [
   // Extra hops for dist to project root: backend/dist/pdf_parts -> ../../../../ -> repo root
   path.resolve(__dirnameSafe, '../../../..'),
 ];
+// Where to look for bitmap icons (PNG/JPG/WEBP). We include both the conventional
+// icons subfolders and the plain assets roots because some repos place mlogo.png
+// directly under backend/assets or assets/.
 const defaultIconDirs = Array.from(new Set(
   roots.flatMap((r) => [
+    // Common icon subfolders
     path.join(r, 'backend/assets/icons'),
     path.join(r, 'assets/icons'),
     path.join(r, 'public/icons'),
-    path.join(r, 'frontend/public'),
     path.join(r, 'icons'),
+    // Plain assets roots (so backend/assets/mlogo.png is found in prod)
+    path.join(r, 'backend/assets'),
+    path.join(r, 'assets'),
+    // Frontend public as a last resort (useful in dev/monorepo)
+    path.join(r, 'frontend/public'),
   ])
 ));
 const iconCache = new Map<string, string>();
