@@ -4,7 +4,7 @@ import type { Invoice, DocType } from './types';
 import { VENDOR, API_BASE } from './config';
 import DatePicker from './components/DatePicker';
 import DecoratorTemplate from './components/DecoratorTemplateCompact';
-const logo = '/mlogo.png';
+const logo = (import.meta as any)?.env?.BASE_URL ? ((import.meta as any).env.BASE_URL + 'mlogo.png') : '/mlogo.png';
 
 type InvoiceForm = Invoice;
 

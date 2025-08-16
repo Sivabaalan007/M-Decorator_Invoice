@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: mdecorator-frontend
+    env: docker
+    region: oregon
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /healthz
+    dockerfilePath: frontend/Dockerfile
+    envVars:
+      - key: BACKEND_URL
+        fromService:
+          name: mdecorator-backend
+          type: web
+          property: url
+    # Inject full http://host URL at runtime via start command (Render supports container command override if needed)
+
+  - type: web
+    name: mdecorator-backend
+    env: docker
+    region: oregon
+    plan: free
+    autoDeploy: true
+    dockerfilePath: backend/Dockerfile
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
