@@ -3,7 +3,7 @@
 # and proxies /api/* and /health to those functions so the frontend can call them.
 
 [build]
-  command = "npm ci && npm run build -w backend"
+  command = "npm install --no-audit --no-fund && npm run build -w backend"
   publish = "backend/dist" # not used by functions, but required field
   functions = "backend/netlify/functions"
 
