@@ -6,14 +6,20 @@ export const VENDOR = {
   email: 'mdecorater001@gmail.com',
 };
 
-// API base URL
-// - Dev (vite): defaults to http://localhost:5000
-// - Prod (build): defaults to same-origin (""), so frontend calls /api/... on the same domain
-// - You can override with VITE_API_BASE when backend is a separate site (recommended).
+// API base URL selection
+// Priority: VITE_API_BASE (if provided) -> runtime hostname check (localhost -> http://localhost:5000, else -> prod API)
 const DEV = (import.meta as any)?.env?.DEV;
 const rawEnv = (import.meta as any)?.env?.VITE_API_BASE as string | undefined;
 const fromEnv = rawEnv && String(rawEnv).trim().length > 0 ? String(rawEnv).trim() : undefined;
-export const API_BASE: string = fromEnv ?? (DEV ? 'http://localhost:5000' : '');
+
+// Determine at runtime based on window.location when available
+const isBrowser = typeof window !== 'undefined';
+const host = isBrowser ? window.location.hostname : '';
+const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+const runtimeDefault = isLocalHost ? 'http://localhost:5000' : 'https://mdecoratorapi.netlify.app';
+
+export const API_BASE: string = fromEnv ?? runtimeDefault;
+
 // Helpful debug once on startup
 // eslint-disable-next-line no-console
-console.log('[config] API_BASE =', API_BASE || '(same-origin)');
+console.log('[config] host =', host || '(n/a)', '| API_BASE =', API_BASE);
