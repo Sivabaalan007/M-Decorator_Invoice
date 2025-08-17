@@ -5,6 +5,7 @@ import { VENDOR, API_BASE } from './config';
 import DatePicker from './components/DatePicker';
 import DecoratorTemplateAccordion from './components/DecoratorTemplateAccordion';
 import Snackbar from './components/Snackbar';
+import { auth } from './auth/firebase';
 const logo = (import.meta as any)?.env?.BASE_URL ? ((import.meta as any).env.BASE_URL + 'mlogo.png') : '/mlogo.png';
 
 type InvoiceForm = Invoice;
@@ -158,9 +159,10 @@ export default function App() {
       if ((payload as any).payment && typeof (payload as any).payment.amount !== 'number') {
         (payload as any).payment.amount = Number((payload as any).payment.amount || 0);
       }
+  const token = await auth.currentUser?.getIdToken?.();
   const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(payload)
       });
       if (!res.ok) {

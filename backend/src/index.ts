@@ -5,12 +5,62 @@ import { generateInvoicePdf } from './pdf.js';
 import { Invoice } from './types.js';
 import swaggerUi from 'swagger-ui-express';
 import swaggerJSDoc from 'swagger-jsdoc';
+import { initializeApp, cert, getApps, App } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 
 const app = express();
 const PORT = process.env.PORT ? Number(process.env.PORT) : 5000;
+// Control whether API requires Firebase auth. Default: disabled (public API).
+// Set REQUIRE_AUTH=true to enforce token verification.
+const REQUIRE_AUTH = String(process.env.REQUIRE_AUTH || '').toLowerCase() === 'true' || process.env.REQUIRE_AUTH === '1';
 
-app.use(cors({ exposedHeaders: ['Content-Disposition'] }));
+app.use(cors({
+  exposedHeaders: ['Content-Disposition'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 app.use(express.json({ limit: '2mb' }));
+
+// Firebase Admin init (supports either a JSON string or base64 JSON in env)
+let firebaseApp: App | undefined;
+function initFirebaseAdmin() {
+  if (getApps().length) return getApps()[0];
+  const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
+  let cfg: unknown;
+  if (json) {
+    try { cfg = JSON.parse(json); } catch { /* ignore */ }
+  }
+  if (!cfg && b64) {
+    try { cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8')); } catch { /* ignore */ }
+  }
+  if (cfg) {
+    firebaseApp = initializeApp({ credential: cert(cfg) });
+  }
+  return firebaseApp;
+}
+initFirebaseAdmin();
+
+async function verifyBearerToken(req: Request, res: Response, next: NextFunction) {
+  try {
+    // If auth is not required, allow request to proceed without checks.
+    if (!REQUIRE_AUTH) return next();
+    const header = req.headers.authorization || '';
+    const m = /^Bearer\s+(.+)$/i.exec(header);
+    if (!m) return res.status(401).json({ error: 'Missing bearer token' });
+    if (!getApps().length) {
+      return res.status(500).json({ error: 'Auth not configured on server' });
+    }
+    const idToken = m[1];
+    const adminAuth = getAdminAuth();
+    const decoded = await adminAuth.verifyIdToken(idToken, true);
+    // attach user info if needed
+    (req as any).user = decoded;
+    return next();
+  } catch (err) {
+    console.warn('Token verification failed:', err);
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+}
 
 // Swagger setup (clean structure)
 const swaggerDefinition = {
@@ -22,11 +72,21 @@ const swaggerDefinition = {
   },
   // Use a relative server URL so the docs work on any host (Render, localhost, etc.)
   servers: [{ url: '/' }],
+  // Require bearer auth globally when enabled, otherwise optional
+  security: REQUIRE_AUTH ? [{ bearerAuth: [] as string[] }] : [],
   tags: [
     { name: 'Health', description: 'Service health' },
     { name: 'PDF', description: 'PDF generation' },
   ],
   components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Paste a Firebase ID token (JWT) obtained after sign-in.',
+      },
+    },
     schemas: {
       LineItem: {
         type: 'object',
@@ -123,7 +183,9 @@ const swaggerDefinition = {
             },
           },
         },
-        responses: {
+  // When auth is enabled, this operation requires a bearer token
+  security: REQUIRE_AUTH ? [{ bearerAuth: [] as string[] }] : [],
+  responses: {
           200: {
             description: 'PDF file stream',
             content: {
@@ -151,7 +213,7 @@ app.get('/health', (_req: Request, res: Response) => {
   res.json({ ok: true, uptime: process.uptime() });
 });
 
-app.post('/api/generate-pdf', (req: Request, res: Response, next: NextFunction) => {
+app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, next: NextFunction) => {
   try {
     const invoice: Invoice = req.body;
     // Minimal validation (docType-aware)
