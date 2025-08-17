@@ -83,9 +83,17 @@ const defaultFontDirs = [
 ];
 
 // Icon resolution (PNG/JPG). Place your icons into these folders.
-// Robustly compute roots both from process.cwd() and this file location (ESM-safe) to handle monorepo layouts.
-const __filename = fileURLToPath(import.meta.url);
-const __dirnameSafe = path.dirname(__filename);
+// Robustly compute roots both from process.cwd() and this file location to handle monorepo layouts.
+// In Netlify functions, the bundler outputs CJS where import.meta may be undefined.
+// Guard against that so we don't call fileURLToPath with undefined.
+const __filenameMaybe = (() => {
+  try {
+    const m: any = (import.meta as any);
+    if (m && m.url) return fileURLToPath(m.url);
+  } catch {}
+  return '';
+})();
+const __dirnameSafe = __filenameMaybe ? path.dirname(__filenameMaybe) : process.cwd();
 const roots = [
   process.cwd(),
   // When running via tsx (src): backend/src/pdf_parts -> repo root
