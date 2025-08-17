@@ -14,15 +14,15 @@ import {
   sendPasswordResetEmail,
 } from 'firebase/auth';
 
-// Prefer environment variables, fall back to provided defaults.
+// Require environment variables (no hardcoded fallbacks). These are public client keys for Firebase.
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyC0BICqCf9KEw6SPRUjc-sIaThSUfafVO0',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'mdecorator-95873.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'mdecorator-95873',
-  storageBucket: (import.meta.env as any).VITE_FIREBASE_STORAGE_BUCKET || 'mdecorator-95873.appspot.com',
-  messagingSenderId: (import.meta.env as any).VITE_FIREBASE_MESSAGING_SENDER_ID || '309654053180',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:309654053180:web:3659e45da1248410c43e39',
-  measurementId: (import.meta.env as any).VITE_FIREBASE_MEASUREMENT_ID || 'G-681DM1VWLS',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: (import.meta.env as any).VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: (import.meta.env as any).VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: (import.meta.env as any).VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 const app = initializeApp(firebaseConfig);

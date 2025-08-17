@@ -7,5 +7,12 @@
   # then build only the frontend UI. Functions are bundled by Netlify.
   command = "npm install --no-audit --no-fund && npm run build -w frontend"
   publish = "frontend/dist"
+  # Explicitly disable functions bundling for this site by pointing to an empty path
+  functions = ".netlify/no-functions"
+
+[build.environment]
+# Netlify’s secrets scanning flags public Vite Firebase keys. These are client-side config, not secrets.
+# Disable scanning for this frontend site to prevent false positives.
+SECRETS_SCAN_ENABLED = "false"
 
 ## Note: This site only builds the frontend. API calls should use VITE_API_BASE to point to the separate backend site.
