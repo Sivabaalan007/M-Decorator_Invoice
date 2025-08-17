@@ -3,16 +3,16 @@
 # and proxies /api/* and /health to those functions so the frontend can call them.
 
 [build]
-  # Build the workspace so TypeScript sources are available; functions import from src with esbuild bundling
-  command = "npm ci && npm run build -w backend"
-  publish = "backend/dist" # not used by functions, but required field
-  functions = "backend/netlify/functions"
+  # Build just the backend workspace (this file is inside backend/ so paths are relative)
+  command = "npm install --no-audit --no-fund && npm run build"
+  publish = "dist" # not used by functions, but Netlify requires a publish dir
+  functions = "netlify/functions"
 
 [functions]
   # Include assets (fonts, icons, images) in the bundle for PDFKit
   included_files = [
-    "backend/assets/**",
-    "backend/src/**"
+    "assets/**",
+    "src/**"
   ]
   node_bundler = "esbuild"
   external_node_modules = [ "pdfkit" ]
