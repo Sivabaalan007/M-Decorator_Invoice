@@ -4,7 +4,7 @@
 
 [build]
   command = "npm install --no-audit --no-fund && npm run build -w backend"
-  publish = "backend/dist" # not used by functions, but required field
+  publish = "backend/public" # serve Swagger UI at site root
   functions = "backend/netlify/functions"
 
 [functions]
@@ -25,4 +25,9 @@
 [[redirects]]
   from = "/health"
   to = "/.netlify/functions/health"
+  status = 200
+
+[[redirects]]
+  from = "/api-docs.json"
+  to = "/.netlify/functions/swagger"
   status = 200
