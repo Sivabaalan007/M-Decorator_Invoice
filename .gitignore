@@ -21,3 +21,4 @@ frontend/dist/
 
 # Vite
 .vite/
+frontend/.env
