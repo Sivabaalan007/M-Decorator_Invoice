@@ -19,6 +19,11 @@
 
 # Redirects to expose clean REST paths
 [[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+[[redirects]]
   from = "/api/generate-pdf"
   to = "/.netlify/functions/generate-pdf"
   status = 200
@@ -32,3 +37,13 @@
   from = "/api-docs.json"
   to = "/.netlify/functions/swagger"
   status = 200
+
+# Global CORS headers for API paths (helps preflight at CDN layer)
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Access-Control-Allow-Methods = "POST, OPTIONS"
+    Access-Control-Allow-Headers = "Content-Type, Authorization"
+    Access-Control-Expose-Headers = "Content-Disposition"
+    Access-Control-Max-Age = "86400"
