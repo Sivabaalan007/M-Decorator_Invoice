@@ -5,7 +5,7 @@
 [build]
   # Build just the backend workspace (this file is inside backend/ so paths are relative)
   command = "npm install --no-audit --no-fund && npm run build"
-  publish = "dist" # not used by functions, but Netlify requires a publish dir
+  publish = "public" # serve Swagger UI at site root
   functions = "netlify/functions"
 
 [functions]
@@ -26,4 +26,9 @@
 [[redirects]]
   from = "/health"
   to = "/.netlify/functions/health"
+  status = 200
+
+[[redirects]]
+  from = "/api-docs.json"
+  to = "/.netlify/functions/swagger"
   status = 200
