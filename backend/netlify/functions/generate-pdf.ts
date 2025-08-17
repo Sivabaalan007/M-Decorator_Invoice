@@ -14,10 +14,13 @@ export const handler = async (event: any) => {
     return {
       statusCode: 204,
       headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-        'Access-Control-Expose-Headers': 'Content-Disposition',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  // Must include Authorization since frontend sends a bearer token
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Expose-Headers': 'Content-Disposition',
+  // Cache preflight for a day to reduce OPTIONS traffic
+  'Access-Control-Max-Age': '86400',
       },
       body: '',
     };
