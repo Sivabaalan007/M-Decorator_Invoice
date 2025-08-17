@@ -1,0 +1,28 @@
+# Netlify configuration for backend API functions
+# This deploys the serverless endpoints under /.netlify/functions/*
+# and proxies /api/* and /health to those functions so the frontend can call them.
+
+[build]
+  command = "npm ci && npm run build -w backend"
+  publish = "backend/dist" # not used by functions, but required field
+  functions = "backend/netlify/functions"
+
+[functions]
+  # Include assets (fonts, icons, images) in the bundle for PDFKit
+  included_files = [
+    "backend/assets/**",
+    "backend/src/**"
+  ]
+  node_bundler = "esbuild"
+  external_node_modules = [ "pdfkit" ]
+
+# Redirects to expose clean REST paths
+[[redirects]]
+  from = "/api/generate-pdf"
+  to = "/.netlify/functions/generate-pdf"
+  status = 200
+
+[[redirects]]
+  from = "/health"
+  to = "/.netlify/functions/health"
+  status = 200
