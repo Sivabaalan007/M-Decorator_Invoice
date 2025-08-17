@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import { Invoice } from '../types.js';
-import { startDoc, resolveFonts, border, header, getHeading, buildPdfFilename, PAGE_BOTTOM_RESERVE } from './utils.js';
+import { startDoc, resolveFonts, border, header, getHeading, buildPdfFilename, PAGE_BOTTOM_RESERVE, getHeaderHeight } from './utils.js';
 
 export function renderQuote(res: Response, invoice: Invoice) {
   const filename = buildPdfFilename(invoice);
@@ -13,8 +13,8 @@ export function renderQuote(res: Response, invoice: Invoice) {
   header(doc, fonts, getHeading(invoice.docType), invoice);
 
   const contentX = 30; const tableW = pageWidth - 60;
-  // Add "From" card like receipt, below header
-  const cardY = 20 + 72 + 16;
+  // Add "From" card like receipt, below header (use dynamic header height for quote)
+  const cardY = 20 + getHeaderHeight(invoice.docType) + 16;
   const cardW = tableW;
   const cardH = 90;
   doc.save();

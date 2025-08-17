@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import { Invoice } from '../types.js';
-import { startDoc, resolveFonts, border, header, getHeading, formatCurrencyPdf, buildPdfFilename, footer, PAGE_BOTTOM_RESERVE } from './utils.js';
+import { startDoc, resolveFonts, border, header, getHeading, formatCurrencyPdf, buildPdfFilename, footer, PAGE_BOTTOM_RESERVE, getHeaderHeight } from './utils.js';
 
 export function renderInvoice(res: Response, invoice: Invoice) {
   const filename = buildPdfFilename(invoice);
@@ -15,7 +15,7 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   const contentX = 30; const tableW = pageWidth - 60;
   const cols = [contentX, contentX + Math.floor(tableW * 0.58), contentX + Math.floor(tableW * 0.75), contentX + Math.floor(tableW * 0.88), contentX + tableW];
 
-  const headerY = 20 + 72 + 16 + 120 + 16; // roughly below cards; simplified for separate template
+  const headerY = 20 + getHeaderHeight(invoice.docType) + 16 + 120 + 16; // roughly below cards; simplified for separate template
   doc.save();
   doc.roundedRect(contentX, headerY, tableW, 24, 6).fill('#fff6fb');
   doc.fillColor('#7a234b').font(fonts.fontBold).fontSize(11);

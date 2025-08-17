@@ -6,6 +6,7 @@ import {
   border,
   header,
   getHeading,
+  getHeaderHeight,
   drawPictogram,
   formatNumberIN,
   drawRupeeLucideIcon,
@@ -85,7 +86,7 @@ export function renderReceipt(res: Response, invoice: Invoice): void {
   const contentWidth = contentRight - contentLeft;
 
   // info cards
-  let cursorY = 20 + 72 + 16;
+  let cursorY = 20 + getHeaderHeight(invoice.docType) + 16;
   const gap = 16;
   const cardW = Math.floor((contentWidth - gap) / 2);
   const leftX = contentLeft;

@@ -693,9 +693,16 @@ export function drawIcon(doc: PDFKit.PDFDocument, name: string, x: number, y: nu
   doc.restore();
 }
 
+// Compute the header height per document type. Quotes get a taller header for emphasis.
+export function getHeaderHeight(docType?: string): number {
+  const base = 72;
+  if (docType === 'quote') return 96;
+  return base;
+}
+
 export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, invoice: any) {
   const pageWidth = (doc as any).page.width as number;
-  const headerH = 72;
+  const headerH = getHeaderHeight(invoice?.docType);
   const color = invoice.docType === 'receipt' ? '#ff7fb5' : '#ff7eb3';
   const headerX = 20;
   const headerY = 20;
@@ -820,7 +827,7 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
   const metaX = leftTextX;
   doc.text(`${getNumberLabel(invoice.docType)}: ${invoice.invoiceNumber || '-'}`, metaX, headerY + 40);
   doc.text(`${getDateLabel(invoice.docType)}: ${invoice.invoiceDate || '-'}`, metaX, headerY + 54);
-  if (invoice.dueDate && invoice.docType !== 'receipt') doc.text(`Due Date: ${invoice.dueDate}`, metaX, headerY + 68);
+  if (invoice.dueDate && invoice.docType !== 'receipt') doc.text(`Valid Till: ${invoice.dueDate}`, metaX, headerY + 68);
   doc.restore();
 }
 

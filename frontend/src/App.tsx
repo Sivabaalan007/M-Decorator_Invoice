@@ -3,7 +3,7 @@ import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import type { Invoice, DocType } from './types';
 import { VENDOR, API_BASE } from './config';
 import DatePicker from './components/DatePicker';
-import DecoratorTemplate from './components/DecoratorTemplateCompact';
+import DecoratorTemplateAccordion from './components/DecoratorTemplateAccordion';
 import Snackbar from './components/Snackbar';
 const logo = (import.meta as any)?.env?.BASE_URL ? ((import.meta as any).env.BASE_URL + 'mlogo.png') : '/mlogo.png';
 
@@ -435,7 +435,7 @@ export default function App() {
             <h2><span className="h2-icon" aria-hidden><IconList/></span> Line Items</h2>
             
             {docType === 'quote' && (
-              <DecoratorTemplate onApplyTemplate={applyDecoratorTemplate} />
+              <DecoratorTemplateAccordion onApplyTemplate={applyDecoratorTemplate} />
             )}
             
             {fields.map((field, idx) => (

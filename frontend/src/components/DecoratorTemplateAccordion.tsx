@@ -1,0 +1,427 @@
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import AddCategoryModal from './AddCategoryModal';
+import ConfirmDialog from './ConfirmDialog';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import * as Accordion from '@radix-ui/react-accordion';
+import { DECORATOR_ITEMS } from './decoratorData';
+import {
+  DndContext,
+  DragEndEvent,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  useSortable,
+  arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
+// Row data for editing within a category
+type TableRow = {
+  id: string;
+  category: string;
+  name: string;
+  dimensions?: string;
+  type?: string;
+  quantity?: string;
+};
+
+export type DecoratorTemplateAccordionProps = {
+  onApplyTemplate: (items: { description: string; quantity: number; unitPrice: number }[]) => void;
+};
+
+type EditableCellProps = {
+  value: string;
+  rowId: string;
+  field: keyof Pick<TableRow, 'name' | 'dimensions' | 'type' | 'quantity'>;
+  placeholder?: string;
+  type?: string;
+  isEditing: boolean;
+  setEditingCell: (cell: { rowId: string; field: string } | null) => void;
+  updateCellValue: (rowId: string, field: string, value: string) => void;
+};
+
+const EditableCell = React.memo(function EditableCell({ value, rowId, field, placeholder = '', type = 'text', isEditing, setEditingCell, updateCellValue }: EditableCellProps) {
+  if (isEditing) {
+    return (
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => updateCellValue(rowId, field, e.target.value)}
+        onBlur={() => setEditingCell(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') setEditingCell(null);
+        }}
+        className="editable-input"
+        placeholder={placeholder}
+        autoFocus
+      />
+    );
+  }
+  const display = value || placeholder;
+  return (
+    <button type="button" className="editable-cell" title="Click to edit" onClick={() => setEditingCell({ rowId, field })}>
+      {display}
+    </button>
+  );
+});
+
+type VirtualizedBodyProps = {
+  rows: TableRow[];
+  isRowSelected: (id: string) => boolean;
+  onToggleRow: (id: string) => () => void;
+  onDeleteRow: (id: string) => () => void;
+  editingCell: { rowId: string; field: string } | null;
+  setEditingCell: (cell: { rowId: string; field: string } | null) => void;
+  updateCellValue: (rowId: string, field: string, value: string) => void;
+};
+
+function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editingCell, setEditingCell, updateCellValue }: VirtualizedBodyProps) {
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => (anchorRef.current?.closest('.category-table-container') as HTMLElement | null) ?? null,
+  estimateSize: () => 34,
+    overscan: 8,
+  });
+
+  const virtualItems = rowVirtualizer.getVirtualItems();
+  const totalSize = rowVirtualizer.getTotalSize();
+
+  return (
+    <div ref={anchorRef} className="virtual-table-body" style={{ position: 'relative', height: totalSize }}>
+      {virtualItems.map((vi) => {
+        const row = rows[vi.index];
+        return (
+          <div key={row.id} className={`virtual-row${isRowSelected(row.id) ? ' selected' : ''}`} style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}>
+            <div className="cell checkbox">
+              <div className="row-check">
+                <input type="checkbox" className="compact-checkbox" checked={isRowSelected(row.id)} onChange={onToggleRow(row.id)} />
+              </div>
+            </div>
+            <div className="cell">
+              <EditableCell value={row.name || ''} rowId={row.id} field={'name'} placeholder="Item name" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
+            </div>
+            <div className="cell">
+              <EditableCell value={row.dimensions || ''} rowId={row.id} field={'dimensions'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'dimensions'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
+            </div>
+            <div className="cell">
+              <EditableCell value={row.type || ''} rowId={row.id} field={'type'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'type'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
+            </div>
+            <div className="cell">
+              <EditableCell value={row.quantity || ''} rowId={row.id} field={'quantity'} placeholder="1" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'quantity'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
+            </div>
+            <div className="cell" style={{ textAlign: 'center' }}>
+              <button type="button" className="danger row-delete-btn" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item">
+                <IconTrash />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function DragSortable({ id, children }: { id: string; children: (args: { attributes: any; listeners: any; setNodeRef: any; style: React.CSSProperties }) => React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
+  const style: React.CSSProperties = { transform: CSS.Transform.toString(transform), transition };
+  return <>{children({ attributes, listeners, setNodeRef, style })}</>;
+}
+
+export default function DecoratorTemplateAccordion({ onApplyTemplate }: DecoratorTemplateAccordionProps) {
+  // Build initial table rows from raw items
+  const initialRows: TableRow[] = useMemo(() => {
+    return (DECORATOR_ITEMS || []).map((it, i) => ({
+      id: `${it.category}-${i}`,
+      category: it.category,
+      name: it.name,
+      dimensions: it.dimensions || '',
+      type: it.type || '',
+      quantity: it.quantity || '',
+    }));
+  }, []);
+
+  // State: rows, categories (ordered), expanded categories, selection and editing
+  const [tableData, setTableData] = useState<TableRow[]>(initialRows);
+  const [categories, setCategories] = useState<string[]>(() => Array.from(new Set(initialRows.map(r => r.category))));
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(categories));
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [editingCell, setEditingCell] = useState<{ rowId: string; field: string } | null>(null);
+  const [showTemplate, setShowTemplate] = useState<boolean>(false);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [suggestedName, setSuggestedName] = useState('Category');
+  const [confirmState, setConfirmState] = useState<{ open: boolean; category?: string; count?: number }>({ open: false });
+
+  // dnd-kit sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { delay: 120, tolerance: 5 } }),
+    useSensor(KeyboardSensor)
+  );
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, TableRow[]>();
+    categories.forEach(c => map.set(c, []));
+    tableData.forEach(r => {
+      if (!map.has(r.category)) map.set(r.category, []);
+      map.get(r.category)!.push(r);
+    });
+    return map;
+  }, [tableData, categories]);
+
+  // Selection helpers
+  const toggleRow = (id: string) => setSelectedRows(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const isAllSelected = selectedRows.size === tableData.length && tableData.length > 0;
+  const toggleAll = () => setSelectedRows(prev => isAllSelected ? new Set() : new Set(tableData.map(r => r.id)));
+  const toggleCategorySelection = (category: string) => {
+    const rows = grouped.get(category) || [];
+    const ids = rows.map(r => r.id);
+    const allSel = ids.every(id => selectedRows.has(id));
+    setSelectedRows(prev => {
+      const n = new Set(prev);
+      if (allSel) ids.forEach(id => n.delete(id));
+      else ids.forEach(id => n.add(id));
+      return n;
+    });
+  };
+
+  const getRowToggle = (id: string) => () => toggleRow(id);
+  const getRowDelete = (id: string) => () => deleteRow(id);
+
+  // Editing helpers
+  const updateCellValue = useCallback((rowId: string, field: string, value: string) => {
+    setTableData(prev => prev.map(r => r.id === rowId ? { ...r, [field]: value } : r));
+  }, []);
+  const addItemToCategory = (category: string) => {
+    const newId = `${category}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const newRow: TableRow = { id: newId, category, name: '', dimensions: '', type: '', quantity: '1' };
+    setTableData(prev => [newRow, ...prev]);
+    setExpandedCategories(prev => new Set([...prev, category]));
+    setEditingCell({ rowId: newId, field: 'name' });
+  };
+  const deleteRow = (rowId: string) => {
+    setTableData(prev => prev.filter(r => r.id !== rowId));
+    setSelectedRows(prev => { const n = new Set(prev); n.delete(rowId); return n; });
+    if (editingCell?.rowId === rowId) setEditingCell(null);
+  };
+
+  // Category operations
+  const openAddCategory = () => {
+    const defaults = ['Entrance', 'Reception', 'Wedding', 'Category'];
+    const base = defaults.find(d => !categories.some(c => c.toLowerCase() === d.toLowerCase())) || 'Category';
+    let suggestion = base; let idx = 2;
+    while (categories.includes(suggestion)) suggestion = `${base} ${idx++}`;
+    setSuggestedName(suggestion);
+    setShowAddCategory(true);
+  };
+  const commitAddCategory = (name: string) => {
+    setCategories(prev => [...prev, name]);
+    setExpandedCategories(prev => new Set([...prev, name]));
+    setShowAddCategory(false);
+  };
+  const performDeleteCategory = (category: string) => {
+    const rows = tableData.filter(r => r.category === category);
+    const ids = new Set(rows.map(r => r.id));
+    setTableData(prev => prev.filter(r => r.category !== category));
+    setCategories(prev => prev.filter(c => c !== category));
+    setSelectedRows(prev => { const n = new Set(prev); ids.forEach(id => n.delete(id)); return n; });
+    setExpandedCategories(prev => { const n = new Set(prev); n.delete(category); return n; });
+  };
+  const deleteCategory = (category: string) => {
+    const rows = tableData.filter(r => r.category === category);
+    if (rows.length) {
+      setConfirmState({ open: true, category, count: rows.length });
+      return;
+    }
+    performDeleteCategory(category);
+  };
+
+  // Drag end to reorder categories
+  const onDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setCategories(prev => {
+      const oldIndex = prev.indexOf(String(active.id));
+      const newIndex = prev.indexOf(String(over.id));
+      if (oldIndex === -1 || newIndex === -1) return prev;
+      return arrayMove(prev, oldIndex, newIndex);
+    });
+  };
+
+  // Apply selected
+  const applySelected = () => {
+    const selected = tableData.filter(r => selectedRows.has(r.id));
+    const lineItems = selected.map((row) => {
+      let description = row.name;
+      if (row.dimensions && row.dimensions.trim() !== '') description += ` (${row.dimensions.trim()})`;
+      if (row.type && row.type.trim() !== '') description += ` [${row.type.trim()}]`;
+      if (row.quantity && row.quantity !== '1') description += ` (*${row.quantity})`;
+      description = `${row.category} - ${description}`;
+      return { description, quantity: 1, unitPrice: 0 };
+    });
+    onApplyTemplate(lineItems);
+    // clear selection after apply (optional)
+    setSelectedRows(new Set());
+  };
+
+  if (!showTemplate) {
+    return (
+      <div className="template-toggle">
+        <button type="button" className="template-btn" onClick={() => setShowTemplate(true)}>
+          <IconTemplate /> Use Decorator Template
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="decorator-template-compact">
+      <div className="template-header">
+        <h3>Decorator Items Template</h3>
+        <div className="template-actions">
+          <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category">+ Add Category</button>
+          <button type="button" onClick={toggleAll} className="toggle-all-btn">{isAllSelected ? 'Clear All' : 'Select All'}</button>
+          <button type="button" onClick={() => setShowTemplate(false)} className="close-btn">✕</button>
+        </div>
+      </div>
+      <div className="template-stats">Total Selected: {selectedRows.size} items</div>
+
+      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+        <SortableContext items={categories} strategy={verticalListSortingStrategy}>
+          <Accordion.Root type="multiple" value={Array.from(expandedCategories)} onValueChange={(vals) => setExpandedCategories(new Set(vals))} className="accordion">
+            {categories.map((category) => {
+              const rows = grouped.get(category) || [];
+              const selectedCount = rows.filter(r => selectedRows.has(r.id)).length;
+              const allSelectedInCat = rows.length > 0 && selectedCount === rows.length;
+              return (
+                <DragSortable key={category} id={category}>
+                  {({ attributes, listeners, setNodeRef, style }) => (
+                    <div ref={setNodeRef} style={style} {...attributes}>
+                      <Accordion.Item value={category} className="accordion-item">
+                        <Accordion.Header asChild>
+                          <div className="accordion-trigger">
+                            {/* Drag handle (listeners attached here only) */}
+                            <button type="button" title="Drag to reorder" aria-label={`Drag ${category} to reorder`} style={{ background: 'transparent', border: 'none', padding: '0 4px', color: '#9ca3af', cursor: 'grab' }} {...listeners}>⋮⋮</button>
+                            {/* Checkbox cell aligned with table first column */}
+                            <div className="cat-checkbox">
+                              <input type="checkbox" className="compact-checkbox" checked={allSelectedInCat} onChange={() => toggleCategorySelection(category)} />
+                            </div>
+                            {/* Title trigger */}
+                            <Accordion.Trigger className="accordion-title-btn">
+                              <span className="accordion-title" style={{ fontWeight: 600 }}>{category}</span>
+                              <span className="accordion-count">({selectedCount}/{rows.length})</span>
+                              <svg className="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                            </Accordion.Trigger>
+                            {/* Actions */}
+                            <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>
+                              <button type="button" className="item-btn" onClick={() => toggleCategorySelection(category)}>{allSelectedInCat ? 'Deselect All' : 'Select All'}</button>
+                              <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>+ Add Item</button>
+                              <button type="button" className="item-btn danger" onClick={() => deleteCategory(category)}>Delete</button>
+                            </div>
+                          </div>
+                        </Accordion.Header>
+                        { /* We intentionally reduce heavy DOM by rendering table only when open */ }
+                        <Accordion.Content className={`accordion-content${(rows.length > 60) ? ' no-anim' : ''}`}>
+                          {expandedCategories.has(category) ? (
+                            <div className="category-table-container">
+                              <div className="virtual-header">
+                                <div className="cell checkbox">
+                                  <div className="row-check">
+                                    <input type="checkbox" className="compact-checkbox" checked={allSelectedInCat} onChange={() => toggleCategorySelection(category)} />
+                                  </div>
+                                </div>
+                                <div className="cell">Item</div>
+                                <div className="cell">Size</div>
+                                <div className="cell">Type</div>
+                                <div className="cell">Qty</div>
+                                <div className="cell" style={{ textAlign: 'center' }}>Actions</div>
+                              </div>
+                              <VirtualizedBody
+                                rows={rows}
+                                isRowSelected={(id: string) => selectedRows.has(id)}
+                                onToggleRow={getRowToggle}
+                                onDeleteRow={getRowDelete}
+                                editingCell={editingCell}
+                                setEditingCell={setEditingCell}
+                                updateCellValue={updateCellValue}
+                              />
+                          </div>
+                          ) : null}
+                        </Accordion.Content>
+                      </Accordion.Item>
+                    </div>
+                  )}
+                </DragSortable>
+              );
+            })}
+          </Accordion.Root>
+        </SortableContext>
+      </DndContext>
+
+      <div className="template-footer">
+        <div className="selected-count">Selected: {selectedRows.size} items</div>
+        <button type="button" onClick={applySelected} disabled={selectedRows.size === 0} className="apply-template-btn">Apply Selected Items ({selectedRows.size})</button>
+      </div>
+
+      {/* Add Category Modal */}
+      <AddCategoryModal
+        open={showAddCategory}
+        defaultName={suggestedName}
+        existingNames={categories}
+        title="Add Category"
+        onCancel={() => setShowAddCategory(false)}
+        onSubmit={commitAddCategory}
+      />
+
+      {/* Confirm delete category */}
+      <ConfirmDialog
+        open={confirmState.open}
+        title="Delete Category"
+        message={<>
+          Delete category <strong>{confirmState.category}</strong> and its {confirmState.count} item(s)?
+        </>}
+        confirmText="Delete"
+        destructive
+        onCancel={() => setConfirmState({ open: false })}
+        onConfirm={() => {
+          if (confirmState.category) performDeleteCategory(confirmState.category);
+          setConfirmState({ open: false });
+        }}
+      />
+    </div>
+  );
+}
+
+// Modal portal within component tree
+// Render Add Category modal at the end to avoid overflow clipping
+// It is controlled by showAddCategory state
+// existingNames are in categories
+
+
+function IconTemplate() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M7 7h10M7 12h6M7 17h8" />
+    </svg>
+  );
+}
+
+function IconTrash() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}

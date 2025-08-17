@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from "react";
+import AddCategoryModal from './AddCategoryModal';
+import ConfirmDialog from './ConfirmDialog';
 import { DndContext, DragEndEvent, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -252,6 +254,9 @@ export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(["Entrance", "Reception", "Wedding"]));
   // Track categories in an ordered list so we can re-arrange them
   const [categories, setCategories] = useState<string[]>(() => Array.from(new Set(rawData.map(r => r.category))));
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [suggestedName, setSuggestedName] = useState('Category');
+  const [confirmState, setConfirmState] = useState<{ open: boolean; category?: string; count?: number }>({ open: false });
   // dnd-kit sensors for mouse/touch/keyboard
   // Sensors: on mobile, prefer a small press delay instead of movement distance
   const sensors = useSensors(
@@ -324,27 +329,24 @@ export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps
   };
 
   // Add a new category (e.g., Entrance 2, Reception 2, Wedding 2)
-  const addCategory = () => {
+  const openAddCategory = () => {
     const defaults = ["Entrance", "Reception", "Wedding", "Category"]; 
     const base = defaults.find(d => !categories.some(c => c.toLowerCase() === d.toLowerCase())) || "Category";
     let suggestion = base;
     let idx = 2;
     while (categories.includes(suggestion)) { suggestion = `${base} ${idx++}`; }
-    const name = (window.prompt('Enter new category name', suggestion) || '').trim();
-    if (!name) return;
-    if (categories.includes(name)) { alert('Category already exists.'); return; }
+    setSuggestedName(suggestion);
+    setShowAddCategory(true);
+  };
+  const commitAddCategory = (name: string) => {
     setCategories(prev => [...prev, name]);
     setExpandedCategories(prev => new Set([...prev, name]));
+    setShowAddCategory(false);
   };
 
   // Delete a category and its items
-  const deleteCategory = (category: string) => {
+  const performDeleteCategory = (category: string) => {
     const rows = tableData.filter(r => r.category === category);
-    const hasItems = rows.length > 0;
-    if (hasItems) {
-      const ok = window.confirm(`Delete category "${category}" and its ${rows.length} item(s)?`);
-      if (!ok) return;
-    }
     const rowIds = new Set(rows.map(r => r.id));
     setTableData(prev => prev.filter(r => r.category !== category));
     setSelectedRows(prev => {
@@ -355,6 +357,14 @@ export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps
     setCategories(prev => prev.filter(c => c !== category));
     setExpandedCategories(prev => { const n = new Set(prev); n.delete(category); return n; });
     if (editingCell && rowIds.has(editingCell.rowId)) setEditingCell(null);
+  };
+  const deleteCategory = (category: string) => {
+    const rows = tableData.filter(r => r.category === category);
+    if (rows.length) {
+      setConfirmState({ open: true, category, count: rows.length });
+      return;
+    }
+    performDeleteCategory(category);
   };
 
   // (Arrow-based reordering removed in favor of drag-and-drop)
@@ -450,7 +460,7 @@ export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps
         <div className="template-actions">
           <button
             type="button"
-            onClick={addCategory}
+            onClick={openAddCategory}
             className="toggle-all-btn"
             title="Add a new category"
           >
@@ -654,6 +664,32 @@ export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps
           Apply Selected Items ({selectedRows.size})
         </button>
       </div>
+
+      {/* Add Category Modal */}
+      <AddCategoryModal
+        open={showAddCategory}
+        defaultName={suggestedName}
+        existingNames={categories}
+        title="Add Category"
+        onCancel={() => setShowAddCategory(false)}
+        onSubmit={commitAddCategory}
+      />
+
+      {/* Confirm delete category */}
+      <ConfirmDialog
+        open={confirmState.open}
+        title="Delete Category"
+        message={<>
+          Delete category <strong>{confirmState.category}</strong> and its {confirmState.count} item(s)?
+        </>}
+        confirmText="Delete"
+        destructive
+        onCancel={() => setConfirmState({ open: false })}
+        onConfirm={() => {
+          if (confirmState.category) performDeleteCategory(confirmState.category);
+          setConfirmState({ open: false });
+        }}
+      />
     </div>
   );
 }

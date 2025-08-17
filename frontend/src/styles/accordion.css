@@ -1,0 +1,114 @@
+@keyframes accordion-down {
+  from { height: 0; }
+  to { height: var(--radix-accordion-content-height); }
+}
+@keyframes accordion-up {
+  from { height: var(--radix-accordion-content-height); }
+  to { height: 0; }
+}
+
+.accordion { width: 100%; }
+.accordion-item {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+}
+.accordion-item + .accordion-item { margin-top: 8px; }
+.accordion-trigger {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 40px 1fr auto; /* drag | checkbox | title | actions */
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #f9fafb;
+  border-radius: 8px;
+  cursor: grab;
+}
+.cat-checkbox { display: flex; align-items: center; justify-content: center; }
+.accordion-trigger:active { cursor: grabbing; }
+.accordion-title-btn { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none; cursor: pointer; text-align: left; }
+.accordion-title {
+  font: 600 14px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: #111827;
+}
+.accordion-count { font: 12px/1 system-ui; color: #6b7280; }
+.accordion-chevron { transition: transform 0.2s ease; flex-shrink: 0; color: #6b7280; }
+[data-state="open"] .accordion-chevron { transform: rotate(180deg); }
+
+.accordion-content { overflow: hidden; }
+/* Disable heavy height animations for snappy UX */
+.accordion-content[data-state="open"],
+.accordion-content[data-state="closed"] { animation: none !important; }
+
+/* When content contains a large table, avoid expensive height animations */
+.accordion-content.no-anim { animation: none !important; }
+
+/* Constrain large content to avoid huge layout work on open/close */
+.accordion-content .category-table-container {
+  max-height: 420px;
+  overflow: auto;
+}
+
+/* Virtualized table body uses grid rows matching the header columns */
+.virtual-table-body { width: 100%; }
+.virtual-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px;
+  background: #f8fafc;
+  border-bottom: 2px solid var(--border);
+  font-weight: 600;
+  color: #374151;
+}
+.virtual-header .cell { padding: 6px 6px; }
+.virtual-row {
+  display: grid;
+  grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px; /* align with header */
+  align-items: center;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 0 0; /* keep tight to match table look */
+}
+.virtual-row.selected { background: rgba(59, 130, 246, 0.05); }
+.virtual-row:hover { background: #f9fafb; }
+.virtual-row .cell { padding: 4px 6px; }
+.virtual-row .cell.checkbox { display: flex; justify-content: center; }
+
+/* Table-like rows inside content */
+.item-table { width: 100%; border-collapse: collapse; }
+.item-row td { padding: 10px 12px; border-top: 1px solid #f3f4f6; vertical-align: middle; }
+.item-row:first-child td { border-top: none; }
+.item-icon {
+  width: 22px; height: 22px; border-radius: 6px;
+  display: grid; place-items: center; background: #ffebf3; color: #7a234b; font-size: 12px;
+}
+.item-actions { display: inline-flex; gap: 8px; justify-content: flex-end; width: 100%; }
+.item-btn {
+  border: 1px solid #e5e7eb; background: #fff; color: #374151;
+  padding: 6px 10px; border-radius: 6px; font: 500 12px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; cursor: pointer;
+}
+.item-btn:hover { background: #f9fafb; }
+
+/* Checkbox alignment */
+th:first-child, td:first-child {
+  width: 40px;
+}
+
+.compact-checkbox {
+  width: 16px; height: 16px; vertical-align: middle; accent-color: var(--accent, #2563eb);
+}
+
+/* Header control group area */
+.accordion-trigger .accordion-count { margin-left: 8px; }
+.accordion-trigger input.compact-checkbox { margin: 0 4px 0 0; }
+
+/* Row delete button icon alignment */
+.row-delete-btn svg { display: inline-block; vertical-align: middle; }
+
+/* Center the checkbox in its cell consistently */
+.row-check { display: flex; justify-content: center; align-items: center; height: 100%; }
