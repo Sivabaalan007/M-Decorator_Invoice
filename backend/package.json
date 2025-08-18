@@ -7,13 +7,12 @@
   "scripts": {
     "dev": "nodemon --watch src --ext ts --exec tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
-  "start": "node dist/index.js",
-  "typecheck": "tsc -p tsconfig.json --noEmit",
-
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-  "firebase-admin": "^12.6.0",
-  "dotenv": "^16.4.5",
+    "firebase-admin": "^12.6.0",
+    "dotenv": "^16.4.5",
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "pdfkit": "^0.15.0",
