@@ -13,23 +13,47 @@ export function renderQuote(res: Response, invoice: Invoice) {
   header(doc, fonts, getHeading(invoice.docType), invoice);
 
   const contentX = 30; const tableW = pageWidth - 60;
-  // Add "From" card like receipt, below header (use dynamic header height for quote)
+  // Info cards row (Bill to + From) below header
   const cardY = 20 + getHeaderHeight(invoice.docType) + 16;
-  const cardW = tableW;
-  const cardH = 90;
-  doc.save();
-  doc.roundedRect(contentX, cardY, cardW, cardH, 10).fill('#ffffff');
-  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX, cardY, cardW, cardH, 10).stroke();
-  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('From', contentX + 12, cardY + 10);
-  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(invoice.company?.name || '-', contentX + 12, cardY + 28, { width: cardW - 24 });
-  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
-  let fy = cardY + 48;
-  if (invoice.company?.address) { doc.text(invoice.company.address, contentX + 12, fy, { width: cardW - 24 }); fy = (doc as any).y + 2; }
-  if (invoice.company?.phone)  { doc.text(`Phone: ${invoice.company.phone}`, contentX + 12, fy, { width: cardW - 24 }); fy = (doc as any).y + 2; }
-  if (invoice.company?.email)  { doc.text(`Email: ${invoice.company.email}`, contentX + 12, fy, { width: cardW - 24 }); }
-  doc.restore();
+  const gap = 16;
+  const cardW = Math.floor((tableW - gap) / 2);
+  const cardH = 120;
 
-  const headerY = cardY + cardH + 16; // start items below card
+  // Local helper for consistent info card drawing (mirrors receipt.ts)
+  function drawInfoCard(x: number, y: number, width: number, height: number, title: string, lines: string[]) {
+    doc.save();
+    doc.roundedRect(x, y, width, height, 10).fill('#ffffff');
+    doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(x, y, width, height, 10).stroke();
+    doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text(title, x + 12, y + 10);
+    doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(lines[0] || '-', x + 12, y + 28, { width: width - 24 });
+    doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
+    for (let i = 1; i < lines.length; i++) {
+      doc.text(lines[i], x + 12, (doc as any).y + 2, { width: width - 24 });
+    }
+    doc.restore();
+  }
+
+  // Build "Bill to" (client) lines
+  const billToLines: string[] = [];
+  {
+    const titleText = invoice.client?.title ? `${invoice.client.title}. ` : '';
+    const displayName = `${titleText}${invoice.client?.name || '-'}`;
+    billToLines.push(displayName);
+    if (invoice.client?.address) billToLines.push(invoice.client.address);
+    if (invoice.client?.phone) billToLines.push(`Phone: ${invoice.client.phone}`);
+    if (invoice.client?.email) billToLines.push(`Email: ${invoice.client.email}`);
+  }
+  drawInfoCard(contentX, cardY, cardW, cardH, 'Bill to', billToLines);
+
+  // Build "From" (company) lines
+  const fromLines: string[] = [];
+  fromLines.push(invoice.company?.name || '-');
+  if (invoice.company?.address) fromLines.push(invoice.company.address);
+  if (invoice.company?.phone) fromLines.push(`Phone: ${invoice.company.phone}`);
+  if (invoice.company?.email) fromLines.push(`Email: ${invoice.company.email}`);
+  drawInfoCard(contentX + cardW + gap, cardY, cardW, cardH, 'From', fromLines);
+
+  const headerY = cardY + cardH + 16; // start items below cards
 
   // Group items by category parsed from "Category - Item" description
   const groups: Record<string, string[]> = {};
