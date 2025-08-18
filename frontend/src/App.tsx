@@ -1,4 +1,7 @@
+import InvoiceItemsTable from './components/InvoiceItemsTable';
+import InvoiceItemRow from './components/InvoiceItemRow';
 import React, { useEffect, useState } from 'react';
+import Loader from './components/Loader';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import type { Invoice, DocType } from './types';
 import { VENDOR, API_BASE } from './config';
@@ -78,6 +81,7 @@ export default function App() {
   useEffect(() => {
     applyMonthlyTheme();
   }, []);
+  const [showLoader, setShowLoader] = useState(false);
   const { register, handleSubmit, control, watch, setValue, setFocus, formState: { errors, isSubmitting } } = useForm<InvoiceForm>({ defaultValues });
   const { fields, append, remove } = useFieldArray({ control, name: 'items' });
 
@@ -136,8 +140,9 @@ export default function App() {
   // Reentrancy guard for very fast double-taps on mobile
   const [submitting, setSubmitting] = useState(false);
   const onSubmit = async (data: InvoiceForm) => {
-    if (submitting) return;
-    setSubmitting(true);
+  if (submitting) return;
+  setSubmitting(true);
+  setShowLoader(true);
     try {
       // Detect platform upfront and, for iOS Safari, open a placeholder tab immediately
       // so it's created within the original user gesture. We'll navigate it later.
@@ -145,7 +150,16 @@ export default function App() {
       const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
       const popupRef = (isIOS && isSafari) ? window.open('', '_blank') : null;
       if (popupRef) {
-        try { popupRef.document.title = 'Preparing PDF…'; popupRef.document.body.innerHTML = '<p style="font:14px system-ui;margin:16px">Preparing PDF…</p>'; } catch {}
+        try {
+          popupRef.document.title = 'Preparing PDF…';
+          popupRef.document.body.innerHTML = `
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:rgba(255,255,255,0.9);">
+              <div style="border:8px solid #f3f3f3;border-top:8px solid #3498db;border-radius:50%;width:60px;height:60px;animation:spin 1s linear infinite;"></div>
+              <div style="margin-top:20px;font-size:1.2rem;color:#333;">Generating PDF, please wait...</div>
+              <style>@keyframes spin {0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}</style>
+            </div>
+          `;
+        } catch {}
       }
       // Guard: For receipts, Received Date is mandatory; do not call API if missing
       if ((data.docType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
@@ -215,7 +229,8 @@ export default function App() {
     } catch (err: any) {
   showSnack('Failed to generate PDF. ' + (err?.message || 'Please try again.'), 'error');
     } finally {
-      setSubmitting(false);
+  setSubmitting(false);
+  setShowLoader(false);
     }
   };
 
@@ -255,6 +270,7 @@ export default function App() {
 
   return (
     <>
+  {showLoader && <Loader text="Generating PDF, please wait..." />}
     <div className="container">
       <div className="brand">
         <div className="brand-left">
@@ -440,23 +456,18 @@ export default function App() {
               <DecoratorTemplateAccordion onApplyTemplate={applyDecoratorTemplate} />
             )}
             
-            {fields.map((field, idx) => (
-              <div className="row" key={field.id}>
-                <input className="desc" placeholder="Description" {...register(`items.${idx}.description`, { required: 'Description is required' })} />
-                <input className="qty" type="number" min={0} step={1} {...register(`items.${idx}.quantity`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })} />
-                <input className="price" type="number" min={0} step={0.01} {...register(`items.${idx}.unitPrice`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })} />
-                <button
-                  type="button"
-                  className="danger row-remove-btn"
-                  title="Remove item"
-                  aria-label="Remove item"
-                  onClick={() => remove(idx)}
-                  disabled={fields.length === 1}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
+            <InvoiceItemsTable
+              items={fields.map(f => ({
+                description: f.description || '',
+                quantity: typeof f.quantity === 'number' ? f.quantity : 1,
+                unitPrice: typeof f.unitPrice === 'number' ? f.unitPrice : 0,
+              }))}
+              onChange={updated => {
+                // Update all items in react-hook-form
+                setValue('items', updated);
+              }}
+              onRemove={idx => remove(idx)}
+            />
             <button type="button" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>+ Add Item</button>
           </section>
         )}

@@ -13,9 +13,53 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   header(doc, fonts, getHeading(invoice.docType), invoice);
 
   const contentX = 30; const tableW = pageWidth - 60;
-  const cols = [contentX, contentX + Math.floor(tableW * 0.58), contentX + Math.floor(tableW * 0.75), contentX + Math.floor(tableW * 0.88), contentX + tableW];
+  const gap = 16;
+  const infoCardW = Math.floor((tableW - gap) / 2);
+  const infoCardH = 120;
+  const infoCardY = 20 + getHeaderHeight(invoice.docType) + 16;
 
-  const headerY = 20 + getHeaderHeight(invoice.docType) + 16 + 120 + 16; // roughly below cards; simplified for separate template
+  // Build "Bill to" (client) lines
+  const billToLines: string[] = [];
+  {
+    const titleText = invoice.client?.title ? `${invoice.client.title}. ` : '';
+    const displayName = `${titleText}${invoice.client?.name || '-'}`;
+    billToLines.push(displayName);
+    if (invoice.client?.address) billToLines.push(invoice.client.address);
+    if (invoice.client?.phone) billToLines.push(`Phone: ${invoice.client.phone}`);
+    if (invoice.client?.email) billToLines.push(`Email: ${invoice.client.email}`);
+  }
+  // Draw Bill to card
+  doc.save();
+  doc.roundedRect(contentX, infoCardY, infoCardW, infoCardH, 10).fill('#ffffff');
+  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX, infoCardY, infoCardW, infoCardH, 10).stroke();
+  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('Bill to', contentX + 12, infoCardY + 10);
+  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(billToLines[0] || '-', contentX + 12, infoCardY + 28, { width: infoCardW - 24 });
+  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
+  for (let i = 1; i < billToLines.length; i++) {
+    doc.text(billToLines[i], contentX + 12, doc.y + 2, { width: infoCardW - 24 });
+  }
+  doc.restore();
+
+  // Build "From" (company) lines
+  const fromLines: string[] = [];
+  fromLines.push(invoice.company?.name || '-');
+  if (invoice.company?.address) fromLines.push(invoice.company.address);
+  if (invoice.company?.phone) fromLines.push(`Phone: ${invoice.company.phone}`);
+  if (invoice.company?.email) fromLines.push(`Email: ${invoice.company.email}`);
+  // Draw From card
+  doc.save();
+  doc.roundedRect(contentX + infoCardW + gap, infoCardY, infoCardW, infoCardH, 10).fill('#ffffff');
+  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX + infoCardW + gap, infoCardY, infoCardW, infoCardH, 10).stroke();
+  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('From', contentX + infoCardW + gap + 12, infoCardY + 10);
+  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(fromLines[0] || '-', contentX + infoCardW + gap + 12, infoCardY + 28, { width: infoCardW - 24 });
+  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
+  for (let i = 1; i < fromLines.length; i++) {
+    doc.text(fromLines[i], contentX + infoCardW + gap + 12, doc.y + 2, { width: infoCardW - 24 });
+  }
+  doc.restore();
+
+  const headerY = infoCardY + infoCardH + 16;
+  const cols = [contentX, contentX + Math.floor(tableW * 0.58), contentX + Math.floor(tableW * 0.75), contentX + Math.floor(tableW * 0.88), contentX + tableW];
   doc.save();
   doc.roundedRect(contentX, headerY, tableW, 24, 6).fill('#fff6fb');
   doc.fillColor('#7a234b').font(fonts.fontBold).fontSize(11);

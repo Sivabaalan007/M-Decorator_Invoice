@@ -140,6 +140,50 @@ function DragSortable({ id, children }: { id: string; children: (args: { attribu
 }
 
 export default function DecoratorTemplateAccordion({ onApplyTemplate }: DecoratorTemplateAccordionProps) {
+ 
+const BASE_WEDDING_ITEMS: TableRow[] = [
+  { id: 'Wedding-0', category: 'Wedding', name: "Entrance Flower Decoration (10ft) [Original]" },
+  { id: 'Wedding-1', category: 'Wedding', name: "Hanging Flower Decoration" },
+  { id: 'Wedding-2', category: 'Wedding', name: "Muhurtham Mandapam" },
+  { id: 'Wedding-3', category: 'Wedding', name: "Muhurtham Mandapam Pillars" },
+  { id: 'Wedding-4', category: 'Wedding', name: "Main Entrance Hanging Decoration [Original]" },
+  { id: 'Wedding-5', category: 'Wedding', name: "Center Hanging Lotus Props" },
+  { id: 'Wedding-6', category: 'Wedding', name: "Center Hanging Parrot Props" },
+  { id: 'Wedding-7', category: 'Wedding', name: "Muhurtham Mandapam Flower Decoration" },
+  { id: 'Wedding-8', category: 'Wedding', name: "Wedding Hanging Flower Decoration" },
+  { id: 'Wedding-9', category: 'Wedding', name: "Lotus Props" },
+  { id: 'Wedding-10', category: 'Wedding', name: "Welcome Table Flowers" },
+  { id: 'Wedding-14', category: 'Wedding', name: "Welcome Entry Flowers" },
+  { id: 'Wedding-15', category: 'Wedding', name: "Muhurtham Maalai", quantity: "2" },
+  { id: 'Wedding-16', category: 'Wedding', name: "Maatru Maalai", quantity: "4" },
+  { id: 'Wedding-17', category: 'Wedding', name: "Sambandhi Maalai", quantity: "4" },
+  { id: 'Wedding-18', category: 'Wedding', name: "Thozhan Mappillai Maalai", quantity: "1" },
+  { id: 'Wedding-19', category: 'Wedding', name: "50 Mozham Flowers" },
+  { id: 'Wedding-20', category: 'Wedding', name: "Bride Veni", quantity: "3" },
+  { id: 'Wedding-21', category: 'Wedding', name: "Kai Sendu", quantity: "2" },
+  { id: 'Wedding-22', category: 'Wedding', name: "Pooja Flowers" },
+  { id: 'Wedding-23', category: 'Wedding', name: "Vinayagar Garland" }
+];
+
+// deity-specific overrides
+const PERUMAL_SPECIFIC: TableRow[] = [
+  { id: 'Wedding-11', category: 'Wedding', name: "Perumal Thayar Statue" },
+  { id: 'Wedding-12', category: 'Wedding', name: "Perumal Thayar Garland" },
+  { id: 'Wedding-13', category: 'Wedding', name: "Perumal Thayar Theme Decoration" },
+];
+
+const MEENAKSHI_SPECIFIC: TableRow[] = [
+  { id: 'Wedding-11', category: 'Wedding', name: "Meenakshi Thirukalyanam Statue" },
+  { id: 'Wedding-12', category: 'Wedding', name: "Meenakshi Thirukalyanam Garland" },
+  { id: 'Wedding-13', category: 'Wedding', name: "Meenakshi Thirukalyanam Theme Decoration" },
+];
+
+// final arrays
+const PERUMAL_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...PERUMAL_SPECIFIC];
+const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFIC];
+
+  // Wedding mode label
+  const [weddingMode, setWeddingMode] = useState<'Perumal Thayar' | 'Meenakshi Thirukalyanam'>('Perumal Thayar');
   // Build initial table rows from raw items
   const initialRows: TableRow[] = useMemo(() => {
     return (DECORATOR_ITEMS || []).map((it, i) => ({
@@ -154,7 +198,9 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
 
   // State: rows, categories (ordered), expanded categories, selection and editing
   const [tableData, setTableData] = useState<TableRow[]>(initialRows);
-  const [categories, setCategories] = useState<string[]>(() => Array.from(new Set(initialRows.map(r => r.category))));
+  const [categories, setCategories] = useState<string[]>(() => {
+    return Array.from(new Set(initialRows.map(r => r.category).filter(Boolean)));
+  });
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(categories));
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editingCell, setEditingCell] = useState<{ rowId: string; field: string } | null>(null);
@@ -225,6 +271,7 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
     setShowAddCategory(true);
   };
   const commitAddCategory = (name: string) => {
+    if (!name.trim()) return; // Prevent adding empty categories
     setCategories(prev => [...prev, name]);
     setExpandedCategories(prev => new Set([...prev, name]));
     setShowAddCategory(false);
@@ -288,7 +335,7 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
     <div className="decorator-template-compact">
       <div className="template-header">
         <h3>Decorator Items Template</h3>
-        <div className="template-actions">
+        <div className="template-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category">+ Add Category</button>
           <button type="button" onClick={toggleAll} className="toggle-all-btn">{isAllSelected ? 'Clear All' : 'Select All'}</button>
           <button type="button" onClick={() => setShowTemplate(false)} className="close-btn">✕</button>
@@ -309,14 +356,12 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
                     <div ref={setNodeRef} style={style} {...attributes}>
                       <Accordion.Item value={category} className="accordion-item">
                         <Accordion.Header asChild>
-                          <div className="accordion-trigger">
+                          <div className="accordion-trigger" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                             {/* Drag handle (listeners attached here only) */}
                             <button type="button" title="Drag to reorder" aria-label={`Drag ${category} to reorder`} style={{ background: 'transparent', border: 'none', padding: '0 4px', color: '#9ca3af', cursor: 'grab' }} {...listeners}>⋮⋮</button>
-                            {/* Checkbox cell aligned with table first column */}
                             <div className="cat-checkbox">
                               <input type="checkbox" className="compact-checkbox" checked={allSelectedInCat} onChange={() => toggleCategorySelection(category)} />
                             </div>
-                            {/* Title trigger */}
                             <Accordion.Trigger className="accordion-title-btn">
                               <span className="accordion-title" style={{ fontWeight: 600 }}>{category}</span>
                               <span className="accordion-count">({selectedCount}/{rows.length})</span>
@@ -324,7 +369,6 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
                                 <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
                             </Accordion.Trigger>
-                            {/* Actions */}
                             <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>
                               <button type="button" className="item-btn" onClick={() => toggleCategorySelection(category)}>{allSelectedInCat ? 'Deselect All' : 'Select All'}</button>
                               <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>+ Add Item</button>
@@ -332,8 +376,56 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
                             </div>
                           </div>
                         </Accordion.Header>
-                        { /* We intentionally reduce heavy DOM by rendering table only when open */ }
                         <Accordion.Content className={`accordion-content${(rows.length > 60) ? ' no-anim' : ''}`}>
+                          {/* Wedding mode toggle inside accordion content */}
+                          {category === 'Wedding' && (
+                            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+                              <button
+                                type="button"
+                                style={{
+                                  padding: '6px 16px',
+                                  borderRadius: '8px',
+                                  background: weddingMode === 'Perumal Thayar' ? '#e0e7ff' : '#f3f4f6',
+                                  border: 'none',
+                                  fontWeight: 600,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px'
+                                }}
+                                onClick={() => {
+                                  setWeddingMode('Perumal Thayar');
+                                  setTableData(prev => {
+                                    const others = prev.filter(r => r.category !== 'Wedding');
+                                    return [...others, ...PERUMAL_ITEMS];
+                                  });
+                                }}
+                              >
+                                <IconVishnu /> Perumal Thayar
+                              </button>
+                              <button
+                                type="button"
+                                style={{
+                                  padding: '6px 16px',
+                                  borderRadius: '8px',
+                                  background: weddingMode === 'Meenakshi Thirukalyanam' ? '#ffe0e7' : '#f3f4f6',
+                                  border: 'none',
+                                  fontWeight: 600,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px'
+                                }}
+                                onClick={() => {
+                                  setWeddingMode('Meenakshi Thirukalyanam');
+                                  setTableData(prev => {
+                                    const others = prev.filter(r => r.category !== 'Wedding');
+                                    return [...others, ...MEENAKSHI_ITEMS];
+                                  });
+                                }}
+                              >
+                                <IconShiva /> Meenakshi Thirukalyanam
+                              </button>
+                            </div>
+                          )}
                           {expandedCategories.has(category) ? (
                             <div className="category-table-container">
                               <div className="virtual-header">
@@ -357,7 +449,7 @@ export default function DecoratorTemplateAccordion({ onApplyTemplate }: Decorato
                                 setEditingCell={setEditingCell}
                                 updateCellValue={updateCellValue}
                               />
-                          </div>
+                            </div>
                           ) : null}
                         </Accordion.Content>
                       </Accordion.Item>
@@ -428,5 +520,18 @@ function IconTrash() {
       <path d="M14 11v6" />
       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
     </svg>
+  );
+}
+// Vishnu icon for Perumal Thayar
+function IconVishnu() {
+  return (
+    <img src="/src/images/lord-vishnu.svg" alt="Lord Vishnu" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+  );
+}
+
+// Shiva icon for Meenakshi Thirukalyanam
+function IconShiva() {
+  return (
+    <img src="/src/images/lord-shiva.svg" alt="Lord Shiva" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
   );
 }

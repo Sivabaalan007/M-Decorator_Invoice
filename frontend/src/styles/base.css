@@ -24,6 +24,7 @@ body{
 #root{padding:28px}
 
 .container{
+  
   width:100%;
   max-width: 1024px;
   margin:0 auto;
@@ -33,6 +34,7 @@ body{
   padding:28px;
   border-radius:16px;
   box-shadow: var(--shadow);
+
 }
 
 h1 + .subtitle{margin-top:-8px}
@@ -172,6 +174,7 @@ button.danger{background: linear-gradient(135deg, #ff6b6b, #ff8e8e); color:#fff;
   .brand-logo{width:clamp(36px, 9vw, 52px)}
   .company-card{min-width:auto;max-width:none;width:100%}
   .grid{grid-template-columns:1fr}
+ 
   .row{grid-template-columns:1fr 80px 110px auto}
   input, textarea{min-height: calc(var(--control-h) - 2px)}
 }
