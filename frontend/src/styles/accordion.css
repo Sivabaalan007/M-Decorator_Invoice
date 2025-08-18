@@ -48,6 +48,9 @@
 .accordion-content .category-table-container {
   max-height: 420px;
   overflow: auto;
+  position: relative;   /* create stacking context */
+  z-index: 1;           /* stay above following sections */
+  background: #fff;     /* prevent bleed-through underneath */
 }
 
 /* Virtualized table body uses grid rows matching the header columns */
@@ -55,10 +58,10 @@
 .virtual-header {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 2;
   display: grid;
   grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px;
-  background: #f8fafc;
+  background: #f8fafc; /* solid background to avoid translucency */
   border-bottom: 2px solid var(--border);
   font-weight: 600;
   color: #374151;
@@ -70,13 +73,13 @@
   align-items: center;
   border-bottom: 1px solid #e5e7eb;
   background: #fff;
-  min-height: 32px;
+  min-height: 36px;
   box-sizing: border-box;
   padding: 0 0; /* keep tight to match table look */
 }
 .virtual-row.selected { background: rgba(59, 130, 246, 0.05); }
 .virtual-row:hover { background: #f9fafb; }
-.virtual-row .cell { padding: 4px 6px; }
+.virtual-row .cell { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .virtual-row .cell.checkbox { display: flex; justify-content: center; }
 
 /* Table-like rows inside content */
@@ -112,3 +115,62 @@ th:first-child, td:first-child {
 
 /* Center the checkbox in its cell consistently */
 .row-check { display: flex; justify-content: center; align-items: center; height: 100%; }
+
+/* ——— Mobile/responsive tweaks for compact accordion/table ——— */
+@media (max-width: 720px) {
+  /* Make header more compact and allow actions to wrap below */
+  .accordion-trigger {
+    grid-template-columns: auto 28px 1fr;
+    grid-auto-flow: row;
+    gap: 6px;
+    padding: 6px 8px;
+    align-items: start;
+  margin-bottom: 6px; /* space from sticky table header */
+  }
+  .accordion-title-btn { min-width: 0; }
+  .accordion-title {
+    font: 600 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .accordion-count { display: none; }
+  /* The actions container is the last child div inside trigger; move it to full width next row */
+  .accordion-trigger > div:last-child {
+    grid-column: 1 / -1;
+    margin-left: 0 !important;
+    margin-top: 6px;
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .item-btn { padding: 4px 8px; font-size: 12px; }
+
+  /* Table: drop the Type column on mobile; shrink widths */
+  .virtual-header,
+  .virtual-row { gap: 0; }
+  .virtual-header {
+    grid-template-columns: 40px minmax(140px, 1fr) 80px 60px 64px; /* checkbox | item | size | qty | actions */
+  }
+  .virtual-row {
+    grid-template-columns: 40px minmax(140px, 1fr) 80px 60px 64px;
+  min-height: 34px; /* bigger touch targets */
+  }
+  /* Hide Type column (4th cell in both header and row) */
+  .virtual-header .cell:nth-child(4),
+  .virtual-row .cell:nth-child(4) { display: none; }
+  .virtual-header .cell,
+  .virtual-row .cell { padding: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Allow horizontal scroll if needed */
+  .accordion-content .category-table-container { overflow-x: auto; padding-top: 2px; z-index: 5; }
+}
+
+@media (max-width: 480px) {
+  .accordion-title { font-size: 12px; }
+  .virtual-header { grid-template-columns: 32px minmax(120px, 1fr) 70px 54px 52px; }
+  .virtual-row { grid-template-columns: 32px minmax(120px, 1fr) 70px 54px 52px; min-height: 34px; }
+  .compact-checkbox { width: 16px; height: 16px; }
+}

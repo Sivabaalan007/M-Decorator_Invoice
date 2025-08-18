@@ -85,23 +85,38 @@ function UserBar({ email, name, photoURL }: { email?: string; name?: string; pho
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
   }, []);
-  const initials = (name || email || 'U').trim().slice(0, 2).toUpperCase();
+  const initials = (() => {
+    const base = (name || email || 'User').trim();
+    const parts = base.split(/\s+/);
+    const chars = (parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '');
+    return chars.toUpperCase();
+  })();
+  const btnId = 'userbar-avatar-btn';
+  const menuId = 'userbar-menu';
   return (
-    <div style={styles.userBar} ref={ref}>
-      <button onClick={() => setOpen(v => !v)} style={styles.avatarBtn} aria-label="Account menu">
+    <div className="userbar" ref={ref}>
+      <button
+        id={btnId}
+        onClick={() => setOpen(v => !v)}
+        className="userbar__btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label="Account menu"
+      >
         {photoURL ? (
-          <img src={photoURL} alt="avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+          <img src={photoURL} alt={name ? `${name}'s avatar` : 'User avatar'} className="userbar__img" />
         ) : (
-          <span style={styles.avatarText}>{initials}</span>
+          <span className="userbar__initials" aria-hidden>{initials || 'U'}</span>
         )}
       </button>
       {open && (
-        <div style={styles.menu} role="menu" aria-label="Account">
-          <div style={styles.menuHeader}>
+        <div id={menuId} className="userbar__menu" role="menu" aria-label="Account" aria-labelledby={btnId}>
+          <div className="userbar__menu-header">
             <div style={{ fontWeight: 600 }}>{name || 'Signed in'}</div>
             {email && <div style={{ fontSize: 12, color: '#6b7280' }}>{email}</div>}
           </div>
-          <button onClick={() => signOutUser()} style={styles.menuItem}>Sign out</button>
+          <button onClick={() => signOutUser()} className="userbar__menu-item" role="menuitem">Sign out</button>
         </div>
       )}
     </div>
@@ -263,42 +278,5 @@ const styles: Record<string, React.CSSProperties> = {
     border: '1px solid #e5e7eb',
     background: '#fff',
   },
-  avatarBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: '50%',
-    border: '1px solid #e5e7eb',
-    background: '#fff',
-    display: 'grid',
-    placeItems: 'center',
-    cursor: 'pointer',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  avatarText: {
-    fontSize: 12,
-    fontWeight: 700,
-    color: '#111827',
-  },
-  menu: {
-    position: 'absolute',
-    top: 48,
-    right: 0,
-    width: 220,
-    background: '#fff',
-    border: '1px solid #e5e7eb',
-    borderRadius: 12,
-    boxShadow: '0 10px 30px rgba(0,0,0,0.12)'
-  },
-  menuHeader: {
-    padding: '10px 12px',
-    borderBottom: '1px solid #f3f4f6'
-  },
-  menuItem: {
-    width: '100%',
-    textAlign: 'left' as const,
-    background: '#fff',
-    border: 'none',
-    padding: '10px 12px',
-    cursor: 'pointer'
-  }
+  // Avatar/menu visual styles migrated to CSS classes in styles/userbar.css
 };

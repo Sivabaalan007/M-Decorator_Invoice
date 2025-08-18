@@ -64,7 +64,12 @@ const EditableCell = React.memo(function EditableCell({ value, rowId, field, pla
   }
   const display = value || placeholder;
   return (
-    <button type="button" className="editable-cell" title="Click to edit" onClick={() => setEditingCell({ rowId, field })}>
+    <button
+      type="button"
+      className="editable-cell"
+      title={value || 'Click to edit'}
+      onClick={() => setEditingCell({ rowId, field })}
+    >
       {display}
     </button>
   );

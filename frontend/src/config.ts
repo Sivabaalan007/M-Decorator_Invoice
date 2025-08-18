@@ -7,7 +7,10 @@ export const VENDOR = {
 };
 
 // API base URL selection
-// Priority: VITE_API_BASE (if provided) -> runtime hostname check (localhost -> http://localhost:5000, else -> prod API)
+// Priority: VITE_API_BASE (if provided) -> runtime hostname check
+// - localhost/127.0.0.1/::1 -> http://localhost:5000
+// - LAN IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x) -> http://<same-host>:5000
+// - otherwise -> prod API (Netlify)
 const DEV = (import.meta as any)?.env?.DEV;
 const rawEnv = (import.meta as any)?.env?.VITE_API_BASE as string | undefined;
 const fromEnv = rawEnv && String(rawEnv).trim().length > 0 ? String(rawEnv).trim() : undefined;
@@ -16,7 +19,14 @@ const fromEnv = rawEnv && String(rawEnv).trim().length > 0 ? String(rawEnv).trim
 const isBrowser = typeof window !== 'undefined';
 const host = isBrowser ? window.location.hostname : '';
 const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-const runtimeDefault = isLocalHost ? 'http://localhost:5000' : 'https://mdecoratorapi.netlify.app';
+const isLanIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host);
+let runtimeDefault = 'https://mdecoratorapi.netlify.app';
+if (isLocalHost) {
+  runtimeDefault = 'http://localhost:5000';
+} else if (isLanIp) {
+  const proto = isBrowser ? window.location.protocol : 'http:';
+  runtimeDefault = `${proto}//${host}:5000`;
+}
 
 export const API_BASE: string = fromEnv ?? runtimeDefault;
 
