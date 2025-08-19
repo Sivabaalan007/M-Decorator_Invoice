@@ -525,13 +525,13 @@ function IconTrash() {
 // Vishnu icon for Perumal Thayar
 function IconVishnu() {
   return (
-    <img src="/src/images/lord-vishnu.svg" alt="Lord Vishnu" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+  <img src="/lord-vishnu.svg" alt="Lord Vishnu" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
   );
 }
 
 // Shiva icon for Meenakshi Thirukalyanam
 function IconShiva() {
   return (
-    <img src="/src/images/lord-shiva.svg" alt="Lord Shiva" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+  <img src="/lord-shiva.svg" alt="Lord Shiva" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
   );
 }
