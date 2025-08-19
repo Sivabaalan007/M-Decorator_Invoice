@@ -1,0 +1,8 @@
+.actions,.totals {
+  display: flex;
+
+  flex-direction: row;
+  align-content: flex-end;
+  justify-content: flex-end;
+  align-items: center;
+}

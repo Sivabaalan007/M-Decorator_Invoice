@@ -1,4 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Check, Plus, Trash2 } from 'lucide-react';
+const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 480px)').matches;
 import AddCategoryModal from './AddCategoryModal';
 import ConfirmDialog from './ConfirmDialog';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -369,10 +371,16 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                                 <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
                             </Accordion.Trigger>
-                            <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>
-                              <button type="button" className="item-btn" onClick={() => toggleCategorySelection(category)}>{allSelectedInCat ? 'Deselect All' : 'Select All'}</button>
-                              <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>+ Add Item</button>
-                              <button type="button" className="item-btn danger" onClick={() => deleteCategory(category)}>Delete</button>
+                            <div style={{ marginLeft: 'auto', display: 'inline-flex', }}>
+                                <button type="button" className="item-btn" onClick={() => toggleCategorySelection(category)}>
+                                  {isMobile ? <Check style={{color: allSelectedInCat ? '#c026d3' : undefined, width: 18, height: 18}} /> : (allSelectedInCat ? 'Deselect All' : 'Select All')}
+                                </button>
+                                <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>
+                                  {isMobile ? <Plus style={{width: 18, height: 18}} /> : '+ Add Item'}
+                                </button>
+                                <button type="button" className="item-btn danger" onClick={() => deleteCategory(category)}>
+                                  {isMobile ? <Trash2 style={{width: 18, height: 18}} /> : 'Delete'}
+                                </button>
                             </div>
                           </div>
                         </Accordion.Header>

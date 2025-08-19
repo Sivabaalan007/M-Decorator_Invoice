@@ -23,6 +23,7 @@ body{
 }
 #root{padding:28px}
 
+.container, #root { box-sizing: border-box; }
 .container{
   
   width:100%;
@@ -149,27 +150,8 @@ button.danger{background: linear-gradient(135deg, #ff6b6b, #ff8e8e); color:#fff;
   line-height: 1;
 }
 @media (max-width: 720px){
-  .row-remove-btn{ width: 32px; height: 32px; font-size: 16px; }
-}
-@media (max-width: 480px){
-  .row-remove-btn{ width: 30px; height: 30px; font-size: 15px; }
-}
-
-.actions{display:flex;justify-content:flex-end}
-.totals{display:flex;justify-content:flex-end}
-.totals > div{
-  background: linear-gradient(180deg, #fff, #fffafc);
-  border:1px solid var(--border);
-  padding:12px 18px;
-  border-radius:12px;
-}
-
-/* Toolbar (removed theme switcher; keep spacing if used elsewhere) */
-.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-
-@media (max-width: 720px){
-  #root{padding:16px}
-  .container{padding:18px;border-radius:14px}
+  #root{padding:8px;}
+  .container{padding:10px;border-radius:12px;width:100%;min-width:0;}
   .brand{flex-direction:column;align-items:stretch;gap:12px}
   .brand-logo{width:clamp(36px, 9vw, 52px)}
   .company-card{min-width:auto;max-width:none;width:100%}
@@ -211,14 +193,24 @@ button.danger{background: linear-gradient(135deg, #ff6b6b, #ff8e8e); color:#fff;
   .row .row-remove-btn{ width: 28px; height: 28px; font-size: 15px; }
   .actions{justify-content:stretch}
   .actions button{width:100%}
+  #root{padding:4px;}
+  .container{padding:6px;border-radius:10px;width:100%;min-width:0;}
 }
 
-/* Micro-breakpoint: very small phones */
 @media (max-width: 400px){
   :root{
-    --control-h: 44px;
-    --tab-font: clamp(0.72rem, 3.4vw, 0.88rem);
-    --tab-pad-x: clamp(0.5rem, 3vw, 0.75rem);
-    --dp-cell: clamp(1.2rem, 5vw, 1.6rem);
+    --control-h: 40px;
+    --tab-font: clamp(0.68rem, 3vw, 0.82rem);
+    --tab-pad-x: clamp(0.4rem, 2vw, 0.6rem);
+    --dp-cell: clamp(1rem, 4vw, 1.3rem);
+  }
+}
+/* Add horizontal scroll for overflow tables/grids on small screens */
+@media (max-width: 480px) {
+  .items-table, .grid, .row {
+    overflow-x: auto;
+    display: block;
+    width: 100%;
+    min-width: 0;
   }
 }

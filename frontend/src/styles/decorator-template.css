@@ -205,6 +205,11 @@
   .editable-segments { gap: 1px; }
   .editable-segment { font-size: 11px; padding: 1px 3px; min-width: 20px; }
   .category-table { padding: 4px 0 0 8px; overflow-x: auto; }
+  .accordion-title-btn {
+  
+    width: 100%;
+   
+  }
 }
 
 /* Mobile-first compaction for category header/action buttons */
@@ -222,6 +227,40 @@
   .category-toggle { order: 1; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
   .category-tools { order: 2; display: inline-flex; gap: 6px; margin-left: auto; }
   .category-header > .category-select-btn { order: 2; }
+  /* Mobile: show only icon buttons for category actions, keep category name visible */
+  @media (max-width: 480px) {
+    .template-actions button,
+    .category-table-container button {
+      min-width: 32px;
+      padding: 6px;
+      gap: 0;
+    }
+    .accordion-title,
+    .category-name {
+      font-size: 15px !important;
+      flex: 2 1 0%;
+      min-width: 0;
+      max-width: 100%;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+      display: block;
+    }
+    .item-btn {
+      min-width: 28px;
+      width: 28px;
+      padding: 4px;
+      margin: 0 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dropdown, .cat-checkbox {
+      min-width: 32px;
+      width: 32px;
+      margin-right: 2px;
+    }
+  }
 }
 
 @media (max-width: 480px) {
