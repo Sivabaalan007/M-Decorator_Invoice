@@ -31,8 +31,8 @@ export default async function handler(req: any, res: any) {
   }
   try {
     const invoice = (req.body || {}) as Invoice;
-    if (!invoice?.invoiceDate || !invoice?.company?.name || !invoice?.client?.name) {
-      return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name, client.name.' });
+    if (!invoice?.invoiceDate || !invoice?.company?.name) {
+      return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name.' });
     }
 
     // Document number normalization

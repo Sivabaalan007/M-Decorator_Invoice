@@ -99,7 +99,7 @@ const swaggerDefinition = {
       },
       Invoice: {
         type: 'object',
-        required: ['invoiceDate', 'company', 'client'],
+        required: ['invoiceDate', 'company'],
         properties: {
           invoiceNumber: { type: 'string' },
           invoiceDate: { type: 'string', format: 'date' },
@@ -119,10 +119,9 @@ const swaggerDefinition = {
           },
           client: {
             type: 'object',
-            required: ['name'],
             properties: {
               title: { type: 'string', enum: ['Mr', 'Mrs'], nullable: true },
-              name: { type: 'string' },
+              name: { type: 'string', nullable: true },
               address: { type: 'string', nullable: true },
               phone: { type: 'string', nullable: true },
               email: { type: 'string', nullable: true },
@@ -217,8 +216,8 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
   try {
     const invoice: Invoice = req.body;
     // Minimal validation (docType-aware)
-    if (!invoice?.invoiceDate || !invoice?.company?.name || !invoice?.client?.name) {
-      return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name, client.name.' });
+    if (!invoice?.invoiceDate || !invoice?.company?.name) {
+      return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name.' });
     }
 
     // Ensure document number follows IN-YYYYMMDD-HHmmss-TN; generate if missing or invalid

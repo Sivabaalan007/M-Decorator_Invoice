@@ -22,23 +22,29 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   const billToLines: string[] = [];
   {
     const titleText = invoice.client?.title ? `${invoice.client.title}. ` : '';
-    const displayName = `${titleText}${invoice.client?.name || '-'}`;
-    billToLines.push(displayName);
+    const displayName = `${titleText}${invoice.client?.name || ''}`;
+    if (displayName.trim()) {
+      billToLines.push(displayName.trim());
+    }
     if (invoice.client?.address) billToLines.push(invoice.client.address);
     if (invoice.client?.phone) billToLines.push(`Phone: ${invoice.client.phone}`);
     if (invoice.client?.email) billToLines.push(`Email: ${invoice.client.email}`);
   }
-  // Draw Bill to card
-  doc.save();
-  doc.roundedRect(contentX, infoCardY, infoCardW, infoCardH, 10).fill('#ffffff');
-  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX, infoCardY, infoCardW, infoCardH, 10).stroke();
-  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('Bill to', contentX + 12, infoCardY + 10);
-  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(billToLines[0] || '-', contentX + 12, infoCardY + 28, { width: infoCardW - 24 });
-  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
-  for (let i = 1; i < billToLines.length; i++) {
-    doc.text(billToLines[i], contentX + 12, doc.y + 2, { width: infoCardW - 24 });
+  
+  // Only draw Bill to card if there is client information
+  if (billToLines.length > 0) {
+    // Draw Bill to card
+    doc.save();
+    doc.roundedRect(contentX, infoCardY, infoCardW, infoCardH, 10).fill('#ffffff');
+    doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX, infoCardY, infoCardW, infoCardH, 10).stroke();
+    doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('Bill to', contentX + 12, infoCardY + 10);
+    doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(billToLines[0] || '-', contentX + 12, infoCardY + 28, { width: infoCardW - 24 });
+    doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
+    for (let i = 1; i < billToLines.length; i++) {
+      doc.text(billToLines[i], contentX + 12, doc.y + 2, { width: infoCardW - 24 });
+    }
+    doc.restore();
   }
-  doc.restore();
 
   // Build "From" (company) lines
   const fromLines: string[] = [];
@@ -46,15 +52,17 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   if (invoice.company?.address) fromLines.push(invoice.company.address);
   if (invoice.company?.phone) fromLines.push(`Phone: ${invoice.company.phone}`);
   if (invoice.company?.email) fromLines.push(`Email: ${invoice.company.email}`);
-  // Draw From card
+  
+  // Draw From card - position it based on whether Bill to card exists
+  const fromCardX = billToLines.length > 0 ? contentX + infoCardW + gap : contentX;
   doc.save();
-  doc.roundedRect(contentX + infoCardW + gap, infoCardY, infoCardW, infoCardH, 10).fill('#ffffff');
-  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX + infoCardW + gap, infoCardY, infoCardW, infoCardH, 10).stroke();
-  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('From', contentX + infoCardW + gap + 12, infoCardY + 10);
-  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(fromLines[0] || '-', contentX + infoCardW + gap + 12, infoCardY + 28, { width: infoCardW - 24 });
+  doc.roundedRect(fromCardX, infoCardY, infoCardW, infoCardH, 10).fill('#ffffff');
+  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(fromCardX, infoCardY, infoCardW, infoCardH, 10).stroke();
+  doc.fillColor('#7a234b').font(fonts.fontRegular).fontSize(11).text('From', fromCardX + 12, infoCardY + 10);
+  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(fromLines[0] || '-', fromCardX + 12, infoCardY + 28, { width: infoCardW - 24 });
   doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
   for (let i = 1; i < fromLines.length; i++) {
-    doc.text(fromLines[i], contentX + infoCardW + gap + 12, doc.y + 2, { width: infoCardW - 24 });
+    doc.text(fromLines[i], fromCardX + 12, doc.y + 2, { width: infoCardW - 24 });
   }
   doc.restore();
 

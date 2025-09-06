@@ -96,21 +96,27 @@ export function renderReceipt(res: Response, invoice: Invoice): void {
   // Bill to card
   const billToLines: string[] = [];
   const titleText = invoice.client?.title ? `${invoice.client.title}. ` : "";
-  const displayName = `${titleText}${invoice.client?.name || "-"}`;
-  billToLines.push(displayName);
+  const displayName = `${titleText}${invoice.client?.name || ""}`;
+  if (displayName.trim()) {
+    billToLines.push(displayName.trim());
+  }
   if (invoice.client?.address) billToLines.push(invoice.client.address);
   if (invoice.client?.phone) billToLines.push(`Phone: ${invoice.client.phone}`);
   if (invoice.client?.email) billToLines.push(`Email: ${invoice.client.email}`);
-  drawInfoCard(
-    doc,
-    leftX,
-    cursorY,
-    cardW,
-    cardH,
-    "Bill to",
-    billToLines,
-    fonts
-  );
+  
+  // Only draw Bill to card if there is client information
+  if (billToLines.length > 0) {
+    drawInfoCard(
+      doc,
+      leftX,
+      cursorY,
+      cardW,
+      cardH,
+      "Bill to",
+      billToLines,
+      fonts
+    );
+  }
 
   // From card
   const fromLines: string[] = [];
@@ -118,7 +124,10 @@ export function renderReceipt(res: Response, invoice: Invoice): void {
   if (invoice.company?.address) fromLines.push(invoice.company.address);
   if (invoice.company?.phone) fromLines.push(`Phone: ${invoice.company.phone}`);
   if (invoice.company?.email) fromLines.push(`Email: ${invoice.company.email}`);
-  drawInfoCard(doc, rightX, cursorY, cardW, cardH, "From", fromLines, fonts);
+  
+  // Position From card based on whether Bill to card exists
+  const fromCardX = billToLines.length > 0 ? rightX : leftX;
+  drawInfoCard(doc, fromCardX, cursorY, cardW, cardH, "From", fromLines, fonts);
 
   doc.y = cursorY + cardH + 16;
 

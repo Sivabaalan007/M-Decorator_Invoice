@@ -41,11 +41,11 @@ export const handler = async (event: any) => {
     const invoice = toInvoice(payload);
 
     // Minimal validation similar to Express route
-    if (!invoice?.invoiceDate || !invoice?.company?.name || !invoice?.client?.name) {
+    if (!invoice?.invoiceDate || !invoice?.company?.name) {
       return {
         statusCode: 400,
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: JSON.stringify({ error: 'Invalid payload. Required: invoiceDate, company.name, client.name.' }),
+        body: JSON.stringify({ error: 'Invalid payload. Required: invoiceDate, company.name.' }),
       };
     }
 

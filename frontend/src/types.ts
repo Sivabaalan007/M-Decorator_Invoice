@@ -19,7 +19,7 @@ export interface Invoice {
   };
   client: {
   title?: 'Mr' | 'Mrs';
-    name: string;
+    name?: string;
     address?: string;
     phone?: string;
     email?: string;

@@ -18,7 +18,7 @@ const defaultValues: InvoiceForm = {
   dueDate: '',
   docType: 'quote',
   company: { name: VENDOR.name, address: VENDOR.address, phone: VENDOR.phone, email: VENDOR.email },
-  client: { title: 'Mr', name: '', address: '', phone: '', email: '' },
+  client: { title: undefined, name: '', address: '', phone: '', email: '' },
   items: [{ description: '', quantity: 1, unitPrice: 0 }],
   notes: '',
   taxRate: 0,
@@ -236,9 +236,7 @@ export default function App() {
   // Show a concise popup message if required fields are missing
   const onInvalid = (errs: any) => {
     // Figure out the first field to focus
-    if (errs?.client?.name) {
-      setFocus('client.name');
-    } else if (Array.isArray(errs?.items) && errs.items[0]?.description) {
+    if (Array.isArray(errs?.items) && errs.items[0]?.description) {
       setFocus('items.0.description');
     } else if (errs?.invoiceDate) {
       setFocus('invoiceDate' as any);
@@ -248,7 +246,6 @@ export default function App() {
 
     // Build a human readable list of missing fields
     const missing: string[] = [];
-  if (errs?.client?.name) { missing.push('Client name'); }
   if (errs?.invoiceDate) { missing.push('Invoice date'); }
   if (docType === 'receipt' && errs?.payment?.date) { missing.push('Received date'); }
     if (Array.isArray(errs?.items)) {
@@ -314,7 +311,7 @@ export default function App() {
         <input type="hidden" {...register('company.email')} />
 
         <section>
-          <h2><span className="h2-icon" aria-hidden><IconUsers/></span> Client</h2>
+          <h2><span className="h2-icon" aria-hidden><IconUsers/></span> Client (optional)</h2>
           <div className="grid">
             <label>
               Title
@@ -326,9 +323,8 @@ export default function App() {
               </div>
             </label>
             <label>
-              Name{' '}
-              <input {...register('client.name', { required: 'Client name is required' })} />
-              {errors.client?.name && <small>{errors.client.name.message}</small>}
+              Name (optional){' '}
+              <input {...register('client.name')} />
             </label>
             <label>
               Phone (optional){' '}

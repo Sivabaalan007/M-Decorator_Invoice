@@ -23,7 +23,7 @@ export const swaggerDefinition = {
       },
       Invoice: {
         type: 'object',
-        required: ['invoiceDate', 'company', 'client'],
+        required: ['invoiceDate', 'company'],
         properties: {
           invoiceNumber: { type: 'string' },
           invoiceDate: { type: 'string', format: 'date' },
@@ -43,10 +43,9 @@ export const swaggerDefinition = {
           },
           client: {
             type: 'object',
-            required: ['name'],
             properties: {
               title: { type: 'string', enum: ['Mr', 'Mrs'], nullable: true },
-              name: { type: 'string' },
+              name: { type: 'string', nullable: true },
               address: { type: 'string', nullable: true },
               phone: { type: 'string', nullable: true },
               email: { type: 'string', nullable: true },

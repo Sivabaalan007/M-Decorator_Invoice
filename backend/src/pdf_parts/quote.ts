@@ -37,13 +37,19 @@ export function renderQuote(res: Response, invoice: Invoice) {
   const billToLines: string[] = [];
   {
     const titleText = invoice.client?.title ? `${invoice.client.title}. ` : '';
-    const displayName = `${titleText}${invoice.client?.name || '-'}`;
-    billToLines.push(displayName);
+    const displayName = `${titleText}${invoice.client?.name || ''}`;
+    if (displayName.trim()) {
+      billToLines.push(displayName.trim());
+    }
     if (invoice.client?.address) billToLines.push(invoice.client.address);
     if (invoice.client?.phone) billToLines.push(`Phone: ${invoice.client.phone}`);
     if (invoice.client?.email) billToLines.push(`Email: ${invoice.client.email}`);
   }
-  drawInfoCard(contentX, cardY, cardW, cardH, 'Bill to', billToLines);
+  
+  // Only draw Bill to card if there is client information
+  if (billToLines.length > 0) {
+    drawInfoCard(contentX, cardY, cardW, cardH, 'Bill to', billToLines);
+  }
 
   // Build "From" (company) lines
   const fromLines: string[] = [];
@@ -51,7 +57,10 @@ export function renderQuote(res: Response, invoice: Invoice) {
   if (invoice.company?.address) fromLines.push(invoice.company.address);
   if (invoice.company?.phone) fromLines.push(`Phone: ${invoice.company.phone}`);
   if (invoice.company?.email) fromLines.push(`Email: ${invoice.company.email}`);
-  drawInfoCard(contentX + cardW + gap, cardY, cardW, cardH, 'From', fromLines);
+  
+  // Position From card based on whether Bill to card exists
+  const fromCardX = billToLines.length > 0 ? contentX + cardW + gap : contentX;
+  drawInfoCard(fromCardX, cardY, cardW, cardH, 'From', fromLines);
 
   const headerY = cardY + cardH + 16; // start items below cards
 
