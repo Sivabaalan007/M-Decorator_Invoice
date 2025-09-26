@@ -8,6 +8,7 @@ interface InvoiceItemRowProps {
   fields: any[];
 }
 
+
 const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, remove, fields }) => {
   return (
     <div
@@ -15,7 +16,7 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
       key={field.id}
       style={{
         display: 'grid',
-        gridTemplateColumns: '2.5fr 1fr 1fr 0.7fr',
+        gridTemplateColumns: '2.5fr 1fr 1fr 1fr 0.7fr', // Add one more column for Amount
         alignItems: 'center',
         gap: '0.5rem',
         background: '#fff',
@@ -82,6 +83,26 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
           fontSize: '1rem',
           transition: 'border 0.2s',
         }}
+      />
+      {/* Amount column (editable) */}
+      <input
+        className="amount"
+        type="number"
+        min={0}
+        step={0.01}
+        {...register(`items.${idx}.amount`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })}
+        style={{
+          width: '80%',
+          padding: '10px 8px',
+          borderRadius: '8px',
+          border: '1.2px solid #e0e0e0',
+          background: '#fff',
+          textAlign: 'center',
+          outline: 'none',
+          fontSize: '1rem',
+          color: '#333',
+        }}
+        aria-label="Amount"
       />
       <button
         type="button"

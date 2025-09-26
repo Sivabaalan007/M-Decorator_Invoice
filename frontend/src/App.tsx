@@ -452,16 +452,9 @@ export default function App() {
             )}
             
             <InvoiceItemsTable
-              items={fields.map(f => ({
-                description: f.description || '',
-                quantity: typeof f.quantity === 'number' ? f.quantity : 1,
-                unitPrice: typeof f.unitPrice === 'number' ? f.unitPrice : 0,
-              }))}
-              onChange={updated => {
-                // Update all items in react-hook-form
-                setValue('items', updated);
-              }}
-              onRemove={idx => remove(idx)}
+              fields={fields}
+              register={register}
+              remove={remove}
             />
             <button type="button" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>+ Add Item</button>
           </section>
