@@ -456,7 +456,10 @@ export default function App() {
               register={register}
               remove={remove}
             />
-            <button type="button" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>+ Add Item</button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>+ Add Item</button>
+              <button type="button" onClick={() => remove()} disabled={fields.length === 0} style={{ background: '#ef4444', color: 'white', padding: '8px 16px', borderRadius: '4px', border: 'none', cursor: fields.length === 0 ? 'not-allowed' : 'pointer', opacity: fields.length === 0 ? 0.5 : 1 }}>🗑️ Clear All Items</button>
+            </div>
           </section>
         )}
 

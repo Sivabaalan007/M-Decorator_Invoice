@@ -309,8 +309,20 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
 
   // Apply selected
   const applySelected = () => {
-    const selected = tableData.filter(r => selectedRows.has(r.id));
-    const lineItems = selected.map((row) => {
+    // Build selected rows ordered by the categories array so the applied template
+    // preserves the user-visible category order (e.g. Entrance, Reception, Wedding).
+    const orderedSelected: TableRow[] = [];
+    categories.forEach((cat) => {
+      const rows = grouped.get(cat) || [];
+      rows.forEach((r) => {
+        if (selectedRows.has(r.id)) orderedSelected.push(r);
+      });
+    });
+    // Fallback: include any selected rows that belong to categories not present in `categories`
+    const leftovers = tableData.filter(r => selectedRows.has(r.id) && !categories.includes(r.category));
+    if (leftovers.length) orderedSelected.push(...leftovers);
+
+    const lineItems = orderedSelected.map((row) => {
       let description = row.name;
       if (row.dimensions && row.dimensions.trim() !== '') description += ` (${row.dimensions.trim()})`;
       if (row.type && row.type.trim() !== '') description += ` [${row.type.trim()}]`;
@@ -319,8 +331,10 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       return { description, quantity: 1, unitPrice: 0 };
     });
     onApplyTemplate(lineItems);
-    // clear selection after apply (optional)
+    // Clear all selections after apply
     setSelectedRows(new Set());
+    // Optionally close the template panel after apply for a cleaner UX
+    // setShowTemplate(false);
   };
 
   if (!showTemplate) {
@@ -472,7 +486,10 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
 
       <div className="template-footer">
         <div className="selected-count">Selected: {selectedRows.size} items</div>
-        <button type="button" onClick={applySelected} disabled={selectedRows.size === 0} className="apply-template-btn">Apply Selected Items ({selectedRows.size})</button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button type="button" onClick={() => setSelectedRows(new Set())} disabled={selectedRows.size === 0} className="apply-template-btn" style={{ background: '#ef4444' }}>Clear All</button>
+          <button type="button" onClick={applySelected} disabled={selectedRows.size === 0} className="apply-template-btn">Apply Selected Items ({selectedRows.size})</button>
+        </div>
       </div>
 
       {/* Add Category Modal */}
