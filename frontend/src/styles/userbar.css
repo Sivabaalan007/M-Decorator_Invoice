@@ -3,32 +3,30 @@
 /* Brand-styled avatar button with gradient ring */
 .userbar__btn{
   width:42px;height:42px;border-radius:50%;padding:0;cursor:pointer;display:grid;place-items:center;
-  background: linear-gradient(#fff, #fff) padding-box,
-             linear-gradient(135deg, var(--accent), var(--accent-2)) border-box;
-  border:2px solid transparent; box-shadow: 0 6px 14px rgba(255,126,179,.25);
+  background:#fff;
+  border:1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.08);
   transition: transform .08s ease, box-shadow .2s ease, filter .2s ease;
 }
-.userbar__btn:hover{ transform: translateY(-1px); filter: saturate(1.02); box-shadow: 0 8px 18px rgba(255,126,179,.28); }
+.userbar__btn:hover{ transform: translateY(-1px); filter: saturate(1.02); box-shadow: 0 4px 14px rgba(0,0,0,.1); }
 .userbar__btn:active{ transform: translateY(0); }
-.userbar__btn:focus-visible{ outline: 3px solid rgba(249,168,212,.45); outline-offset: 2px; }
+.userbar__btn:focus-visible{ outline: none; box-shadow: var(--focus-ring); }
 
 .userbar__img{width:94%;height:94%;border-radius:50%;object-fit:cover}
-.userbar__initials{font-size:13px;font-weight:800;color:#7a234b}
+.userbar__initials{font-size:13px;font-weight:800;color:var(--accent)}
 
 /* Floating menu with subtle gradient border */
 .userbar__menu{
   position:absolute;top:50px;right:0;width:min(86vw, 260px);
-  background: linear-gradient(#fff,#fff) padding-box,
-             linear-gradient(135deg, var(--accent), var(--accent-2)) border-box;
-  border:1.5px solid transparent;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.16);
+  background:#fff;
+  border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.14);
   overflow:hidden;backdrop-filter: saturate(1.05) blur(2px);
   opacity: 0; transform: translateY(-6px) scale(.98); animation: userbarMenuIn .16s ease-out forwards;
 }
 .userbar__menu::before{
   content: ""; position:absolute; top:-8px; right:14px; width:14px; height:14px; transform: rotate(45deg);
-  background: #fff; border-left:1.5px solid #f1cfe0; border-top:1.5px solid #f1cfe0;
+  background: #fff; border-left:1px solid var(--border); border-top:1px solid var(--border);
 }
-.userbar__menu-header{padding:12px;border-bottom:1px solid #f3f4f6;background: linear-gradient(180deg,#fff, #fff9fb)}
+.userbar__menu-header{padding:12px;border-bottom:1px solid var(--border);background: var(--surface-soft)}
 .userbar__menu-header .subtitle{font-size:12px;color:#6b7280}
 
 /* Ensure menu buttons do not inherit global gradient button styles */

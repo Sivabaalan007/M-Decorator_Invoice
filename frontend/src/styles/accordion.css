@@ -7,34 +7,64 @@
   to { height: 0; }
 }
 
-.accordion { width: 100%; }
+.accordion { width: 100%; display: grid; gap: 12px; padding: 12px; }
 .accordion-item {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid rgba(210,210,215,.72);
+  border-radius: 14px;
+  background: rgba(255,255,255,.94);
+  overflow: hidden;
+  box-shadow: 0 10px 24px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
 }
-.accordion-item + .accordion-item { margin-top: 8px; }
+.accordion-item + .accordion-item { margin-top: 0; }
 .accordion-trigger {
   width: 100%;
   display: grid;
-  grid-template-columns: auto 40px 1fr auto; /* drag | checkbox | title | actions */
+  grid-template-columns: 34px 30px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: #f9fafb;
-  border-radius: 8px;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7f7fa 100%);
+  border-bottom: 1px solid rgba(210,210,215,.72);
   cursor: grab;
 }
 .cat-checkbox { display: flex; align-items: center; justify-content: center; }
 .accordion-trigger:active { cursor: grabbing; }
-.accordion-title-btn { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none; cursor: pointer; text-align: left; }
+.accordion-title-area { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.accordion-title-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; background: transparent; border: none; cursor: pointer; text-align: left; color: inherit; box-shadow: none; padding: 0; min-height: auto; }
 .accordion-title {
-  font: 600 14px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  color: #111827;
+  font: 700 14px/1.2 var(--font-ui);
+  color: var(--fg);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.accordion-count { font: 12px/1 system-ui; color: #6b7280; }
-.accordion-chevron { transition: transform 0.2s ease; flex-shrink: 0; color: #6b7280; }
+.accordion-count { font: 600 11px/1 var(--font-ui); color: var(--muted); background: rgba(10,132,255,.08); border: 1px solid rgba(10,132,255,.12); border-radius: 999px; padding: 4px 7px; }
+.accordion-chevron { transition: transform 0.2s ease; flex-shrink: 0; color: var(--muted); }
 [data-state="open"] .accordion-chevron { transform: rotate(180deg); }
+.category-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.icon-btn,
+.drag-handle {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid rgba(210,210,215,.72);
+  background: rgba(255,255,255,.78);
+  color: var(--muted);
+  box-shadow: none;
+}
+.icon-btn:hover,
+.drag-handle:hover { background:#fff; color:var(--accent); }
+.category-name-input {
+  margin: 0;
+  min-height: 34px;
+  width: min(280px, 100%);
+  border-radius: 10px;
+  font-weight: 700;
+  color: var(--fg);
+}
 
 .accordion-content { overflow: hidden; }
 /* Disable heavy height animations for snappy UX */
@@ -50,7 +80,11 @@
   overflow: auto;
   position: relative;   /* create stacking context */
   z-index: 1;           /* stay above following sections */
-  background: #fff;     /* prevent bleed-through underneath */
+  background: #fff;
+  scrollbar-color: rgba(60,60,67,.45) transparent;
+}
+.accordion-content .category-table-container::-webkit-scrollbar { width: 10px; height: 10px; }
+.accordion-content .category-table-container::-webkit-scrollbar-thumb { background: rgba(60,60,67,.38); border-radius: 999px; border: 3px solid #fff; }
 }
 
 /* Virtualized table body uses grid rows matching the header columns */
@@ -61,25 +95,26 @@
   z-index: 2;
   display: grid;
   grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px;
-  background: #f8fafc; /* solid background to avoid translucency */
-  border-bottom: 2px solid var(--border);
-  font-weight: 600;
-  color: #374151;
+  background: rgba(247,247,250,.96);
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 12px;
 }
-.virtual-header .cell { padding: 6px 6px; }
+.virtual-header .cell { padding: 9px 8px; }
 .virtual-row {
   display: grid;
   grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px; /* align with header */
   align-items: center;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid rgba(229,229,234,.72);
   background: #fff;
-  min-height: 36px;
+  min-height: 38px;
   box-sizing: border-box;
   padding: 0 0; /* keep tight to match table look */
 }
-.virtual-row.selected { background: rgba(59, 130, 246, 0.05); }
-.virtual-row:hover { background: #f9fafb; }
-.virtual-row .cell { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.virtual-row.selected { background: rgba(10, 132, 255, 0.1); }
+.virtual-row:hover { background: #f7fbff; }
+.virtual-row .cell { padding: 5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .virtual-row .cell.checkbox { display: flex; justify-content: center; }
 
 /* Table-like rows inside content */
@@ -88,23 +123,29 @@
 .item-row:first-child td { border-top: none; }
 .item-icon {
   width: 22px; height: 22px; border-radius: 6px;
-  display: grid; place-items: center; background: #ffebf3; color: #7a234b; font-size: 12px;
+  display: grid; place-items: center; background: rgba(10,132,255,.1); color: var(--accent); font-size: 12px;
 }
 .item-actions { display: inline-flex; gap: 8px; justify-content: flex-end; width: 100%; }
 .item-btn {
-  border: 1px solid #e5e7eb; background: #fff; color: #374151;
-  padding: 6px 10px; border-radius: 6px; font: 500 12px/1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; cursor: pointer;
+  border: 1px solid rgba(210,210,215,.85); background: rgba(255,255,255,.84); color: var(--fg);
+  padding: 7px 10px; border-radius: 10px; font: 700 12px/1 var(--font-ui); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.04);
 }
-.item-btn:hover { background: #f9fafb; }
+.item-btn:hover { background: var(--surface-soft); }
+.item-btn.selected { color: var(--accent); border-color: rgba(10,132,255,.28); background: rgba(10,132,255,.09); }
+.item-btn.danger {
+  color: var(--danger);
+  border-color: rgba(255,59,48,.22);
+  background: rgba(255,59,48,.09);
+  box-shadow: none;
+}
+.item-btn.danger:hover { background: rgba(255,59,48,.14); }
 
 /* Checkbox alignment */
 th:first-child, td:first-child {
   width: 40px;
 }
 
-.compact-checkbox {
-  width: 16px; height: 16px; vertical-align: middle; accent-color: var(--accent, #2563eb);
-}
+.compact-checkbox { width: 16px; height: 16px; vertical-align: middle; accent-color: var(--accent, #0A84FF); }
 
 /* Header control group area */
 .accordion-trigger .accordion-count { margin-left: 8px; }
@@ -112,9 +153,45 @@ th:first-child, td:first-child {
 
 /* Row delete button icon alignment */
 .row-delete-btn svg { display: inline-block; vertical-align: middle; }
+.row-delete-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--danger);
+  border: 1px solid rgba(255,59,48,.2);
+  background: rgba(255,59,48,.1);
+  box-shadow: none;
+}
+.row-delete-btn:hover { background: rgba(255,59,48,.16); }
 
 /* Center the checkbox in its cell consistently */
 .row-check { display: flex; justify-content: center; align-items: center; height: 100%; }
+.wedding-mode-toggle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  background: linear-gradient(180deg, #fff, #fafafa);
+  border-bottom: 1px solid rgba(210,210,215,.65);
+}
+.wedding-mode-btn {
+  background: rgba(232,232,237,.82);
+  color: var(--muted);
+  border: 1px solid rgba(210,210,215,.82);
+  border-radius: 10px;
+  min-height: 36px;
+  padding: 8px 13px;
+  box-shadow: none;
+}
+.wedding-mode-btn.active {
+  background: linear-gradient(180deg, #2f9bff, #0878ec);
+  color: #fff;
+  border-color: rgba(255,255,255,.28);
+  box-shadow: 0 10px 22px rgba(10,132,255,.22), inset 0 1px 0 rgba(255,255,255,.24);
+}
 
 /* ——— Mobile/responsive tweaks for compact accordion/table ——— */
 @media (max-width: 720px) {
@@ -129,7 +206,7 @@ th:first-child, td:first-child {
   }
   .accordion-title-btn { min-width: 0; }
   .accordion-title {
-    font: 600 13px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font: 600 13px/1.2 var(--font-ui);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

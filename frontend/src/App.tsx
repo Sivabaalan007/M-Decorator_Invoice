@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Plus, Trash2 } from 'lucide-react';
 import { auth } from './auth/firebase';
 import DatePicker from './components/DatePicker';
 import DecoratorTemplateAccordion from './components/DecoratorTemplateAccordion';
@@ -24,20 +25,9 @@ const defaultValues: InvoiceForm = {
   taxRate: 0,
 };
 
-// Monthly color palettes (accent & accent-2) applied automatically based on current month
+// Stable Apple-inspired app theme.
 const MONTH_THEMES: Array<{ name: string; accent: string; accent2: string }> = [
-  { name: 'January – Maroon & Gold', accent: '#800000', accent2: '#FFD700' },
-  { name: 'February – Coral Peach & Cream', accent: '#FF7F50', accent2: '#FFFDD0' },
-  { name: 'March – Turmeric Yellow & Green', accent: '#FFD300', accent2: '#228B22' },
-  { name: 'April – Royal Blue & Silver', accent: '#4169E1', accent2: '#C0C0C0' },
-  { name: 'May – Emerald Green & Gold', accent: '#006A4E', accent2: '#FFD700' },
-  { name: 'June – Pink & Off-White', accent: '#FF69B4', accent2: '#F8F8F0' },
-  { name: 'July – Saffron Orange & Red', accent: '#FF9933', accent2: '#C21807' },
-  { name: 'August – Violet & Gold', accent: '#8A2BE2', accent2: '#FFD700' },
-  { name: 'September – Mustard Yellow & Rust', accent: '#E1AD01', accent2: '#B7410E' },
-  { name: 'October – Crimson Red & Green', accent: '#DC143C', accent2: '#2E8B57' },
-  { name: 'November – Magenta & Beige', accent: '#FF00FF', accent2: '#F5F5DC' },
-  { name: 'December – White & Temple Gold', accent: '#FFFFFF', accent2: '#D4AF37' },
+  { name: 'App Theme', accent: '#0A84FF', accent2: '#34C759' },
 ];
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
@@ -56,24 +46,15 @@ function lighten(hex: string, amount: number) {
   return '#' + [R, G, B].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
-function applyMonthlyTheme(d = new Date()) {
-  const month = d.getMonth(); // 0-11
-  const { accent, accent2 } = MONTH_THEMES[month] || MONTH_THEMES[0];
+function applyMonthlyTheme() {
+  const { accent, accent2 } = MONTH_THEMES[0];
   const docEl = document.documentElement;
-  // Core brand accents
   docEl.style.setProperty('--accent', accent);
   docEl.style.setProperty('--accent-2', accent2);
-  docEl.style.setProperty('--accent-3', accent2);
-  // Background gradient derived from accents (soften both)
-  const bgA = lighten(accent, 0.92);
-  const bgB = lighten(accent2, 0.96);
-  docEl.style.setProperty('--bg', `linear-gradient(135deg, ${bgA} 0%, ${bgB} 100%)`);
-  // Border as a pastel of accent; fallback if too light
-  const border = lighten(accent, 0.75);
-  docEl.style.setProperty('--border', border.toLowerCase() === '#ffffff' ? '#e5e7eb' : border);
-  // Shadow uses accent tint
-  const { r, g, b } = hexToRgb(accent === '#FFFFFF' ? accent2 : accent);
-  docEl.style.setProperty('--shadow', `0 10px 30px rgba(${r}, ${g}, ${b}, 0.18), 0 6px 18px rgba(0,0,0,0.08)`);
+  docEl.style.setProperty('--accent-3', '#FF9F0A');
+  docEl.style.setProperty('--bg', 'linear-gradient(180deg, #f5f5f7 0%, #ffffff 100%)');
+  docEl.style.setProperty('--border', '#d2d2d7');
+  docEl.style.setProperty('--shadow', '0 18px 45px rgba(0,0,0,0.08), 0 2px 10px rgba(0,0,0,0.04)');
 }
 
 export default function App() {
@@ -456,9 +437,13 @@ export default function App() {
               register={register}
               remove={remove}
             />
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button type="button" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>+ Add Item</button>
-              <button type="button" onClick={() => remove()} disabled={fields.length === 0} style={{ background: '#ef4444', color: 'white', padding: '8px 16px', borderRadius: '4px', border: 'none', cursor: fields.length === 0 ? 'not-allowed' : 'pointer', opacity: fields.length === 0 ? 0.5 : 1 }}>🗑️ Clear All Items</button>
+            <div className="item-actions-row">
+              <button type="button" className="secondary-btn" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>
+                <Plus size={17} aria-hidden /> Add Item
+              </button>
+              <button type="button" className="danger outline-btn" onClick={() => remove()} disabled={fields.length === 0}>
+                <Trash2 size={17} aria-hidden /> Clear All Items
+              </button>
             </div>
           </section>
         )}

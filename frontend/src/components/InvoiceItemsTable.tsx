@@ -9,19 +9,8 @@ interface InvoiceItemsTableProps {
 
 const InvoiceItemsTable: React.FC<InvoiceItemsTableProps> = ({ fields, register, remove }) => {
   return (
-    <div>
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '2.5fr 1fr 1fr 1fr 0.7fr',
-        gap: '0.5rem',
-        background: '#eafbe2',
-        borderRadius: '8px',
-        padding: '8px 0 8px 0',
-        marginBottom: '8px',
-        fontWeight: 600,
-        color: '#4a7c2c',
-        fontSize: '0.85rem',
-      }}>
+    <div className="invoice-items">
+      <div className="invoice-items-header">
         <div>Description</div>
         <div>Qty</div>
         <div>Unit Price</div>

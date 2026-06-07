@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Check, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Edit3, GripVertical, Plus, Trash2, X } from 'lucide-react';
 const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 480px)').matches;
 import AddCategoryModal from './AddCategoryModal';
 import ConfirmDialog from './ConfirmDialog';
@@ -125,7 +125,7 @@ function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editin
             </div>
             <div className="cell" style={{ textAlign: 'center' }}>
               <button type="button" className="danger row-delete-btn" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item">
-                <IconTrash />
+                <Trash2 size={15} aria-hidden />
               </button>
             </div>
           </div>
@@ -210,6 +210,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [suggestedName, setSuggestedName] = useState('Category');
   const [confirmState, setConfirmState] = useState<{ open: boolean; category?: string; count?: number }>({ open: false });
+  const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [categoryDraft, setCategoryDraft] = useState('');
 
   // dnd-kit sensors
   const sensors = useSensors(
@@ -277,6 +279,42 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
     setCategories(prev => [...prev, name]);
     setExpandedCategories(prev => new Set([...prev, name]));
     setShowAddCategory(false);
+  };
+  const beginRenameCategory = (category: string) => {
+    setEditingCategory(category);
+    setCategoryDraft(category);
+  };
+  const cancelRenameCategory = () => {
+    setEditingCategory(null);
+    setCategoryDraft('');
+  };
+  const commitRenameCategory = (category: string) => {
+    const nextName = categoryDraft.trim();
+    if (!nextName || nextName === category) {
+      cancelRenameCategory();
+      return;
+    }
+    if (categories.some(c => c !== category && c.toLowerCase() === nextName.toLowerCase())) {
+      return;
+    }
+    setCategories(prev => prev.map(c => c === category ? nextName : c));
+    setTableData(prev => prev.map(row => row.category === category ? { ...row, category: nextName } : row));
+    setExpandedCategories(prev => {
+      const next = new Set(Array.from(prev).map(c => c === category ? nextName : c));
+      next.add(nextName);
+      return next;
+    });
+    setEditingCategory(null);
+    setCategoryDraft('');
+  };
+  const setWeddingVariant = (category: string, mode: 'Perumal Thayar' | 'Meenakshi Thirukalyanam') => {
+    setWeddingMode(mode);
+    const source = mode === 'Perumal Thayar' ? PERUMAL_ITEMS : MEENAKSHI_ITEMS;
+    const scopedItems = source.map(row => ({ ...row, category }));
+    setTableData(prev => {
+      const others = prev.filter(r => r.category !== category);
+      return [...others, ...scopedItems];
+    });
   };
   const performDeleteCategory = (category: string) => {
     const rows = tableData.filter(r => r.category === category);
@@ -351,10 +389,10 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
     <div className="decorator-template-compact">
       <div className="template-header">
         <h3>Decorator Items Template</h3>
-        <div className="template-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category">+ Add Category</button>
+        <div className="template-actions">
+          <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category"><Plus size={16} aria-hidden /> Add Category</button>
           <button type="button" onClick={toggleAll} className="toggle-all-btn">{isAllSelected ? 'Clear All' : 'Select All'}</button>
-          <button type="button" onClick={() => setShowTemplate(false)} className="close-btn">✕</button>
+          <button type="button" onClick={() => setShowTemplate(false)} className="close-btn" title="Close template" aria-label="Close template"><X size={17} aria-hidden /></button>
         </div>
       </div>
       <div className="template-stats">Total Selected: {selectedRows.size} items</div>
@@ -366,83 +404,74 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
               const rows = grouped.get(category) || [];
               const selectedCount = rows.filter(r => selectedRows.has(r.id)).length;
               const allSelectedInCat = rows.length > 0 && selectedCount === rows.length;
+              const isRenaming = editingCategory === category;
+              const isWeddingCategory = rows.some(row => row.id.startsWith('Wedding-'));
               return (
                 <DragSortable key={category} id={category}>
                   {({ attributes, listeners, setNodeRef, style }) => (
                     <div ref={setNodeRef} style={style} {...attributes}>
                       <Accordion.Item value={category} className="accordion-item">
                         <Accordion.Header asChild>
-                          <div className="accordion-trigger" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                            {/* Drag handle (listeners attached here only) */}
-                            <button type="button" title="Drag to reorder" aria-label={`Drag ${category} to reorder`} style={{ background: 'transparent', border: 'none', padding: '0 4px', color: '#9ca3af', cursor: 'grab' }} {...listeners}>⋮⋮</button>
+                          <div className="accordion-trigger">
+                            <button type="button" className="drag-handle" title="Drag to reorder" aria-label={`Drag ${category} to reorder`} {...listeners}>
+                              <GripVertical size={16} aria-hidden />
+                            </button>
                             <div className="cat-checkbox">
                               <input type="checkbox" className="compact-checkbox" checked={allSelectedInCat} onChange={() => toggleCategorySelection(category)} />
                             </div>
-                            <Accordion.Trigger className="accordion-title-btn">
-                              <span className="accordion-title" style={{ fontWeight: 600 }}>{category}</span>
-                              <span className="accordion-count">({selectedCount}/{rows.length})</span>
-                              <svg className="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                              </svg>
-                            </Accordion.Trigger>
-                            <div style={{ marginLeft: 'auto', display: 'inline-flex', }}>
-                                <button type="button" className="item-btn" onClick={() => toggleCategorySelection(category)}>
-                                  {isMobile ? <Check style={{color: allSelectedInCat ? '#c026d3' : undefined, width: 18, height: 18}} /> : (allSelectedInCat ? 'Deselect All' : 'Select All')}
+                            <div className="accordion-title-area">
+                              {isRenaming ? (
+                                <input
+                                  className="category-name-input"
+                                  value={categoryDraft}
+                                  onChange={(e) => setCategoryDraft(e.target.value)}
+                                  onBlur={() => commitRenameCategory(category)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitRenameCategory(category);
+                                    if (e.key === 'Escape') cancelRenameCategory();
+                                  }}
+                                  aria-label={`Rename ${category}`}
+                                  autoFocus
+                                />
+                              ) : (
+                                <Accordion.Trigger className="accordion-title-btn">
+                                  <span className="accordion-title">{category}</span>
+                                  <span className="accordion-count">({selectedCount}/{rows.length})</span>
+                                  <ChevronDown className="accordion-chevron" size={16} aria-hidden />
+                                </Accordion.Trigger>
+                              )}
+                              <button type="button" className="icon-btn rename-btn" onClick={() => beginRenameCategory(category)} title={`Rename ${category}`} aria-label={`Rename ${category}`}>
+                                <Edit3 size={15} aria-hidden />
+                              </button>
+                            </div>
+                            <div className="category-actions">
+                                <button type="button" className={`item-btn ${allSelectedInCat ? 'selected' : ''}`} onClick={() => toggleCategorySelection(category)}>
+                                  {isMobile ? <Check size={18} aria-hidden /> : (allSelectedInCat ? 'Deselect All' : 'Select All')}
                                 </button>
                                 <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>
-                                  {isMobile ? <Plus style={{width: 18, height: 18}} /> : '+ Add Item'}
+                                  {isMobile ? <Plus size={18} aria-hidden /> : <><Plus size={15} aria-hidden /> Add Item</>}
                                 </button>
                                 <button type="button" className="item-btn danger" onClick={() => deleteCategory(category)}>
-                                  {isMobile ? <Trash2 style={{width: 18, height: 18}} /> : 'Delete'}
+                                  {isMobile ? <Trash2 size={18} aria-hidden /> : <><Trash2 size={15} aria-hidden /> Delete</>}
                                 </button>
                             </div>
                           </div>
                         </Accordion.Header>
                         <Accordion.Content className={`accordion-content${(rows.length > 60) ? ' no-anim' : ''}`}>
                           {/* Wedding mode toggle inside accordion content */}
-                          {category === 'Wedding' && (
-                            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+                          {isWeddingCategory && (
+                            <div className="wedding-mode-toggle">
                               <button
                                 type="button"
-                                style={{
-                                  padding: '6px 16px',
-                                  borderRadius: '8px',
-                                  background: weddingMode === 'Perumal Thayar' ? '#e0e7ff' : '#f3f4f6',
-                                  border: 'none',
-                                  fontWeight: 600,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '8px'
-                                }}
-                                onClick={() => {
-                                  setWeddingMode('Perumal Thayar');
-                                  setTableData(prev => {
-                                    const others = prev.filter(r => r.category !== 'Wedding');
-                                    return [...others, ...PERUMAL_ITEMS];
-                                  });
-                                }}
+                                className={weddingMode === 'Perumal Thayar' ? 'wedding-mode-btn active' : 'wedding-mode-btn'}
+                                onClick={() => setWeddingVariant(category, 'Perumal Thayar')}
                               >
                                 <IconVishnu /> Perumal Thayar
                               </button>
                               <button
                                 type="button"
-                                style={{
-                                  padding: '6px 16px',
-                                  borderRadius: '8px',
-                                  background: weddingMode === 'Meenakshi Thirukalyanam' ? '#ffe0e7' : '#f3f4f6',
-                                  border: 'none',
-                                  fontWeight: 600,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '8px'
-                                }}
-                                onClick={() => {
-                                  setWeddingMode('Meenakshi Thirukalyanam');
-                                  setTableData(prev => {
-                                    const others = prev.filter(r => r.category !== 'Wedding');
-                                    return [...others, ...MEENAKSHI_ITEMS];
-                                  });
-                                }}
+                                className={weddingMode === 'Meenakshi Thirukalyanam' ? 'wedding-mode-btn active' : 'wedding-mode-btn'}
+                                onClick={() => setWeddingVariant(category, 'Meenakshi Thirukalyanam')}
                               >
                                 <IconShiva /> Meenakshi Thirukalyanam
                               </button>
@@ -486,8 +515,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
 
       <div className="template-footer">
         <div className="selected-count">Selected: {selectedRows.size} items</div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button type="button" onClick={() => setSelectedRows(new Set())} disabled={selectedRows.size === 0} className="apply-template-btn" style={{ background: '#ef4444' }}>Clear All</button>
+        <div className="template-footer-actions">
+          <button type="button" onClick={() => setSelectedRows(new Set())} disabled={selectedRows.size === 0} className="apply-template-btn danger">Clear All</button>
           <button type="button" onClick={applySelected} disabled={selectedRows.size === 0} className="apply-template-btn">Apply Selected Items ({selectedRows.size})</button>
         </div>
       </div>
@@ -536,17 +565,6 @@ function IconTemplate() {
   );
 }
 
-function IconTrash() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-    </svg>
-  );
-}
 // Vishnu icon for Perumal Thayar
 function IconVishnu() {
   return (
