@@ -172,7 +172,7 @@ function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editin
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => (anchorRef.current?.closest('.category-table-container') as HTMLElement | null) ?? null,
-    estimateSize: () => (typeof window !== 'undefined' && window.innerWidth <= 720) ? 170 : 44, 
+    estimateSize: () => 44, 
     overscan: 8,
   });
 
@@ -481,6 +481,35 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   return (
     <div className="modern-decorator-template">
       <style>{`
+        /* Allow horizontal scrolling on mobile to show all columns */
+        .category-table-container {
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          width: 100%;
+        }
+        
+        /* Default to a fixed-width grid on small screens to prevent hiding Type/Size */
+        .modern-decorator-template .virtual-header, 
+        .modern-decorator-template .virtual-row {
+          display: grid !important;
+          grid-template-columns: ${isQuote
+            ? '40px 220px 100px 100px 60px 120px'
+            : '40px 220px 100px 100px 60px 80px 100px 120px'
+          } !important;
+          min-width: max-content !important;
+        }
+        
+        /* Override any external mobile CSS that hides columns, except those explicitly hidden */
+        .modern-decorator-template .virtual-header > .cell:not([style*="none"]), 
+        .modern-decorator-template .virtual-row > .cell:not([style*="none"]) {
+          display: flex !important;
+        }
+
+        /* Hide pseudo-elements acting as mobile labels if stacked mode was injected by CSS */
+        .modern-decorator-template .virtual-row > .cell::before {
+          display: none !important;
+        }
+
         @media (min-width: 768px) {
           .modern-decorator-template .virtual-header, 
           .modern-decorator-template .virtual-row {
@@ -488,6 +517,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
               ? '40px 2.5fr 1fr 1fr 60px 120px'
               : '40px 2.5fr 1fr 1fr 60px 80px 100px 120px'
             } !important;
+            min-width: 100% !important;
           }
         }
       `}</style>

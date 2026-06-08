@@ -81,6 +81,7 @@ export function signUpEmail(email: string, password: string) {
 export function signInWithGoogle() {
   if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
   const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
   return signInWithPopup(auth, provider);
 }
 
