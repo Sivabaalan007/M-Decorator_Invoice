@@ -13,6 +13,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
+  const [readyShareFile, setReadyShareFile] = useState<File | null>(null);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -114,7 +115,8 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
             shared = true;
           } catch (e: any) {
             if (e.name !== 'AbortError') {
-              showSnack('Failed to share. Downloading instead...', 'warning');
+              setReadyShareFile(file);
+              return;
             } else {
               return;
             }
@@ -192,6 +194,34 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
           </div>
         ))}
       </div>
+      {readyShareFile && (
+        <div className="modal-overlay" style={{ zIndex: 9999 }}>
+          <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
+            <h3 style={{ marginBottom: '12px', fontSize: '18px', color: '#111827' }}>Document Ready to Share</h3>
+            <p style={{ marginBottom: '20px', color: '#6b7280', fontSize: '14px' }}>
+              The PDF has been generated successfully. Tap below to share it directly via WhatsApp, Email, etc.
+            </p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+              <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
+              <button 
+                type="button" 
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--accent, #0A84FF)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                onClick={() => {
+                if (navigator.share) {
+                  navigator.share({
+                    files: [readyShareFile],
+                    title: readyShareFile.name,
+                    text: `Here is your document from M DECORATOR.`
+                  }).catch(() => {});
+                }
+                setReadyShareFile(null);
+              }}>
+                <Share2 size={16} /> Share Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

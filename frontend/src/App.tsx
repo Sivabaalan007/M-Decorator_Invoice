@@ -85,6 +85,7 @@ export default function App() {
   const [snackOpen, setSnackOpen] = useState(false);
   const [snackMsg, setSnackMsg] = useState('');
   const [snackVariant, setSnackVariant] = useState<'success' | 'error' | 'info' | 'warning'>('info');
+  const [readyShareFile, setReadyShareFile] = useState<File | null>(null);
   const showSnack = (message: string, variant: 'success' | 'error' | 'info' | 'warning' = 'info') => {
     setSnackMsg(message);
     setSnackVariant(variant);
@@ -221,7 +222,9 @@ export default function App() {
         return;
       } catch (shareErr: any) {
         if (shareErr.name !== 'AbortError') {
-          showSnack('Failed to share. Downloading instead...', 'warning');
+          // Gesture timeout. Show immediate share button popup.
+          setReadyShareFile(file);
+          return;
         } else {
           return;
         }
@@ -553,6 +556,34 @@ export default function App() {
       )}
   </div>
   <Snackbar open={snackOpen} message={snackMsg} variant={snackVariant} onClose={() => setSnackOpen(false)} />
+  {readyShareFile && (
+    <div className="modal-overlay" style={{ zIndex: 9999 }}>
+      <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
+        <h3 style={{ marginBottom: '12px', fontSize: '18px', color: '#111827' }}>Document Ready to Share</h3>
+        <p style={{ marginBottom: '20px', color: '#6b7280', fontSize: '14px' }}>
+          The PDF has been generated successfully. Tap below to share it directly via WhatsApp, Email, etc.
+        </p>
+        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+          <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
+          <button 
+            type="button" 
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--accent, #0A84FF)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+            onClick={() => {
+            if (navigator.share) {
+              navigator.share({
+                files: [readyShareFile],
+                title: readyShareFile.name,
+                text: `Here is your document from M DECORATOR.`
+              }).catch(() => {});
+            }
+            setReadyShareFile(null);
+          }}>
+            <Share2 size={16} /> Share Now
+          </button>
+        </div>
+      </div>
+    </div>
+  )}
   </>
   );
 }
