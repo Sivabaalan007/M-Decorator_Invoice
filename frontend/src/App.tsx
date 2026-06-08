@@ -194,34 +194,40 @@ export default function App() {
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || 'Failed to generate PDF');
   
-  // Decode base64 PDF efficiently using browser native data URI fetch
-  const blob = await fetch(`data:application/pdf;base64,${json.data}`).then((r) => r.blob());
+  // Decode base64 PDF efficiently
+  const byteCharacters = atob(json.data);
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
+  const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const prefix = getDocPrefix(payload.docType);
   const normalizedNo = (payload.invoiceNumber || 'download').replace(/[^a-z0-9-]/gi, '_');
   const filename = json.filename || `${prefix}-${normalizedNo}.pdf`;
 
   // Handle native sharing if requested
-  if (action === 'share' && navigator.canShare) {
+  if (action === 'share' && navigator.share) {
     const file = new File([blob], filename, { type: 'application/pdf' });
-    if (navigator.canShare({ files: [file] })) {
+    const canShareFile = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+    
+    if (canShareFile) {
       try {
         if (popupRef) popupRef.close();
         await navigator.share({
           files: [file],
           title: filename,
-          text: `Here is your ${payload.docType || 'document'} from M DECORATER.`
+          text: `Here is your ${payload.docType || 'document'} from M DECORATOR.`
         });
         showSnack('Shared successfully.', 'success');
         return;
       } catch (shareErr: any) {
         if (shareErr.name !== 'AbortError') {
-          showSnack('Failed to share or share was cancelled.', 'warning');
+          showSnack('Failed to share. Downloading instead...', 'warning');
+        } else {
+          return;
         }
-        return;
       }
     } else {
-      showSnack('Direct file sharing is not supported on this browser. Downloading instead.', 'info');
+      showSnack('Direct file sharing is not supported on this browser. Downloading instead...', 'info');
     }
   }
 

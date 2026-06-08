@@ -100,19 +100,40 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
       const filename = json.filename || `${item.docType || 'invoice'}-${(item.invoiceNumber || 'download').replace(/-tn$/i, '-TN')}.pdf`;
       const file = new File([blob], filename, { type: 'application/pdf' });
 
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: filename,
-            text: `Here is your ${item.docType || 'document'} from M DECORATER.`
-          });
-          showSnack('Shared successfully.', 'success');
-        } catch (e: any) {
-          if (e.name !== 'AbortError') showSnack('Failed to share or cancelled.', 'warning');
+      let shared = false;
+      if (navigator.share) {
+        const canShareFile = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        if (canShareFile) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: filename,
+              text: `Here is your ${item.docType || 'document'} from M DECORATOR.`
+            });
+            showSnack('Shared successfully.', 'success');
+            shared = true;
+          } catch (e: any) {
+            if (e.name !== 'AbortError') {
+              showSnack('Failed to share. Downloading instead...', 'warning');
+            } else {
+              return;
+            }
+          }
+        } else {
+          showSnack('Direct file sharing is not supported on this device. Downloading instead...', 'warning');
         }
       } else {
-        showSnack('Direct file sharing is not supported on this device. Please use download.', 'warning');
+        showSnack('Direct file sharing is not supported on this device. Downloading instead...', 'warning');
+      }
+
+      if (!shared) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
       }
     } catch (err) {
       showSnack('Failed to share PDF.', 'error');
