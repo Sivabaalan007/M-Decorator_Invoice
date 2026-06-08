@@ -100,16 +100,18 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   const tax = subtotal * taxRate;
   const total = subtotal + tax;
 
-  const cardW = 240; const cardH = 90; const cardX = contentX + tableW - cardW; const cardY = y + 12;
+  const cardW = 240; const cardH = taxRate > 0 ? 66 : 40; const cardX = contentX + tableW - cardW; const cardY = y + 12;
   doc.save();
   doc.roundedRect(cardX, cardY, cardW, cardH, 10).fill('#ffffff');
   doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(cardX, cardY, cardW, cardH, 10).stroke();
-  doc.fillColor('#6b7280').font(fonts.fontRegular).fontSize(9).text('Subtotal', cardX + 12, cardY + 12);
-  doc.fillColor('#111827').font(fonts.fontBold).fontSize(11).text(formatCurrencyPdf(subtotal, fonts.fontRegular), cardX + 12, cardY + 12, { width: cardW - 24, align: 'right' });
-  doc.fillColor('#6b7280').font(fonts.fontRegular).fontSize(9).text('Tax', cardX + 12, cardY + 36);
-  doc.fillColor('#111827').font(fonts.fontBold).fontSize(11).text(formatCurrencyPdf(tax, fonts.fontRegular), cardX + 12, cardY + 36, { width: cardW - 24, align: 'right' });
-  doc.fillColor('#6b7280').font(fonts.fontRegular).fontSize(9).text('Total', cardX + 12, cardY + 60);
-  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(formatCurrencyPdf(total, fonts.fontRegular), cardX + 12, cardY + 60, { width: cardW - 24, align: 'right' });
+  let cy = cardY + 12;
+  if (taxRate > 0) {
+    doc.fillColor('#6b7280').font(fonts.fontRegular).fontSize(9).text('Tax', cardX + 12, cy);
+    doc.fillColor('#111827').font(fonts.fontBold).fontSize(11).text(formatCurrencyPdf(tax, fonts.fontRegular), cardX + 12, cy, { width: cardW - 24, align: 'right' });
+    cy += 24;
+  }
+  doc.fillColor('#6b7280').font(fonts.fontRegular).fontSize(9).text('Total', cardX + 12, cy);
+  doc.fillColor('#111827').font(fonts.fontBold).fontSize(12).text(formatCurrencyPdf(total, fonts.fontRegular), cardX + 12, cy, { width: cardW - 24, align: 'right' });
   doc.restore();
 
   footer(doc, invoice);

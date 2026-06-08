@@ -148,6 +148,9 @@ const defaultPairs = [
   { regular: 'IBMPlexSerif-Regular.otf', bold: 'IBMPlexSerif-SemiBold.otf' },
 ];
 
+let cachedRegularPath: string | null = null;
+let cachedBoldPath: string | null = null;
+
 function tryDefaultPairs(doc: PDFKit.PDFDocument, dirs: string[]): Fonts | null {
   for (const dir of dirs) {
     for (const p of defaultPairs) {
@@ -155,6 +158,8 @@ function tryDefaultPairs(doc: PDFKit.PDFDocument, dirs: string[]): Fonts | null 
       const b = path.join(dir, p.bold);
       if (fs.existsSync(r) && fs.existsSync(b)) {
         if (tryRegisterFont(doc, 'BrandRegular', r) && tryRegisterFont(doc, 'BrandBold', b)) {
+          cachedRegularPath = r;
+          cachedBoldPath = b;
           return { fontRegular: 'BrandRegular', fontBold: 'BrandBold' };
         }
       }
@@ -224,9 +229,15 @@ function registerGeneric(doc: PDFKit.PDFDocument, found: string[]): Fonts | null
   if (!regular) return null;
   const okReg = tryRegisterFont(doc, 'BrandRegular', regular);
   const okBold = bold ? tryRegisterFont(doc, 'BrandBold', bold) : false;
-  if (okReg && okBold) return { fontRegular: 'BrandRegular', fontBold: 'BrandBold' };
+  if (okReg && okBold) {
+    cachedRegularPath = regular;
+    cachedBoldPath = bold!;
+    return { fontRegular: 'BrandRegular', fontBold: 'BrandBold' };
+  }
   if (okReg) {
     tryRegisterFont(doc, 'BrandBold', regular);
+    cachedRegularPath = regular;
+    cachedBoldPath = regular;
     return { fontRegular: 'BrandRegular', fontBold: 'BrandBold' };
   }
   return null;
@@ -240,6 +251,13 @@ function registerFromLocalAssets(doc: PDFKit.PDFDocument): Fonts | null {
 }
 
 export function resolveFonts(doc: PDFKit.PDFDocument): Fonts {
+  if (cachedRegularPath && cachedBoldPath) {
+    const okReg = tryRegisterFont(doc, 'BrandRegular', cachedRegularPath);
+    const okBold = tryRegisterFont(doc, 'BrandBold', cachedBoldPath);
+    if (okReg && okBold) {
+      return { fontRegular: 'BrandRegular', fontBold: 'BrandBold' };
+    }
+  }
   return (
     registerFromLocalAssets(doc) || { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold' }
   );
