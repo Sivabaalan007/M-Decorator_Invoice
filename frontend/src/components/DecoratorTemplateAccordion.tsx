@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Edit3, GripVertical, Plus, Trash2, X } from 'lucide-react';
 const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 480px)').matches;
 import AddCategoryModal from './AddCategoryModal';
@@ -21,6 +21,8 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useFormContext } from 'react-hook-form';
+import { FieldArrayContext } from '../App.tsx';
 
 // Row data for editing within a category
 type TableRow = {
@@ -30,16 +32,13 @@ type TableRow = {
   dimensions?: string;
   type?: string;
   quantity?: string;
-};
-
-export type DecoratorTemplateAccordionProps = {
-  onApplyTemplate: (items: { description: string; quantity: number; unitPrice: number }[]) => void;
+  unitPrice?: string;
 };
 
 type EditableCellProps = {
   value: string;
   rowId: string;
-  field: keyof Pick<TableRow, 'name' | 'dimensions' | 'type' | 'quantity'>;
+  field: keyof Pick<TableRow, 'name' | 'dimensions' | 'type' | 'quantity' | 'unitPrice'>;
   placeholder?: string;
   type?: string;
   isEditing: boolean;
@@ -85,15 +84,17 @@ type VirtualizedBodyProps = {
   editingCell: { rowId: string; field: string } | null;
   setEditingCell: (cell: { rowId: string; field: string } | null) => void;
   updateCellValue: (rowId: string, field: string, value: string) => void;
+  deletingRows: Set<string>;
+  isQuote?: boolean;
 };
 
-function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editingCell, setEditingCell, updateCellValue }: VirtualizedBodyProps) {
+function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editingCell, setEditingCell, updateCellValue, deletingRows, isQuote }: VirtualizedBodyProps) {
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => (anchorRef.current?.closest('.category-table-container') as HTMLElement | null) ?? null,
-  estimateSize: () => 34,
+    estimateSize: () => (typeof window !== 'undefined' && window.innerWidth <= 720) ? 170 : 44, 
     overscan: 8,
   });
 
@@ -104,8 +105,15 @@ function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editin
     <div ref={anchorRef} className="virtual-table-body" style={{ position: 'relative', height: totalSize }}>
       {virtualItems.map((vi) => {
         const row = rows[vi.index];
+        const isDeleting = deletingRows.has(row.id);
         return (
-          <div key={row.id} className={`virtual-row${isRowSelected(row.id) ? ' selected' : ''}`} style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}>
+          <div 
+            key={row.id} 
+            ref={rowVirtualizer.measureElement}
+            data-index={vi.index}
+            className={`virtual-row${isRowSelected(row.id) ? ' selected' : ''}${isDeleting ? ' deleting' : ''}`} 
+            style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
+          >
             <div className="cell checkbox">
               <div className="row-check">
                 <input type="checkbox" className="compact-checkbox" checked={isRowSelected(row.id)} onChange={onToggleRow(row.id)} />
@@ -123,9 +131,18 @@ function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editin
             <div className="cell">
               <EditableCell value={row.quantity || ''} rowId={row.id} field={'quantity'} placeholder="1" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'quantity'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
             </div>
-            <div className="cell" style={{ textAlign: 'center' }}>
-              <button type="button" className="danger row-delete-btn" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item">
-                <Trash2 size={15} aria-hidden />
+            <div className="cell" style={isQuote ? { display: 'none' } : undefined}>
+              <EditableCell value={row.unitPrice || ''} rowId={row.id} field={'unitPrice'} placeholder="0" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'unitPrice'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
+            </div>
+            <div className="cell" style={isQuote ? { display: 'none' } : { fontWeight: '600' }}>
+              {((parseInt(row.quantity || '1', 10) || 0) * (parseFloat(row.unitPrice || '0') || 0)).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
+            </div>
+            <div className="cell row-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'center', width: '100%' }}>
+              <button type="button" className="item-btn" onClick={() => setEditingCell({ rowId: row.id, field: 'name' })} title="Edit item" aria-label="Edit item">
+                <Edit3 size={14} aria-hidden /> <span>Edit</span>
+              </button>
+              <button type="button" className="item-btn danger" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item">
+                <Trash2 size={14} aria-hidden /> <span>Delete</span>
               </button>
             </div>
           </div>
@@ -141,8 +158,16 @@ function DragSortable({ id, children }: { id: string; children: (args: { attribu
   return <>{children({ attributes, listeners, setNodeRef, style })}</>;
 }
 
-export default function DecoratorTemplateAccordion({ onApplyTemplate }: DecoratorTemplateAccordionProps) {
- 
+export default function DecoratorTemplateAccordion() {
+  const { getValues, watch } = useFormContext();
+  const docType = watch('docType');
+  const isQuote = docType === 'quote';
+  const fieldArray = useContext(FieldArrayContext);
+  if (!fieldArray) {
+    throw new Error('DecoratorTemplateAccordion must be used within FieldArrayContext.Provider');
+  }
+  const { append, replace } = fieldArray;
+
 const BASE_WEDDING_ITEMS: TableRow[] = [
   { id: 'Wedding-0', category: 'Wedding', name: "Entrance Flower Decoration (10ft) [Original]" },
   { id: 'Wedding-1', category: 'Wedding', name: "Hanging Flower Decoration" },
@@ -195,6 +220,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       dimensions: it.dimensions || '',
       type: it.type || '',
       quantity: it.quantity || '',
+      unitPrice: (it as any).unitPrice || '',
     }));
   }, []);
 
@@ -212,6 +238,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   const [confirmState, setConfirmState] = useState<{ open: boolean; category?: string; count?: number }>({ open: false });
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [categoryDraft, setCategoryDraft] = useState('');
+  const [deletingRows, setDeletingRows] = useState<Set<string>>(new Set());
 
   // dnd-kit sensors
   const sensors = useSensors(
@@ -254,15 +281,19 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   }, []);
   const addItemToCategory = (category: string) => {
     const newId = `${category}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const newRow: TableRow = { id: newId, category, name: '', dimensions: '', type: '', quantity: '1' };
+    const newRow: TableRow = { id: newId, category, name: '', dimensions: '', type: '', quantity: '1', unitPrice: '0' };
     setTableData(prev => [newRow, ...prev]);
     setExpandedCategories(prev => new Set([...prev, category]));
     setEditingCell({ rowId: newId, field: 'name' });
   };
   const deleteRow = (rowId: string) => {
-    setTableData(prev => prev.filter(r => r.id !== rowId));
-    setSelectedRows(prev => { const n = new Set(prev); n.delete(rowId); return n; });
-    if (editingCell?.rowId === rowId) setEditingCell(null);
+    setDeletingRows(prev => new Set(prev).add(rowId));
+    setEditingCell(prev => prev?.rowId === rowId ? null : prev);
+    setTimeout(() => {
+      setTableData(prev => prev.filter(r => r.id !== rowId));
+      setSelectedRows(prev => { const n = new Set(prev); n.delete(rowId); return n; });
+      setDeletingRows(prev => { const n = new Set(prev); n.delete(rowId); return n; });
+    }, 250); // Matches CSS transition duration
   };
 
   // Category operations
@@ -366,19 +397,29 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       if (row.type && row.type.trim() !== '') description += ` [${row.type.trim()}]`;
       if (row.quantity && row.quantity !== '1') description += ` (*${row.quantity})`;
       description = `${row.category} - ${description}`;
-      return { description, quantity: 1, unitPrice: 0 };
+      const q = parseInt(row.quantity || '1', 10);
+      const p = parseFloat(row.unitPrice || '0');
+      return { description, quantity: Number.isNaN(q) ? 1 : q, unitPrice: Number.isNaN(p) ? 0 : p };
     });
-    onApplyTemplate(lineItems);
+
+    const currentItems = getValues('items') || [];
+    
+    if (currentItems.length === 1 && !currentItems[0].description && !currentItems[0].unitPrice) {
+      replace(lineItems);
+    } else {
+      append(lineItems);
+    }
+
     // Clear all selections after apply
     setSelectedRows(new Set());
-    // Optionally close the template panel after apply for a cleaner UX
-    // setShowTemplate(false);
+    // Close the template panel after apply for a cleaner UX
+    setShowTemplate(false);
   };
 
   if (!showTemplate) {
     return (
       <div className="template-toggle">
-        <button type="button" className="template-btn" onClick={() => setShowTemplate(true)}>
+        <button type="button" className="modern-template-btn" onClick={() => setShowTemplate(true)}>
           <IconTemplate /> Use Decorator Template
         </button>
       </div>
@@ -386,7 +427,18 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   }
 
   return (
-    <div className="decorator-template-compact">
+    <div className="modern-decorator-template">
+      <style>{`
+        @media (min-width: 768px) {
+          .modern-decorator-template .virtual-header, 
+          .modern-decorator-template .virtual-row {
+            grid-template-columns: ${isQuote
+              ? '40px 2.5fr 1fr 1fr 60px 120px'
+              : '40px 2.5fr 1fr 1fr 60px 80px 100px 120px'
+            } !important;
+          }
+        }
+      `}</style>
       <div className="template-header">
         <h3>Decorator Items Template</h3>
         <div className="template-actions">
@@ -446,13 +498,13 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                             </div>
                             <div className="category-actions">
                                 <button type="button" className={`item-btn ${allSelectedInCat ? 'selected' : ''}`} onClick={() => toggleCategorySelection(category)}>
-                                  {isMobile ? <Check size={18} aria-hidden /> : (allSelectedInCat ? 'Deselect All' : 'Select All')}
+                                  <Check size={16} aria-hidden /> <span>{allSelectedInCat ? 'Deselect' : 'Select'}</span>
                                 </button>
                                 <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>
-                                  {isMobile ? <Plus size={18} aria-hidden /> : <><Plus size={15} aria-hidden /> Add Item</>}
+                                  <Plus size={16} aria-hidden /> <span>Add Item</span>
                                 </button>
                                 <button type="button" className="item-btn danger" onClick={() => deleteCategory(category)}>
-                                  {isMobile ? <Trash2 size={18} aria-hidden /> : <><Trash2 size={15} aria-hidden /> Delete</>}
+                                  <Trash2 size={16} aria-hidden /> <span>Delete</span>
                                 </button>
                             </div>
                           </div>
@@ -489,6 +541,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                                 <div className="cell">Size</div>
                                 <div className="cell">Type</div>
                                 <div className="cell">Qty</div>
+                                <div className="cell" style={isQuote ? { display: 'none' } : undefined}>Price</div>
+                                <div className="cell" style={isQuote ? { display: 'none' } : undefined}>Amount</div>
                                 <div className="cell" style={{ textAlign: 'center' }}>Actions</div>
                               </div>
                               <VirtualizedBody
@@ -499,6 +553,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                                 editingCell={editingCell}
                                 setEditingCell={setEditingCell}
                                 updateCellValue={updateCellValue}
+                                deletingRows={deletingRows}
+                                isQuote={isQuote}
                               />
                             </div>
                           ) : null}
@@ -514,7 +570,14 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       </DndContext>
 
       <div className="template-footer">
-        <div className="selected-count">Selected: {selectedRows.size} items</div>
+        <div className="selected-count">
+          Selected: {selectedRows.size} items
+          {!isQuote && selectedRows.size > 0 && (
+            <span style={{ marginLeft: '16px', color: 'var(--accent, #0A84FF)', fontWeight: 'bold' }}>
+              Total: {tableData.filter(r => selectedRows.has(r.id)).reduce((sum, r) => sum + ((parseInt(r.quantity || '1', 10) || 0) * (parseFloat(r.unitPrice || '0') || 0)), 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
+            </span>
+          )}
+        </div>
         <div className="template-footer-actions">
           <button type="button" onClick={() => setSelectedRows(new Set())} disabled={selectedRows.size === 0} className="apply-template-btn danger">Clear All</button>
           <button type="button" onClick={applySelected} disabled={selectedRows.size === 0} className="apply-template-btn">Apply Selected Items ({selectedRows.size})</button>

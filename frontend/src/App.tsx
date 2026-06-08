@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
-import { Plus, Trash2 } from 'lucide-react';
+import { createContext, useEffect, useState } from 'react';
+import { Controller, useFieldArray, useForm, FormProvider } from 'react-hook-form';
+import { Plus, Trash2, FileClock, ChevronLeft, Share2 } from 'lucide-react';
 import { auth } from './auth/firebase';
+import InvoiceHistory from './components/InvoiceHistory';
 import DatePicker from './components/DatePicker';
 import DecoratorTemplateAccordion from './components/DecoratorTemplateAccordion';
 import InvoiceItemsTable from './components/InvoiceItemsTable';
@@ -9,15 +10,28 @@ import Loader from './components/Loader';
 import Snackbar from './components/Snackbar';
 import { API_BASE, VENDOR } from './config';
 import type { DocType, Invoice } from './types';
-const logo = (import.meta as any)?.env?.BASE_URL ? ((import.meta as any).env.BASE_URL + 'mlogo.png') : '/mlogo.png';
+const logo = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL + 'mlogo.png' : '/mlogo.png';
 import './styles/mystyle.css';
+export const FieldArrayContext = createContext<{
+  fields: any[];
+  append: (value: any | any[]) => void;
+  remove: (index?: number | number[]) => void;
+  replace: (value: any | any[]) => void;
+} | null>(null);
+
 type InvoiceForm = Invoice;
 
+const generateInvoiceNumber = () => {
+  const d = new Date();
+  return `INV-${d.getFullYear()}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
+};
+
 const defaultValues: InvoiceForm = {
-  invoiceNumber: '',
+  invoiceNumber: generateInvoiceNumber(),
   invoiceDate: new Date().toISOString().slice(0, 10),
   dueDate: '',
   docType: 'quote',
+  designStyle: 'legacy',
   company: { name: VENDOR.name, address: VENDOR.address, phone: VENDOR.phone, email: VENDOR.email },
   client: { title: undefined, name: '', address: '', phone: '', email: '' },
   items: [{ description: '', quantity: 1, unitPrice: 0 }],
@@ -61,9 +75,11 @@ export default function App() {
   useEffect(() => {
     applyMonthlyTheme();
   }, []);
+  const [view, setView] = useState<'form' | 'history'>('form');
   const [showLoader, setShowLoader] = useState(false);
-  const { register, handleSubmit, control, watch, setValue, setFocus, formState: { errors, isSubmitting } } = useForm<InvoiceForm>({ defaultValues });
-  const { fields, append, remove } = useFieldArray({ control, name: 'items' });
+  const methods = useForm<InvoiceForm>({ defaultValues });
+  const { register, handleSubmit, control, watch, setValue, setFocus, formState: { errors, isSubmitting } } = methods;
+  const { fields, append, remove, replace } = useFieldArray({ control, name: 'items' });
 
   // Snackbar state
   const [snackOpen, setSnackOpen] = useState(false);
@@ -88,9 +104,9 @@ export default function App() {
       const today = new Date().toISOString().slice(0, 10);
       const payment = watch('payment');
       if (!payment) {
-        setValue('payment', { amount: total, date: today, method: 'UPI', type: 'Advance', reference: '' });
+        setValue('payment', { amount: total, date: today, method: 'Online', type: 'Advance', reference: '' });
       } else if (!payment.method) {
-        setValue('payment.method', 'UPI');
+        setValue('payment.method', 'Online');
       }
       if (!payment?.type) {
         setValue('payment.type', 'Advance');
@@ -98,28 +114,9 @@ export default function App() {
     }
   }, [docType, total]);
 
-  // Auto-generate document number: IN-YYYYMMDD-HHmmss-tn
-  function generateDocNumber(d = new Date()) {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const yyyy = d.getFullYear();
-    const mm = pad(d.getMonth() + 1);
-    const dd = pad(d.getDate());
-    const hh = pad(d.getHours());
-    const mi = pad(d.getMinutes());
-    const ss = pad(d.getSeconds());
-  return `IN-${yyyy}${mm}${dd}-${hh}${mi}${ss}-TN`;
-  }
-
-  // Ensure invoiceNumber is always set but hidden from UI
-  useEffect(() => {
-    const num = watch('invoiceNumber');
-    if (!num) setValue('invoiceNumber', generateDocNumber());
-    // Also refresh on doc type change if empty (numbers are not shown/edited)
-  }, [docType]);
-
   // Reentrancy guard for very fast double-taps on mobile
   const [submitting, setSubmitting] = useState(false);
-  const onSubmit = async (data: InvoiceForm) => {
+  const onSubmit = async (data: InvoiceForm, action: 'download' | 'share' = 'download') => {
   if (submitting) return;
   setSubmitting(true);
   setShowLoader(true);
@@ -128,7 +125,7 @@ export default function App() {
       // so it's created within the original user gesture. We'll navigate it later.
       const isIOS = /iP(ad|hone|od)/i.test(navigator.userAgent);
       const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
-      const popupRef = (isIOS && isSafari) ? window.open('', '_blank') : null;
+      const popupRef = (isIOS && isSafari && action === 'download') ? window.open('', '_blank') : null;
       if (popupRef) {
         try {
           popupRef.document.title = 'Preparing PDF…';
@@ -147,17 +144,37 @@ export default function App() {
         try { setFocus('payment.date' as any); } catch {}
         return;
       }
-  let invNo = data.invoiceNumber || generateDocNumber();
-  invNo = invNo.replace(/-tn$/i, '-TN');
+  let invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
   const payload: InvoiceForm = { ...data, invoiceNumber: invNo };
-      if ((payload as any).payment && typeof (payload as any).payment.amount !== 'number') {
-        (payload as any).payment.amount = Number((payload as any).payment.amount || 0);
+      if (payload.payment && typeof payload.payment.amount !== 'number') {
+        payload.payment.amount = Number(payload.payment.amount || 0);
       }
+      
+      // Compute line-item amounts and invoice totals to ensure they are saved to the database
+      if (payload.items) {
+        payload.items = payload.items.map((item) => {
+          const qty = Number(item.quantity) || 0;
+          const price = Number(item.unitPrice) || 0;
+          return {
+            ...item,
+            quantity: qty,
+            unitPrice: price,
+            amount: qty * price
+          };
+        });
+      }
+      payload.subtotal = (payload.items || []).reduce((sum, it) => sum + (it.amount || 0), 0) || 0;
+      payload.taxAmount = payload.subtotal * (Number(payload.taxRate) || 0) || 0;
+      payload.totalAmount = payload.subtotal + payload.taxAmount || 0;
+      
+      // Encode payload to obscure it in network logs
+      const encodedPayload = btoa(encodeURIComponent(JSON.stringify(payload)));
+      
   const token = await auth.currentUser?.getIdToken?.();
   const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ encodedPayload })
       });
       if (!res.ok) {
         const text = await res.text();
@@ -165,15 +182,39 @@ export default function App() {
         showSnack(`Failed to generate PDF (${res.status}). ${text || 'Please try again.'}`, 'error');
         return;
       }
-  const blob = await res.blob();
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'Failed to generate PDF');
+  
+  // Decode base64 PDF efficiently using browser native data URI fetch
+  const blob = await fetch(`data:application/pdf;base64,${json.data}`).then((r) => r.blob());
   const url = URL.createObjectURL(blob);
-  // Prefer server filename from Content-Disposition
-  const cd = res.headers.get('Content-Disposition') || '';
-  const m = /filename="?([^";]+)"?/i.exec(cd);
-  const serverName = m ? m[1] : undefined;
   const prefix = getDocPrefix(payload.docType);
-  const normalizedNo = (payload.invoiceNumber || 'download').replace(/-tn$/i, '-TN');
-  const filename = serverName || `${prefix}-${normalizedNo}.pdf`;
+  const normalizedNo = (payload.invoiceNumber || 'download').replace(/[^a-z0-9-]/gi, '_');
+  const filename = json.filename || `${prefix}-${normalizedNo}.pdf`;
+
+  // Handle native sharing if requested
+  if (action === 'share' && navigator.canShare) {
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        if (popupRef) popupRef.close();
+        await navigator.share({
+          files: [file],
+          title: filename,
+          text: `Here is your ${payload.docType || 'document'} from M DECORATER.`
+        });
+        showSnack('Shared successfully.', 'success');
+        return;
+      } catch (shareErr: any) {
+        if (shareErr.name !== 'AbortError') {
+          showSnack('Failed to share or share was cancelled.', 'warning');
+        }
+        return;
+      }
+    } else {
+      showSnack('Direct file sharing is not supported on this browser. Downloading instead.', 'info');
+    }
+  }
 
   // iOS Safari has limitations with the download attribute + Blob URLs.
   // Strategy:
@@ -240,13 +281,17 @@ export default function App() {
     showSnack(msg, 'error');
   };
 
-  const applyDecoratorTemplate = (templateItems: { description: string; quantity: number; unitPrice: number }[]) => {
-    // Replace current items with template items
-    setValue('items', templateItems);
-  };
-
   return (
     <>
+      <style>{`
+        :root {
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+        }
+        body, input, button, select, textarea {
+          font-family: inherit;
+          font-size: clamp(14px, 2.5vw, 16px);
+        }
+      `}</style>
   {showLoader && <Loader text="Generating PDF, please wait..." />}
     <div className="container">
       <div className="brand">
@@ -254,6 +299,14 @@ export default function App() {
           <img className="brand-logo" src={logo} alt="Logo" />
           <div>
             <h1>Invoice Generator</h1>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => setView(view === 'form' ? 'history' : 'form')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '8px', padding: '6px 12px', fontSize: 'clamp(12px, 2.5vw, 13px)' }}
+            >
+              {view === 'form' ? <><FileClock size={14} /> View History</> : <><ChevronLeft size={14} /> Back to Generator</>}
+            </button>
           </div>
         </div>
         <div className="company-card" aria-label="Company details">
@@ -265,7 +318,12 @@ export default function App() {
         </div>
       </div>
   {/* Theme toolbar removed: theme is auto-set based on month */}
-      <div className="tabs" role="tablist" aria-label="Document Type">
+      
+      {view === 'history' ? (
+        <InvoiceHistory showSnack={showSnack} />
+      ) : (
+        <>
+          <div className="tabs" role="tablist" aria-label="Document Type">
     {(['quote','invoice','receipt'] as DocType[]).map(type => (
           <button
             key={type}
@@ -282,14 +340,14 @@ export default function App() {
           </button>
         ))}
       </div>
-  <form onSubmit={handleSubmit(onSubmit, onInvalid)}>
-        {/* Hidden doc number; autogenerated and not shown/editable */}
-        <input type="hidden" {...register('invoiceNumber')} />
+  <FieldArrayContext.Provider value={{ fields, append, remove, replace }}>
+    <FormProvider {...methods}>
+    <form onSubmit={handleSubmit((d) => onSubmit(d, 'download'), onInvalid)}>
         {/* Hidden company fields to include in payload without occupying UI space */}
-        <input type="hidden" {...register('company.name')} />
-        <input type="hidden" {...register('company.address')} />
-        <input type="hidden" {...register('company.phone')} />
-        <input type="hidden" {...register('company.email')} />
+        <input type="hidden" {...register('invoiceNumber')} />
+        {(['name', 'address', 'phone', 'email'] as const).map(field => (
+          <input key={field} type="hidden" {...register(`company.${field}`)} />
+        ))}
 
         <section>
           <h2><span className="h2-icon" aria-hidden><IconUsers/></span> Client (optional)</h2>
@@ -317,7 +375,7 @@ export default function App() {
         <section>
           <h2><span className="h2-icon" aria-hidden><IconCalendarMini/></span> Details</h2>
           <div className="grid">
-            <label>
+          <label>
               <span className="label-icon"><IconCalendarMini/> <span>Date</span></span>
               <Controller
                 name="invoiceDate"
@@ -347,6 +405,15 @@ export default function App() {
                 <input type="number" min={0} step={0.01} value={(taxRate||0)*100} onChange={e => setValue('taxRate', Number(e.target.value)/100)} />
               </label>
             )}
+            <label>
+              Design Style
+              <div className="segmented segmented-wide" role="radiogroup" aria-label="Design Style">
+                <input id="style-modern" className="seg-radio" type="radio" value="modern" {...register('designStyle')} />
+                <label htmlFor="style-modern">Modern</label>
+                <input id="style-legacy" className="seg-radio" type="radio" value="legacy" {...register('designStyle')} />
+                <label htmlFor="style-legacy">Legacy</label>
+              </div>
+            </label>
           </div>
         </section>
 
@@ -414,8 +481,8 @@ export default function App() {
               <label>
                 <span className="label-icon"><IconCash/> <span>Method</span></span>
                 <div className="segmented segmented-wide" role="radiogroup" aria-label="Payment Method">
-                  <input id="method-upi" className="seg-radio" type="radio" value="UPI" {...register('payment.method')} />
-                  <label htmlFor="method-upi"><IconUPI /> <span>UPI</span></label>
+                  <input id="method-upi" className="seg-radio" type="radio" value="Online" {...register('payment.method')} />
+                  <label htmlFor="method-upi"><IconUPI /> <span>Online</span></label>
                   <input id="method-cash" className="seg-radio" type="radio" value="Cash" {...register('payment.method')} />
                   <label htmlFor="method-cash"><IconCash /> <span>Cash</span></label>
                 </div>
@@ -429,7 +496,7 @@ export default function App() {
             <h2><span className="h2-icon" aria-hidden><IconList/></span> Line Items</h2>
             
             {docType === 'quote' && (
-              <DecoratorTemplateAccordion onApplyTemplate={applyDecoratorTemplate} />
+              <DecoratorTemplateAccordion />
             )}
             
             <InvoiceItemsTable
@@ -451,8 +518,7 @@ export default function App() {
         {docType === 'invoice' && (
           <section className="totals">
             <div>
-              <div>Subtotal: <strong>{currency(subtotal)}</strong></div>
-              <div>Tax: <strong>{currency(tax)}</strong></div>
+              {taxRate > 0 && <div>Tax: <strong>{currency(tax)}</strong></div>}
               <div>Total: <strong>{currency(total)}</strong></div>
             </div>
           </section>
@@ -460,10 +526,19 @@ export default function App() {
 
   {/* Notes removed per request */}
 
-        <div className="actions">
-          <button type="submit" disabled={isSubmitting || submitting}>Generate PDF</button>
+        <div className="actions" style={{ display: 'flex', gap: '12px' }}>
+          <button type="button" onClick={handleSubmit((d) => onSubmit(d, 'share'), onInvalid)} disabled={isSubmitting || submitting} className="secondary-btn" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            <Share2 size={18} /> Share Directly
+          </button>
+          <button type="submit" disabled={isSubmitting || submitting} style={{ flex: 1 }}>
+            Generate PDF
+          </button>
         </div>
-      </form>
+    </form>
+  </FormProvider>
+  </FieldArrayContext.Provider>
+        </>
+      )}
   </div>
   <Snackbar open={snackOpen} message={snackMsg} variant={snackVariant} onClose={() => setSnackOpen(false)} />
   </>
@@ -487,15 +562,6 @@ function getDocTitle(docType?: DocType) {
     case 'invoice': return 'Invoice';
     case 'receipt': return 'Payment Receipt';
     default: return 'Invoice';
-  }
-}
-
-function getDocNumberLabel(docType?: DocType) {
-  switch (docType) {
-    case 'quote': return 'Quote #';
-    case 'invoice': return 'Invoice #';
-    case 'receipt': return 'Receipt #';
-    default: return 'Invoice #';
   }
 }
 

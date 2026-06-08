@@ -85,7 +85,6 @@
 }
 .accordion-content .category-table-container::-webkit-scrollbar { width: 10px; height: 10px; }
 .accordion-content .category-table-container::-webkit-scrollbar-thumb { background: rgba(60,60,67,.38); border-radius: 999px; border: 3px solid #fff; }
-}
 
 /* Virtualized table body uses grid rows matching the header columns */
 .virtual-table-body { width: 100%; }
@@ -94,7 +93,7 @@
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px;
+  grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 170px;
   background: rgba(247,247,250,.96);
   border-bottom: 1px solid var(--border);
   font-weight: 700;
@@ -104,7 +103,7 @@
 .virtual-header .cell { padding: 9px 8px; }
 .virtual-row {
   display: grid;
-  grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 80px; /* align with header */
+  grid-template-columns: 40px minmax(220px, 1fr) 120px 140px 80px 170px; /* align with header */
   align-items: center;
   border-bottom: 1px solid rgba(229,229,234,.72);
   background: #fff;
@@ -151,21 +150,6 @@ th:first-child, td:first-child {
 .accordion-trigger .accordion-count { margin-left: 8px; }
 .accordion-trigger input.compact-checkbox { margin: 0 4px 0 0; }
 
-/* Row delete button icon alignment */
-.row-delete-btn svg { display: inline-block; vertical-align: middle; }
-.row-delete-btn {
-  width: 30px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-radius: 10px;
-  color: var(--danger);
-  border: 1px solid rgba(255,59,48,.2);
-  background: rgba(255,59,48,.1);
-  box-shadow: none;
-}
-.row-delete-btn:hover { background: rgba(255,59,48,.16); }
-
 /* Center the checkbox in its cell consistently */
 .row-check { display: flex; justify-content: center; align-items: center; height: 100%; }
 .wedding-mode-toggle {
@@ -200,54 +184,67 @@ th:first-child, td:first-child {
     grid-template-columns: auto 28px 1fr;
     grid-auto-flow: row;
     gap: 6px;
-    padding: 6px 8px;
+    padding: 12px 10px;
     align-items: start;
   margin-bottom: 6px; /* space from sticky table header */
   }
   .accordion-title-btn { min-width: 0; }
   .accordion-title {
-    font: 600 13px/1.2 var(--font-ui);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font: 700 16px/1.3 var(--font-ui);
+    white-space: normal;
+    overflow: visible;
   }
   .accordion-count { display: none; }
   /* The actions container is the last child div inside trigger; move it to full width next row */
   .accordion-trigger > div:last-child {
     grid-column: 1 / -1;
     margin-left: 0 !important;
-    margin-top: 6px;
+    margin-top: 10px;
     display: flex !important;
     flex-wrap: wrap;
     
     justify-content: flex-start;
     width: 100%;
+    gap: 8px;
   }
-  .item-btn { padding: 4px 8px; font-size: 12px; }
+  .item-btn { padding: 10px 8px; font-size: 14px; flex: 1; justify-content: center; border-radius: 8px; }
 
-  /* Table: drop the Type column on mobile; shrink widths */
-  .virtual-header,
-  .virtual-row { gap: 0; }
-  .virtual-header {
-    grid-template-columns: 40px minmax(140px, 1fr) 80px 60px 64px; /* checkbox | item | size | qty | actions */
-  }
+  /* Transform table into a spacious card grid layout to expose Size/Type fields */
+  .virtual-header { display: none; }
   .virtual-row {
-    grid-template-columns: 40px minmax(140px, 1fr) 80px 60px 64px;
-  min-height: 34px; /* bigger touch targets */
+    grid-template-columns: 40px 1fr 1fr;
+    gap: 10px 12px;
+    padding: 14px 8px;
+    min-height: auto;
+    min-width: 0;
   }
-  /* Hide Type column (4th cell in both header and row) */
-  .virtual-header .cell:nth-child(4),
-  .virtual-row .cell:nth-child(4) { display: none; }
-  .virtual-header .cell,
-  .virtual-row .cell { padding: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* Allow horizontal scroll if needed */
-  .accordion-content .category-table-container { overflow-x: auto; padding-top: 2px; z-index: 5; }
+  .virtual-row .cell { padding: 0; white-space: normal; overflow: visible; }
+  
+  .virtual-row .cell:nth-child(1) { grid-column: 1; grid-row: 1 / span 4; align-items: flex-start; padding-top: 4px; }
+  .virtual-row .cell:nth-child(2) { grid-column: 2 / span 2; grid-row: 1; font-weight: 600; font-size: 15px; }
+  .virtual-row .cell:nth-child(3) { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: flex-start; }
+  .virtual-row .cell:nth-child(4) { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: flex-start; }
+  .virtual-row .cell:nth-child(5) { grid-column: 2 / span 2; grid-row: 3; display: flex; flex-direction: column; align-items: flex-start; }
+  
+  .virtual-row .cell:nth-child(3)::before { content: "Size"; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+  .virtual-row .cell:nth-child(4)::before { content: "Type"; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+  .virtual-row .cell:nth-child(5)::before { content: "Qty"; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+  
+  .virtual-row .cell:nth-child(6) { grid-column: 2 / span 2; grid-row: 4; margin-top: 6px; border-top: 1px solid rgba(210,210,215,.6); padding-top: 14px; }
+  .row-actions { width: 100%; display: flex; gap: 8px; justify-content: center; }
+  .row-actions .item-btn { flex: 1; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; border-radius: 8px; }
+  .editable-cell { width: 100%; text-align: left; background: rgba(0,0,0,0.03); padding: 6px 10px; border-radius: 6px; min-height: 34px; border: 1px solid rgba(0,0,0,0.05); }
 }
 
 @media (max-width: 480px) {
-  .accordion-title { font-size: 12px; }
-  .virtual-header { grid-template-columns: 32px minmax(120px, 1fr) 70px 54px 52px; }
-  .virtual-row { grid-template-columns: 32px minmax(120px, 1fr) 70px 54px 52px; min-height: 34px; }
-  .compact-checkbox { width: 16px; height: 16px; }
+  .accordion-title { font-size: 16px; }
+  
+  .compact-checkbox { width: 22px; height: 22px; } /* Bigger touch target */
+  .editable-input { font-size: 15px; padding: 8px 6px; text-align: center; }
+
+  /* Convert Category Actions to Icons only to save space */
+  .accordion-trigger > div:last-child { flex-wrap: nowrap; }
+  /* Only hide text in the accordion trigger headers, do not break row action buttons */
+  .accordion-trigger > div:last-child .item-btn span { display: none; }
+  .accordion-trigger > div:last-child .item-btn { flex: 0 0 auto; width: 44px; padding: 10px 0; }
 }

@@ -5,7 +5,7 @@ import App from './App.tsx'
 import AuthGate from './auth/AuthGate'
 import { auth, onUserChanged } from './auth/firebase'
 import Loader from './components/Loader'
-import './styles/accordion.css'
+import './styles/modern-accordion.css'
 import './styles/index.css'
 
 interface ProtectedRouteProps {

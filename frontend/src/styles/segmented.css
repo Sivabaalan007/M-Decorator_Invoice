@@ -6,8 +6,6 @@
 .segmented label > span{line-height:1}
 .segmented label svg{flex:0 0 auto;width:20px;height:20px}
 .segmented-wide label{flex:1;justify-content:center}
-.segmented .seg-radio:checked + label{background:#fff;color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.segmented .seg-radio:checked + label svg{color:currentColor}
 .segmented .seg-radio:focus-visible + label{outline:none;box-shadow:var(--focus-ring)}
 .segmented label:hover{background:#fff}
 .segmented:focus-within{border-color:var(--accent);box-shadow:var(--focus-ring)}

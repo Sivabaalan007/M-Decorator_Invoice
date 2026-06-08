@@ -12,6 +12,8 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth';
 
 // Require environment variables (no hardcoded fallbacks). These are public client keys for Firebase.
@@ -25,47 +27,84 @@ const firebaseConfig = {
   measurementId: (import.meta.env as any).VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-// Make auth state persist across reloads; fall back to session; final fallback memory
+const isFirebaseConfigured =
+  typeof firebaseConfig.apiKey === 'string' &&
+  firebaseConfig.apiKey.trim() !== '' &&
+  typeof firebaseConfig.projectId === 'string' &&
+  firebaseConfig.projectId.trim() !== '';
+
+let app: any;
+let auth: any;
 let _persistence: 'local' | 'session' | 'memory' = 'local';
-setPersistence(auth, browserLocalPersistence)
-  .catch(() => { _persistence = 'session'; return setPersistence(auth, browserSessionPersistence); })
-  .catch(() => { _persistence = 'memory'; return setPersistence(auth, inMemoryPersistence); })
-  .catch(() => undefined);
-export const getPersistenceMode = () => _persistence;
-// Initialize Analytics only in browser environments; ignore failures (e.g., unsupported contexts)
 let _analytics: ReturnType<typeof getAnalytics> | undefined;
-try {
-  if (typeof window !== 'undefined') {
-    _analytics = getAnalytics(app);
+
+if (isFirebaseConfigured) {
+  try {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    setPersistence(auth, browserLocalPersistence)
+      .catch(() => { _persistence = 'session'; return setPersistence(auth, browserSessionPersistence); })
+      .catch(() => { _persistence = 'memory'; return setPersistence(auth, inMemoryPersistence); })
+      .catch(() => undefined);
+    
+    if (typeof window !== 'undefined') {
+      try {
+        _analytics = getAnalytics(app);
+      } catch {}
+    }
+  } catch (err) {
+    console.error('⚠️ Firebase Initialization failed:', err);
+    auth = { currentUser: null };
   }
-} catch {}
+} else {
+  console.warn(
+    '⚠️ Firebase environment variables are missing or incomplete. ' +
+    'Firebase Authentication features are disabled.'
+  );
+  auth = { currentUser: null };
+}
+
+export { auth };
+export const getPersistenceMode = () => _persistence;
 export const getAppAnalytics = () => _analytics;
 
 export function signInEmail(email: string, password: string) {
+  if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
   return signInWithEmailAndPassword(auth, email, password);
 }
 
 export function signUpEmail(email: string, password: string) {
+  if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
   return createUserWithEmailAndPassword(auth, email, password);
 }
 
+export function signInWithGoogle() {
+  if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
+  const provider = new GoogleAuthProvider();
+  return signInWithPopup(auth, provider);
+}
+
 export function sendReset(email: string) {
+  if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
   return sendPasswordResetEmail(auth, email, { url: window.location.origin + '/login' });
 }
 
 export function signOutUser() {
+  if (!isFirebaseConfigured) return Promise.resolve();
   return signOut(auth);
 }
 
 export function onUserChanged(cb: (u: User | null) => void) {
+  if (!isFirebaseConfigured) {
+    cb(null);
+    return () => {};
+  }
   return onAuthStateChanged(auth, cb);
 }
 
 // Safe to expose publicly for diagnostics; Firebase client keys are not secrets
 export const getPublicFirebaseConfig = () => ({
-  projectId: firebaseConfig.projectId,
-  authDomain: firebaseConfig.authDomain,
+  projectId: firebaseConfig.projectId || '',
+  authDomain: firebaseConfig.authDomain || '',
   apiKey: firebaseConfig.apiKey ? firebaseConfig.apiKey.slice(0, 8) + '…' : '',
 });
