@@ -109,7 +109,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
             await navigator.share({
               files: [file],
               title: filename,
-              text: `Here is your ${item.docType || 'document'} from M DECORATOR.`
+              text: `Please find attached your ${item.docType || 'document'} from M DECORATOR. Kindly review and let us know if you have any questions.`
             });
             showSnack('Shared successfully.', 'success');
             shared = true;
@@ -211,7 +211,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
                   navigator.share({
                     files: [readyShareFile],
                     title: readyShareFile.name,
-                    text: `Here is your document from M DECORATOR.`
+                    text: `Please find attached your document from M DECORATOR. Kindly review and let us know if you have any questions.`
                   }).catch(() => {});
                 }
                 setReadyShareFile(null);

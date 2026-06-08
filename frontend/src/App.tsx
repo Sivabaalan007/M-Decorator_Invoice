@@ -216,7 +216,7 @@ export default function App() {
         await navigator.share({
           files: [file],
           title: filename,
-          text: `Here is your ${payload.docType || 'document'} from M DECORATOR.`
+          text: `Please find attached your ${payload.docType || 'document'} from M DECORATOR. Kindly review and let us know if you have any questions.`
         });
         showSnack('Shared successfully.', 'success');
         return;
@@ -573,7 +573,7 @@ export default function App() {
               navigator.share({
                 files: [readyShareFile],
                 title: readyShareFile.name,
-                text: `Here is your document from M DECORATOR.`
+                text: `Please find attached your document from M DECORATOR. Kindly review and let us know if you have any questions.`
               }).catch(() => {});
             }
             setReadyShareFile(null);
