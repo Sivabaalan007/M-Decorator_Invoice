@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { useFormContext } from 'react-hook-form';
+import React, { useEffect, useRef } from 'react';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { X } from 'lucide-react';
 
 interface InvoiceItemRowProps {
@@ -12,11 +12,12 @@ interface InvoiceItemRowProps {
 }
 
 const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, remove, fields, isQuote }) => {
-  const { watch, setValue } = useFormContext();
+  const { control, setValue } = useFormContext();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   
   // Watch fields in the current row
-  const qty = watch(`items.${idx}.quantity`);
-  const price = watch(`items.${idx}.unitPrice`);
+  const qty = useWatch({ control, name: `items.${idx}.quantity` });
+  const price = useWatch({ control, name: `items.${idx}.unitPrice` });
   
   const amount = (Number(qty) || 0) * (Number(price) || 0);
 
@@ -25,12 +26,31 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
     setValue(`items.${idx}.amount`, amount);
   }, [amount, setValue, idx]);
 
+  const descRegister = register(`items.${idx}.description`, { required: 'Description is required' });
+
   return (
     <div className={`item-table-row${isQuote ? ' is-quote' : ''}`} key={field.id}>
-      <input
+      <textarea
         className="desc"
         placeholder="Description"
-        {...register(`items.${idx}.description`, { required: 'Description is required' })}
+        rows={1}
+        {...descRegister}
+        onChange={(e) => {
+          descRegister.onChange(e);
+          if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto';
+            textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+          }
+        }}
+        ref={(e) => {
+          descRegister.ref(e);
+          textareaRef.current = e;
+          if (e) {
+            e.style.height = 'auto';
+            e.style.height = `${e.scrollHeight}px`;
+          }
+        }}
+        style={{ overflow: 'hidden', resize: 'none', boxSizing: 'border-box' }}
       />
       <input
         className="qty"

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Download, FileText, FileCheck, FileOutput, Share2 } from 'lucide-react';
 import { auth } from '../auth/firebase';
 import { API_BASE } from '../config';
-import Loader from './Loader';
 
 interface InvoiceHistoryProps {
   showSnack: (message: string, variant?: 'success' | 'error' | 'info' | 'warning') => void;
@@ -144,7 +143,15 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
     }
   };
 
-  if (loading) return <Loader text="Loading history..." />;
+  if (loading) {
+    return (
+      <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
+        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #e2e8f0', borderTopColor: '#0A84FF', borderRadius: '50%', animation: 'spin 1s linear infinite', marginBottom: '16px' }} />
+        <div>Loading history...</div>
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
 
   if (history.length === 0) {
     return (

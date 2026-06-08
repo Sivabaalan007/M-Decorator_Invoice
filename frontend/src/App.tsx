@@ -1,5 +1,5 @@
 import { createContext, useEffect, useState } from 'react';
-import { Controller, useFieldArray, useForm, FormProvider } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
 import { Plus, Trash2, FileClock, ChevronLeft, Share2 } from 'lucide-react';
 import { auth } from './auth/firebase';
 import InvoiceHistory from './components/InvoiceHistory';
@@ -71,6 +71,23 @@ function applyMonthlyTheme() {
   docEl.style.setProperty('--shadow', '0 18px 45px rgba(0,0,0,0.08), 0 2px 10px rgba(0,0,0,0.04)');
 }
 
+// Isolated component for totals to prevent global re-renders when typing line items
+const InvoiceTotals = ({ control, taxRate }: { control: any, taxRate: number }) => {
+  const items = useWatch({ control, name: 'items' });
+  const subtotal = (items || []).reduce((sum: number, it: any) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
+  const tax = subtotal * taxRate;
+  const total = subtotal + tax;
+  
+  return (
+    <section className="totals">
+      <div>
+        {taxRate > 0 && <div>Tax: <strong>{currency(tax)}</strong></div>}
+        <div>Total: <strong>{currency(total)}</strong></div>
+      </div>
+    </section>
+  );
+};
+
 export default function App() {
   useEffect(() => {
     applyMonthlyTheme();
@@ -78,7 +95,7 @@ export default function App() {
   const [view, setView] = useState<'form' | 'history'>('form');
   const [showLoader, setShowLoader] = useState(false);
   const methods = useForm<InvoiceForm>({ defaultValues });
-  const { register, handleSubmit, control, watch, setValue, setFocus, formState: { errors, isSubmitting } } = methods;
+  const { register, handleSubmit, control, watch, setValue, getValues, setFocus, formState: { errors, isSubmitting } } = methods;
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'items' });
 
   // Snackbar state
@@ -92,28 +109,8 @@ export default function App() {
     setSnackOpen(true);
   };
 
-  const items = watch('items');
   const docType = watch('docType') as DocType | undefined;
   const taxRate = watch('taxRate') || 0;
-  const subtotal = (items || []).reduce((sum: number, it) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
-  const tax = subtotal * taxRate;
-  const total = subtotal + tax;
-
-  // When switching to Receipt tab, ensure payment has sensible defaults
-  useEffect(() => {
-    if (docType === 'receipt') {
-      const today = new Date().toISOString().slice(0, 10);
-      const payment = watch('payment');
-      if (!payment) {
-        setValue('payment', { amount: total, date: today, method: 'Online', type: 'Advance', reference: '' });
-      } else if (!payment.method) {
-        setValue('payment.method', 'Online');
-      }
-      if (!payment?.type) {
-        setValue('payment.type', 'Advance');
-      }
-    }
-  }, [docType, total]);
 
   // Reentrancy guard for very fast double-taps on mobile
   const [submitting, setSubmitting] = useState(false);
@@ -349,7 +346,23 @@ export default function App() {
             role="tab"
             aria-selected={docType === type}
             className={docType === type ? 'tab active' : 'tab'}
-            onClick={() => setValue('docType', type)}
+            onClick={() => {
+              setValue('docType', type);
+              if (type === 'receipt') {
+                const currentItems = getValues('items');
+                const tRate = getValues('taxRate') || 0;
+                const sub = (currentItems || []).reduce((sum: number, it) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
+                const tot = sub + sub * tRate;
+                const payment = getValues('payment');
+                const today = new Date().toISOString().slice(0, 10);
+                if (!payment) {
+                  setValue('payment', { amount: tot, date: today, method: 'Online', type: 'Advance', reference: '' });
+                } else {
+                  if (!payment.method) setValue('payment.method', 'Online');
+                  if (!payment.type) setValue('payment.type', 'Advance');
+                }
+              }
+            }}
           >
             <span className="tab-inner">
       <span className="tab-icon" aria-hidden>{getTabIcon(type)}</span>
@@ -531,12 +544,7 @@ export default function App() {
         )}
 
         {docType === 'invoice' && (
-          <section className="totals">
-            <div>
-              {taxRate > 0 && <div>Tax: <strong>{currency(tax)}</strong></div>}
-              <div>Total: <strong>{currency(total)}</strong></div>
-            </div>
-          </section>
+          <InvoiceTotals control={control} taxRate={taxRate} />
         )}
 
   {/* Notes removed per request */}

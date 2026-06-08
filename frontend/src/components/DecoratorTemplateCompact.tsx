@@ -86,6 +86,38 @@ function EditableCell(props: Readonly<EditableCellProps>) {
       );
     }
 
+    if (type === 'text') {
+      return (
+        <textarea
+          value={value}
+          onChange={(e) => {
+            e.target.style.height = 'auto';
+            e.target.style.height = `${e.target.scrollHeight}px`;
+            updateCellValue(rowId, field, e.target.value);
+          }}
+          onBlur={() => setEditingCell(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              setEditingCell(null);
+            }
+            if (e.key === 'Escape') setEditingCell(null);
+          }}
+          className="editable-input"
+          placeholder={placeholder}
+          autoFocus
+          rows={1}
+          style={{ overflow: 'hidden', resize: 'none', width: '100%', boxSizing: 'border-box' }}
+          ref={(e) => {
+            if (e) {
+              e.style.height = 'auto';
+              e.style.height = `${e.scrollHeight}px`;
+            }
+          }}
+        />
+      );
+    }
+
     return (
       <input
         type={type}

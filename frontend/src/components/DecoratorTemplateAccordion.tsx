@@ -48,6 +48,37 @@ type EditableCellProps = {
 
 const EditableCell = React.memo(function EditableCell({ value, rowId, field, placeholder = '', type = 'text', isEditing, setEditingCell, updateCellValue }: EditableCellProps) {
   if (isEditing) {
+    if (type === 'text') {
+      return (
+        <textarea
+          value={value}
+          onChange={(e) => {
+            e.target.style.height = 'auto';
+            e.target.style.height = `${e.target.scrollHeight}px`;
+            updateCellValue(rowId, field, e.target.value);
+          }}
+          onBlur={() => setEditingCell(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              setEditingCell(null);
+            }
+            if (e.key === 'Escape') setEditingCell(null);
+          }}
+          className="editable-input"
+          placeholder={placeholder}
+          autoFocus
+          rows={1}
+          style={{ overflow: 'hidden', resize: 'none', width: '100%', boxSizing: 'border-box' }}
+          ref={(e) => {
+            if (e) {
+              e.style.height = 'auto';
+              e.style.height = `${e.scrollHeight}px`;
+            }
+          }}
+        />
+      );
+    }
     return (
       <input
         type={type}
@@ -74,6 +105,53 @@ const EditableCell = React.memo(function EditableCell({ value, rowId, field, pla
       {display}
     </button>
   );
+});
+
+type VirtualRowProps = {
+  row: TableRow;
+  vi: any;
+  rowVirtualizer: any;
+  isSelected: boolean;
+  isDeleting: boolean;
+  isQuote: boolean;
+  onToggleRow: (id: string) => () => void;
+  onDeleteRow: (id: string) => () => void;
+  editingCell: { rowId: string; field: string } | null;
+  setEditingCell: (cell: { rowId: string; field: string } | null) => void;
+  updateCellValue: (rowId: string, field: string, value: string) => void;
+};
+
+const VirtualRow = React.memo(function VirtualRow({ row, vi, rowVirtualizer, isSelected, isDeleting, isQuote, onToggleRow, onDeleteRow, editingCell, setEditingCell, updateCellValue }: VirtualRowProps) {
+  return (
+    <div 
+      ref={rowVirtualizer.measureElement}
+      data-index={vi.index}
+      className={`virtual-row${isSelected ? ' selected' : ''}${isDeleting ? ' deleting' : ''}`} 
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
+    >
+      <div className="cell checkbox">
+        <div className="row-check">
+          <input type="checkbox" className="compact-checkbox" checked={isSelected} onChange={onToggleRow(row.id)} />
+        </div>
+      </div>
+      <div className="cell"><EditableCell value={row.name || ''} rowId={row.id} field={'name'} placeholder="Item name" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
+      <div className="cell"><EditableCell value={row.dimensions || ''} rowId={row.id} field={'dimensions'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'dimensions'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
+      <div className="cell"><EditableCell value={row.type || ''} rowId={row.id} field={'type'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'type'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
+      <div className="cell"><EditableCell value={row.quantity || ''} rowId={row.id} field={'quantity'} placeholder="1" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'quantity'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
+      <div className="cell" style={isQuote ? { display: 'none' } : undefined}><EditableCell value={row.unitPrice || ''} rowId={row.id} field={'unitPrice'} placeholder="0" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'unitPrice'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
+      <div className="cell" style={isQuote ? { display: 'none' } : { fontWeight: '600' }}>
+        {((parseInt(row.quantity || '1', 10) || 0) * (parseFloat(row.unitPrice || '0') || 0)).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
+      </div>
+      <div className="cell row-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'center', width: '100%' }}>
+        <button type="button" className="item-btn" onClick={() => setEditingCell({ rowId: row.id, field: 'name' })} title="Edit item" aria-label="Edit item"><Edit3 size={14} aria-hidden /> <span>Edit</span></button>
+        <button type="button" className="item-btn danger" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item"><Trash2 size={14} aria-hidden /> <span>Delete</span></button>
+      </div>
+    </div>
+  );
+}, (prev, next) => {
+  return prev.row === next.row && prev.vi.start === next.vi.start && prev.isSelected === next.isSelected && prev.isDeleting === next.isDeleting && prev.isQuote === next.isQuote &&
+    (prev.editingCell?.rowId === prev.row.id) === (next.editingCell?.rowId === next.row.id) &&
+    (prev.editingCell?.rowId === prev.row.id ? prev.editingCell?.field === next.editingCell?.field : true);
 });
 
 type VirtualizedBodyProps = {
@@ -105,47 +183,21 @@ function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editin
     <div ref={anchorRef} className="virtual-table-body" style={{ position: 'relative', height: totalSize }}>
       {virtualItems.map((vi) => {
         const row = rows[vi.index];
-        const isDeleting = deletingRows.has(row.id);
         return (
-          <div 
-            key={row.id} 
-            ref={rowVirtualizer.measureElement}
-            data-index={vi.index}
-            className={`virtual-row${isRowSelected(row.id) ? ' selected' : ''}${isDeleting ? ' deleting' : ''}`} 
-            style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
-          >
-            <div className="cell checkbox">
-              <div className="row-check">
-                <input type="checkbox" className="compact-checkbox" checked={isRowSelected(row.id)} onChange={onToggleRow(row.id)} />
-              </div>
-            </div>
-            <div className="cell">
-              <EditableCell value={row.name || ''} rowId={row.id} field={'name'} placeholder="Item name" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
-            </div>
-            <div className="cell">
-              <EditableCell value={row.dimensions || ''} rowId={row.id} field={'dimensions'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'dimensions'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
-            </div>
-            <div className="cell">
-              <EditableCell value={row.type || ''} rowId={row.id} field={'type'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'type'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
-            </div>
-            <div className="cell">
-              <EditableCell value={row.quantity || ''} rowId={row.id} field={'quantity'} placeholder="1" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'quantity'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
-            </div>
-            <div className="cell" style={isQuote ? { display: 'none' } : undefined}>
-              <EditableCell value={row.unitPrice || ''} rowId={row.id} field={'unitPrice'} placeholder="0" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'unitPrice'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} />
-            </div>
-            <div className="cell" style={isQuote ? { display: 'none' } : { fontWeight: '600' }}>
-              {((parseInt(row.quantity || '1', 10) || 0) * (parseFloat(row.unitPrice || '0') || 0)).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
-            </div>
-            <div className="cell row-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'center', width: '100%' }}>
-              <button type="button" className="item-btn" onClick={() => setEditingCell({ rowId: row.id, field: 'name' })} title="Edit item" aria-label="Edit item">
-                <Edit3 size={14} aria-hidden /> <span>Edit</span>
-              </button>
-              <button type="button" className="item-btn danger" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item">
-                <Trash2 size={14} aria-hidden /> <span>Delete</span>
-              </button>
-            </div>
-          </div>
+          <VirtualRow
+            key={row.id}
+            row={row}
+            vi={vi}
+            rowVirtualizer={rowVirtualizer}
+            isSelected={isRowSelected(row.id)}
+            isDeleting={deletingRows.has(row.id)}
+            isQuote={!!isQuote}
+            onToggleRow={onToggleRow}
+            onDeleteRow={onDeleteRow}
+            editingCell={editingCell}
+            setEditingCell={setEditingCell}
+            updateCellValue={updateCellValue}
+          />
         );
       })}
     </div>
