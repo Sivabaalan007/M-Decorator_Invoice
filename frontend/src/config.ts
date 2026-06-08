@@ -30,6 +30,3 @@ if (isLocalHost) {
 
 export const API_BASE: string = fromEnv ?? runtimeDefault;
 
-// Helpful debug once on startup
-// eslint-disable-next-line no-console
-console.log('[config] host =', host || '(n/a)', '| API_BASE =', API_BASE);

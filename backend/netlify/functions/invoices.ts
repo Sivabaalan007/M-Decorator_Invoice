@@ -24,7 +24,6 @@ function initFirebaseAdmin() {
     try {
       firebaseApp = initializeApp({ credential: cert(cfg) });
     } catch (error) {
-      console.error('Firebase Admin init failed', error);
     }
   }
   return firebaseApp;
@@ -98,7 +97,6 @@ export const handler = async (event: any) => {
     };
 
   } catch (err: any) {
-    console.error('[netlify/invoices] error:', err);
     return {
       statusCode: err.code === 'auth/id-token-expired' ? 401 : 500,
       headers: { 'Access-Control-Allow-Origin': '*' },

@@ -70,7 +70,6 @@ export default async function handler(req: any, res: any) {
     // Stream PDF to response
     generateInvoicePdf(res as any, invoice);
   } catch (err: any) {
-    console.error('[api/generate-pdf] error:', err);
     if (!res.headersSent) {
       return res.status(500).json({ error: 'Internal Server Error' });
     }

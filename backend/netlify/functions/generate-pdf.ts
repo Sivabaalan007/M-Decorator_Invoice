@@ -35,7 +35,6 @@ function initFirebaseAdmin() {
     try {
       firebaseApp = initializeApp({ credential: cert(cfg) });
     } catch (error) {
-      console.error('Firebase Admin init failed', error);
     }
   }
   return firebaseApp;
@@ -112,7 +111,6 @@ export const handler = async (event: any) => {
         user = await getAdminAuth().verifyIdToken(idToken, true);
       }
     } catch (e) {
-      console.warn('Failed to verify token:', e);
     }
 
     if (user) {
@@ -134,7 +132,6 @@ export const handler = async (event: any) => {
           }
         });
       } catch (dbErr) {
-        console.error('Firestore save error:', dbErr);
       }
     }
 
@@ -179,7 +176,6 @@ export const handler = async (event: any) => {
       data: body
     }) };
   } catch (err: any) {
-    console.error('[netlify/generate-pdf] error:', err);
     return { statusCode: 500, headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ error: 'Internal Server Error' }) };
   }
 };

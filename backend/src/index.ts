@@ -47,9 +47,7 @@ function initFirebaseAdmin() {
   if (cfg) {
     try {
       firebaseApp = initializeApp({ credential: cert(cfg) });
-      console.log('✅ Firebase Admin initialized successfully.');
     } catch (error) {
-      console.error('⚠️ Firebase Admin initialization failed. Check credentials.', error);
     }
   }
   return firebaseApp;
@@ -75,7 +73,6 @@ async function verifyBearerToken(req: Request, res: Response, next: NextFunction
     (req as any).user = decoded;
     return next();
   } catch (err) {
-    console.warn('Token verification failed:', err);
     if (REQUIRE_AUTH) return res.status(401).json({ error: 'Invalid or expired token' });
     return next();
   }
@@ -280,7 +277,6 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
         const decoded = decodeURIComponent(Buffer.from(req.body.encodedPayload, 'base64').toString('utf8'));
         invoice = JSON.parse(decoded);
       } catch (parseErr) {
-        console.error('[API] Failed to decode payload:', parseErr);
         return res.status(400).json({ error: 'Failed to decode payload' });
       }
     } else {
@@ -318,7 +314,6 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
     const user = (req as any).user;
     if (user) {
       try {
-        console.log(`[API] Saving invoice ${invoice.invoiceNumber} to Firestore for user: ${user.uid}...`);
         const db = getFirestore();
         // Prepend user UID to document ID to prevent collisions across users who might 
         // use the same sequence number (like "INV-001").
@@ -338,14 +333,10 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
               createdAt: FieldValue.serverTimestamp()
             });
           }
-        })
-        .then(() => console.log(`[API] Successfully saved ${invoice.invoiceNumber} to Firestore!`))
-        .catch(err => console.error('[API] Firestore save error:', err));
+        }).catch(() => {});
       } catch (dbErr) {
-        console.error('[API] Failed to initialize database save:', dbErr);
+        // Ignore sync initialization errors
       }
-    } else {
-      console.warn(`[API] Warning: No authenticated user found in request! Skipping Firestore save for ${invoice.invoiceNumber}.`);
     }
 
     // Buffer PDF and return as base64 JSON response
@@ -386,10 +377,8 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
 
 // Error handler
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
   res.status(500).json({ error: 'Internal Server Error' });
 });
 
 app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
 });
