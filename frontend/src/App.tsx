@@ -145,7 +145,16 @@ export default function App() {
         return;
       }
   let invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
-  const payload: InvoiceForm = { ...data, invoiceNumber: invNo };
+  const payload: InvoiceForm = { 
+    ...data, 
+    invoiceNumber: invNo,
+    company: {
+      name: VENDOR.name,
+      address: VENDOR.address,
+      phone: VENDOR.phone,
+      email: VENDOR.email
+    }
+  };
       if (payload.payment && typeof payload.payment.amount !== 'number') {
         payload.payment.amount = Number(payload.payment.amount || 0);
       }
@@ -345,9 +354,6 @@ export default function App() {
     <form onSubmit={handleSubmit((d) => onSubmit(d, 'download'), onInvalid)}>
         {/* Hidden company fields to include in payload without occupying UI space */}
         <input type="hidden" {...register('invoiceNumber')} />
-        {(['name', 'address', 'phone', 'email'] as const).map(field => (
-          <input key={field} type="hidden" {...register(`company.${field}`)} />
-        ))}
 
         <section>
           <h2><span className="h2-icon" aria-hidden><IconUsers/></span> Client (optional)</h2>

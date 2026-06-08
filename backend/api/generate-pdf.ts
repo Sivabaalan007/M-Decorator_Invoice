@@ -30,7 +30,18 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
   try {
-    const invoice = (req.body || {}) as Invoice;
+    let invoice: Invoice;
+    if (req.body?.encodedPayload) {
+      try {
+        const decoded = decodeURIComponent(Buffer.from(req.body.encodedPayload, 'base64').toString('utf8'));
+        invoice = JSON.parse(decoded);
+      } catch (e) {
+        return res.status(400).json({ error: 'Failed to decode payload' });
+      }
+    } else {
+      invoice = (req.body || {}) as Invoice;
+    }
+
     if (!invoice?.invoiceDate || !invoice?.company?.name) {
       return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name.' });
     }
