@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { X } from 'lucide-react';
+import { X, EyeOff, Eye, Minus } from 'lucide-react';
 
 interface InvoiceItemRowProps {
   field: any;
@@ -14,17 +14,24 @@ interface InvoiceItemRowProps {
 const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, remove, fields, isQuote }) => {
   const { control, setValue } = useFormContext();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  
+
   // Watch fields in the current row
   const qty = useWatch({ control, name: `items.${idx}.quantity` });
   const price = useWatch({ control, name: `items.${idx}.unitPrice` });
-  
-  const amount = (Number(qty) || 0) * (Number(price) || 0);
+  const hideAmount = useWatch({ control, name: `items.${idx}.hideAmount` });
+
+  const amount = (qty === '' || price === '') ? '' : ((Number(qty) || 0) * (Number(price) || 0));
 
   // Sync calculated amount back to the form state
   useEffect(() => {
-    setValue(`items.${idx}.amount`, amount);
+    if (amount !== '') {
+      setValue(`items.${idx}.amount`, amount);
+    } else {
+      setValue(`items.${idx}.amount`, '');
+    }
   }, [amount, setValue, idx]);
+
+  const showHyphen = useWatch({ control, name: `items.${idx}.showHyphen` });
 
   const descRegister = register(`items.${idx}.description`, { required: 'Description is required' });
 
@@ -58,28 +65,52 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
         min={0}
         step={1}
         aria-label="Quantity"
-        {...register(`items.${idx}.quantity`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })}
+        {...register(`items.${idx}.quantity`, { min: { value: 0, message: '>= 0' } })}
       />
       {!isQuote && (
-        <input
-          className="price"
-          type="number"
-          min={0}
-          step={0.01}
-          aria-label="Unit price"
-          {...register(`items.${idx}.unitPrice`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })}
-        />
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+          <input
+            className="price"
+            type="number"
+            min={0}
+            step={0.01}
+            aria-label="Unit price"
+            style={{ width: '100%', opacity: hideAmount ? 0.5 : 1 }}
+            {...register(`items.${idx}.unitPrice`, { min: { value: 0, message: '>= 0' } })}
+          />
+        </div>
       )}
       {!isQuote && (
-        <input
-          className="amount"
-          type="number"
-          min={0}
-          step={0.01}
-          readOnly
-          aria-label="Amount"
-          {...register(`items.${idx}.amount`, { valueAsNumber: true, min: { value: 0, message: '>= 0' } })}
-        />
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <input
+            className="amount"
+            type="number"
+            min={0}
+            step={0.01}
+            readOnly
+            aria-label="Amount"
+            style={{ width: '100%', opacity: hideAmount ? 0.5 : 1, textDecoration: hideAmount ? 'line-through' : 'none' }}
+            {...register(`items.${idx}.amount`, { min: { value: 0, message: '>= 0' } })}
+          />
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: hideAmount ? '#888' : '#000' }}
+            title={hideAmount ? "Show Amount" : "Hide Amount on PDF"}
+            onClick={() => setValue(`items.${idx}.hideAmount`, !hideAmount, { shouldDirty: true })}
+          >
+            {hideAmount ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: showHyphen ? '#000' : '#888' }}
+            title={showHyphen ? "Don't show hyphen for empty" : "Show hyphen for empty values"}
+            onClick={() => setValue(`items.${idx}.showHyphen`, !showHyphen, { shouldDirty: true })}
+          >
+            <Minus size={16} />
+          </button>
+        </div>
       )}
       <button
         type="button"

@@ -10,8 +10,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
-  "strict": true,
-  "allowImportingTsExtensions": true
+    "strict": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["src"]
 }

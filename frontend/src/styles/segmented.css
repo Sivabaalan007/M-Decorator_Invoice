@@ -1,16 +1,77 @@
 /* Segmented radio control */
-.segmented{display:flex;align-items:stretch;gap:4px;padding:4px;border-radius:var(--radius);background:var(--surface-soft);border:1px solid var(--border);height: var(--control-h);margin-top:6px}
-.segmented-wide{display:flex;justify-content:space-between;width:100%;gap:6px}
-.segmented .seg-radio{position:absolute;opacity:0;pointer-events:none}
-.segmented label{margin:0;padding:0 14px;border-radius:7px;cursor:pointer;color:var(--muted);user-select:none;transition:background .16s ease, color .16s ease, box-shadow .16s ease;display:flex;align-items:center;gap:8px;font-size: var(--input-font-size);font-weight:600;height:100%;flex-direction:row;text-align:center}
-.segmented label > span{line-height:1}
-.segmented label svg{flex:0 0 auto;width:20px;height:20px}
-.segmented-wide label{flex:1;justify-content:center}
-.segmented .seg-radio:focus-visible + label{outline:none;box-shadow:var(--focus-ring)}
-.segmented label:hover{background:#fff}
-.segmented:focus-within{border-color:var(--accent);box-shadow:var(--focus-ring)}
+.segmented {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  height: var(--control-h);
+  margin-top: 6px;
+}
+.segmented-wide {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+.segmented .seg-radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.segmented label {
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--muted);
+  user-select: none;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--input-font-size);
+  font-weight: 600;
+  height: 100%;
+  flex-direction: row;
+  text-align: center;
+}
+.segmented label > span {
+  line-height: 1;
+}
+.segmented label svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}
+.segmented-wide label {
+  flex: 1;
+  justify-content: center;
+}
+.segmented .seg-radio:focus-visible + label {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.segmented label:hover {
+  background: #fff;
+}
+.segmented:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
 
-@media (max-width: 720px){
-  .segmented-wide{flex-wrap:wrap;height:auto}
-  .segmented-wide label{flex:1 1 48%;height:48px}
+@media (max-width: 720px) {
+  .segmented-wide {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .segmented-wide label {
+    flex: 1 1 48%;
+    height: 48px;
+  }
 }

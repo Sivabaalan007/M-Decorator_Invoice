@@ -7,7 +7,7 @@ export function getFirebaseAdmin() {
       // Parse the JSON string from your environment variable
       const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}');
       admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount)
+        credential: admin.credential.cert(serviceAccount),
       });
       console.log('✅ Firebase Admin initialized successfully.');
     } catch (error) {

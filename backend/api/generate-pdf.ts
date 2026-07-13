@@ -1,5 +1,5 @@
 import { generateInvoicePdf } from '../src/pdf.js';
-import type { Invoice } from '../src/types.js';
+import type { Invoice } from '@m-decorator/shared';
 
 function setCors(res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');

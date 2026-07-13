@@ -10,12 +10,20 @@ function initFirebaseAdmin() {
   const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
   let cfg: unknown;
   if (json) {
-    try { cfg = JSON.parse(json); } catch { /* ignore */ }
+    try {
+      cfg = JSON.parse(json);
+    } catch {
+      /* ignore */
+    }
   }
   if (!cfg && b64) {
-    try { cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8')); } catch { /* ignore */ }
+    try {
+      cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+    } catch {
+      /* ignore */
+    }
   }
-  
+
   if (cfg && (cfg as any).private_key) {
     (cfg as any).private_key = (cfg as any).private_key.replace(/\\n/g, '\n');
   }
@@ -23,8 +31,7 @@ function initFirebaseAdmin() {
   if (cfg) {
     try {
       firebaseApp = initializeApp({ credential: cert(cfg) });
-    } catch (error) {
-    }
+    } catch (error) {}
   }
   return firebaseApp;
 }
@@ -49,7 +56,7 @@ export const handler = async (event: any) => {
       statusCode: 405,
       headers: {
         'Access-Control-Allow-Origin': '*',
-        'Allow': 'GET, OPTIONS',
+        Allow: 'GET, OPTIONS',
       },
       body: JSON.stringify({ error: 'Method Not Allowed' }),
     };
@@ -58,7 +65,7 @@ export const handler = async (event: any) => {
   try {
     const authHeader = event.headers.authorization || event.headers.Authorization || '';
     const match = /^Bearer\s+(.+)$/i.exec(authHeader);
-    
+
     if (!match) {
       return {
         statusCode: 401,
@@ -72,30 +79,27 @@ export const handler = async (event: any) => {
     const idToken = match[1];
     const adminAuth = getAdminAuth();
     const decoded = await adminAuth.verifyIdToken(idToken, true);
-    
-    const db = getFirestore();
-    const snapshot = await db.collection('invoices')
-      .where('userId', '==', decoded.uid)
-      .get();
 
-    const invoices = snapshot.docs.map(doc => {
+    const db = getFirestore();
+    const snapshot = await db.collection('invoices').where('userId', '==', decoded.uid).get();
+
+    const invoices = snapshot.docs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
         ...data,
-        createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : null
+        createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : null,
       };
     });
 
     return {
       statusCode: 200,
-      headers: { 
+      headers: {
         'Access-Control-Allow-Origin': '*',
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
       body: JSON.stringify(invoices),
     };
-
   } catch (err: any) {
     return {
       statusCode: err.code === 'auth/id-token-expired' ? 401 : 500,

@@ -4,7 +4,7 @@ import cors from 'cors';
 import { PassThrough } from 'stream';
 import { generateInvoicePdf } from './pdf.js';
 import { generateInvoicePdfModern } from './pdf_modern.js';
-import { Invoice } from './types.js';
+import { Invoice } from '@m-decorator/shared';
 import swaggerUi from 'swagger-ui-express';
 import swaggerJSDoc from 'swagger-jsdoc';
 import { initializeApp, cert, getApps, App } from 'firebase-admin/app';
@@ -16,13 +16,16 @@ const rawPort = process.env.PORT ? Number(process.env.PORT) : 5000;
 const PORT = Number.isInteger(rawPort) && rawPort >= 0 && rawPort < 65536 ? rawPort : 5000;
 // Control whether API requires Firebase auth. Default: disabled (public API).
 // Set REQUIRE_AUTH=true to enforce token verification.
-const REQUIRE_AUTH = String(process.env.REQUIRE_AUTH || '').toLowerCase() === 'true' || process.env.REQUIRE_AUTH === '1';
+const REQUIRE_AUTH =
+  String(process.env.REQUIRE_AUTH || '').toLowerCase() === 'true' || process.env.REQUIRE_AUTH === '1';
 
-app.use(cors({
-  origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : '*',
-  exposedHeaders: ['Content-Disposition'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',') : '*',
+    exposedHeaders: ['Content-Disposition'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+);
 app.use(express.json({ limit: '2mb' }));
 
 // Firebase Admin init (supports either a JSON string or base64 JSON in env)
@@ -33,12 +36,20 @@ function initFirebaseAdmin() {
   const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
   let cfg: unknown;
   if (json) {
-    try { cfg = JSON.parse(json); } catch { /* ignore */ }
+    try {
+      cfg = JSON.parse(json);
+    } catch {
+      /* ignore */
+    }
   }
   if (!cfg && b64) {
-    try { cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8')); } catch { /* ignore */ }
+    try {
+      cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+    } catch {
+      /* ignore */
+    }
   }
-  
+
   // Ensure newlines in the private key are parsed correctly (fixes "Invalid PEM formatted message")
   if (cfg && (cfg as any).private_key) {
     (cfg as any).private_key = (cfg as any).private_key.replace(/\\n/g, '\n');
@@ -47,8 +58,7 @@ function initFirebaseAdmin() {
   if (cfg) {
     try {
       firebaseApp = initializeApp({ credential: cert(cfg) });
-    } catch (error) {
-    }
+    } catch (error) {}
   }
   return firebaseApp;
 }
@@ -199,9 +209,9 @@ const swaggerDefinition = {
             },
           },
         },
-  // When auth is enabled, this operation requires a bearer token
-  security: REQUIRE_AUTH ? [{ bearerAuth: [] as string[] }] : [],
-  responses: {
+        // When auth is enabled, this operation requires a bearer token
+        security: REQUIRE_AUTH ? [{ bearerAuth: [] as string[] }] : [],
+        responses: {
           200: {
             description: 'PDF generated successfully',
             content: {
@@ -214,10 +224,10 @@ const swaggerDefinition = {
                     username: { type: 'string' },
                     time: { type: 'string' },
                     filename: { type: 'string' },
-                    data: { type: 'string', description: 'Base64 encoded PDF' }
-                  }
-                }
-              }
+                    data: { type: 'string', description: 'Base64 encoded PDF' },
+                  },
+                },
+              },
             },
           },
           400: { description: 'Invalid payload' },
@@ -230,7 +240,9 @@ const swaggerDefinition = {
 
 const swaggerSpec = swaggerJSDoc({ definition: swaggerDefinition as any, apis: [] });
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-app.get('/api-docs.json', (_req: Request, res: Response) => { res.json(swaggerSpec); });
+app.get('/api-docs.json', (_req: Request, res: Response) => {
+  res.json(swaggerSpec);
+});
 
 // Friendly root: redirect to API docs instead of "Cannot GET /"
 app.get('/', (_req: Request, res: Response) => {
@@ -245,24 +257,87 @@ app.get('/api/invoices', verifyBearerToken, async (req: Request, res: Response, 
   try {
     const user = (req as any).user;
     if (!user) {
-      return res.status(401).json({ error: 'Unauthorized: Missing or invalid token.' });
+      return res.json([]);
     }
 
-    const db = getFirestore();
-    const snapshot = await db.collection('invoices')
-      .where('userId', '==', user.uid)
-      .get();
+    try {
+      const db = getFirestore();
+      const snapshot = await db.collection('invoices').where('userId', '==', user.uid).get();
 
-    const invoices = snapshot.docs.map(doc => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        ...data,
-        createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : null
-      };
-    });
-    
-    res.json(invoices);
+      const invoices = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : null,
+        };
+      });
+
+      res.json(invoices);
+    } catch (dbErr) {
+      // If Firestore is not configured or fails, gracefully return empty history
+      return res.json([]);
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/invoices', verifyBearerToken, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    let invoice: Invoice;
+    if (req.body.encodedPayload) {
+      try {
+        const decoded = decodeURIComponent(Buffer.from(req.body.encodedPayload, 'base64').toString('utf8'));
+        invoice = JSON.parse(decoded);
+      } catch (parseErr) {
+        return res.status(400).json({ error: 'Failed to decode payload' });
+      }
+    } else {
+      invoice = req.body;
+    }
+
+    if (!invoice?.invoiceDate || !invoice?.company?.name) {
+      return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name.' });
+    }
+
+    if (!invoice.invoiceNumber || String(invoice.invoiceNumber).trim() === '') {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const random = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+      invoice.invoiceNumber = `INV-${yyyy}-${random}`;
+    } else {
+      invoice.invoiceNumber = String(invoice.invoiceNumber).trim();
+    }
+
+    const user = (req as any).user;
+    if (user) {
+      try {
+        const db = getFirestore();
+        const docId = `${user.uid}_${invoice.invoiceNumber}`;
+        const docRef = db.collection('invoices').doc(docId);
+
+        const docSnap = await docRef.get();
+        if (docSnap.exists) {
+          await docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
+        } else {
+          await docRef.set({
+            ...invoice,
+            userId: user.uid,
+            createdBy: user.email || user.name || 'Anonymous',
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+
+        return res.json({ ok: true, id: docId, invoiceNumber: invoice.invoiceNumber });
+      } catch (dbErr) {
+        // Firestore save failed (e.g. Firebase Admin not configured) – still return success
+        return res.json({ ok: true, invoiceNumber: invoice.invoiceNumber, saved: false });
+      }
+    }
+
+    // No authenticated user – still acknowledge the request
+    res.json({ ok: true, invoiceNumber: invoice.invoiceNumber, saved: false });
   } catch (err) {
     next(err);
   }
@@ -315,25 +390,28 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
     if (user) {
       try {
         const db = getFirestore();
-        // Prepend user UID to document ID to prevent collisions across users who might 
+        // Prepend user UID to document ID to prevent collisions across users who might
         // use the same sequence number (like "INV-001").
         const docId = `${user.uid}_${invoice.invoiceNumber}`;
         const docRef = db.collection('invoices').doc(docId);
-        
-        docRef.get().then(docSnap => {
-          if (docSnap.exists) {
-            // Invoice exists: Update it (allows users to fix typos without creating duplicate DB records)
-            return docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
-          } else {
-            // New invoice: Create it and log the creation time
-            return docRef.set({
-              ...invoice,
-              userId: user.uid,
-              createdBy: user.email || user.name || 'Anonymous',
-              createdAt: FieldValue.serverTimestamp()
-            });
-          }
-        }).catch(() => {});
+
+        docRef
+          .get()
+          .then((docSnap) => {
+            if (docSnap.exists) {
+              // Invoice exists: Update it (allows users to fix typos without creating duplicate DB records)
+              return docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
+            } else {
+              // New invoice: Create it and log the creation time
+              return docRef.set({
+                ...invoice,
+                userId: user.uid,
+                createdBy: user.email || user.name || 'Anonymous',
+                createdAt: FieldValue.serverTimestamp(),
+              });
+            }
+          })
+          .catch(() => {});
       } catch (dbErr) {
         // Ignore sync initialization errors
       }
@@ -343,14 +421,14 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
     const chunks: Buffer[] = [];
     const stream = new PassThrough();
     let filename = `${invoice.invoiceNumber}.pdf`;
-    
+
     (stream as any).setHeader = (key: string, val: string) => {
       if (key.toLowerCase() === 'content-disposition') {
         const m = /filename="?([^";]+)"?/i.exec(val);
         if (m) filename = m[1];
       }
     };
-    
+
     stream.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
     stream.on('end', () => {
       const pdfBase64 = Buffer.concat(chunks).toString('base64');
@@ -360,7 +438,7 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
         username: user?.email || user?.name || 'Guest',
         time: new Date().toISOString(),
         filename,
-        data: pdfBase64
+        data: pdfBase64,
       });
     });
     stream.on('error', (err) => next(err));
@@ -380,5 +458,4 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: 'Internal Server Error' });
 });
 
-app.listen(PORT, () => {
-});
+app.listen(PORT, () => {});

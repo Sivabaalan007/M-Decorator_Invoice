@@ -1,48 +1,129 @@
 /* Avatar / User menu styles: responsive and accessible */
-.userbar{position:fixed;top:12px;right:12px;z-index:1000;display:flex;align-items:center;gap:8px}
-/* Brand-styled avatar button with gradient ring */
-.userbar__btn{
-  width:42px;height:42px;border-radius:50%;padding:0;cursor:pointer;display:grid;place-items:center;
-  background:#fff;
-  border:1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.08);
-  transition: transform .08s ease, box-shadow .2s ease, filter .2s ease;
+.userbar {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.userbar__btn:hover{ transform: translateY(-1px); filter: saturate(1.02); box-shadow: 0 4px 14px rgba(0,0,0,.1); }
-.userbar__btn:active{ transform: translateY(0); }
-.userbar__btn:focus-visible{ outline: none; box-shadow: var(--focus-ring); }
+/* Brand-styled avatar button with gradient ring */
+.userbar__btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+.userbar__btn:hover {
+  transform: translateY(-1px);
+  filter: saturate(1.02);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+}
+.userbar__btn:active {
+  transform: translateY(0);
+}
+.userbar__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 
-.userbar__img{width:94%;height:94%;border-radius:50%;object-fit:cover}
-.userbar__initials{font-size:13px;font-weight:800;color:var(--accent)}
+.userbar__img {
+  width: 94%;
+  height: 94%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.userbar__initials {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+}
 
 /* Floating menu with subtle gradient border */
-.userbar__menu{
-  position:absolute;top:50px;right:0;width:min(86vw, 260px);
-  background:#fff;
-  border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.14);
-  overflow:hidden;backdrop-filter: saturate(1.05) blur(2px);
-  opacity: 0; transform: translateY(-6px) scale(.98); animation: userbarMenuIn .16s ease-out forwards;
+.userbar__menu {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  width: min(86vw, 260px);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  backdrop-filter: saturate(1.05) blur(2px);
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  animation: userbarMenuIn 0.16s ease-out forwards;
 }
-.userbar__menu::before{
-  content: ""; position:absolute; top:-8px; right:14px; width:14px; height:14px; transform: rotate(45deg);
-  background: #fff; border-left:1px solid var(--border); border-top:1px solid var(--border);
+.userbar__menu::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: 14px;
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  background: #fff;
+  border-left: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
-.userbar__menu-header{padding:12px;border-bottom:1px solid var(--border);background: var(--surface-soft)}
-.userbar__menu-header .subtitle{font-size:12px;color:#6b7280}
+.userbar__menu-header {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.userbar__menu-header .subtitle {
+  font-size: 12px;
+  color: #6b7280;
+}
 
 /* Ensure menu buttons do not inherit global gradient button styles */
-.userbar__menu .userbar__menu-item{
-  display:block;width:100%;text-align:left;padding:12px 12px;border:none;border-radius:0;
-  background:#fff !important; box-shadow:none !important; color:#111827; font:inherit; cursor:pointer;
+.userbar__menu .userbar__menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 12px;
+  border: none;
+  border-radius: 0;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: #111827;
+  font: inherit;
+  cursor: pointer;
 }
 
-@keyframes userbarMenuIn{
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes userbarMenuIn {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
-.userbar__menu .userbar__menu-item:hover{background:#f9fafb}
+.userbar__menu .userbar__menu-item:hover {
+  background: #f9fafb;
+}
 
 /* Compact adjustments on very small devices */
-@media (max-width:480px){
-  .userbar{top:10px;right:10px}
-  .userbar__btn{width:38px;height:38px}
-  .userbar__initials{font-size:12px}
+@media (max-width: 480px) {
+  .userbar {
+    top: 10px;
+    right: 10px;
+  }
+  .userbar__btn {
+    width: 38px;
+    height: 38px;
+  }
+  .userbar__initials {
+    font-size: 12px;
+  }
 }

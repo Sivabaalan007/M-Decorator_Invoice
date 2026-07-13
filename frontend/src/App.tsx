@@ -1,6 +1,6 @@
 import { createContext, useEffect, useState } from 'react';
 import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
-import { Plus, Trash2, FileClock, ChevronLeft, Share2 } from 'lucide-react';
+import { Plus, Trash2, FileClock, ChevronLeft, Share2, WifiOff } from 'lucide-react';
 import { auth } from './auth/firebase';
 import InvoiceHistory from './components/InvoiceHistory';
 import DatePicker from './components/DatePicker';
@@ -9,7 +9,9 @@ import InvoiceItemsTable from './components/InvoiceItemsTable';
 import Loader from './components/Loader';
 import Snackbar from './components/Snackbar';
 import { API_BASE, VENDOR } from './config';
-import type { DocType, Invoice } from './types';
+import { useDraftAutosave } from './hooks/useDraftAutosave';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import type { DocType, Invoice } from '@m-decorator/shared';
 const logo = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL + 'mlogo.png' : '/mlogo.png';
 import './styles/mystyle.css';
 export const FieldArrayContext = createContext<{
@@ -72,17 +74,32 @@ function applyMonthlyTheme() {
 }
 
 // Isolated component for totals to prevent global re-renders when typing line items
-const InvoiceTotals = ({ control, taxRate }: { control: any, taxRate: number }) => {
+const InvoiceTotals = ({ control, register, taxRate }: { control: any, register: any, taxRate: number }) => {
   const items = useWatch({ control, name: 'items' });
+  const useCustomTotal = useWatch({ control, name: 'useCustomTotal' });
+  const customTotal = useWatch({ control, name: 'customTotal' });
   const subtotal = (items || []).reduce((sum: number, it: any) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
   const tax = subtotal * taxRate;
   const total = subtotal + tax;
   
   return (
     <section className="totals">
-      <div>
-        {taxRate > 0 && <div>Tax: <strong>{currency(tax)}</strong></div>}
-        <div>Total: <strong>{currency(total)}</strong></div>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer' }}>
+          <input type="checkbox" {...register('useCustomTotal')} style={{ margin: 0, width: 'auto', minHeight: 'auto' }} />
+          Use Custom Total
+        </label>
+        {useCustomTotal ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>Total: </span>
+            <input type="number" step="0.01" {...register('customTotal', { valueAsNumber: true })} style={{ width: '120px' }} />
+          </div>
+        ) : (
+          <>
+            {taxRate > 0 && <div>Tax: <strong>{currency(tax)}</strong></div>}
+            <div>Total: <strong>{currency(total)}</strong></div>
+          </>
+        )}
       </div>
     </section>
   );
@@ -95,8 +112,11 @@ export default function App() {
   const [view, setView] = useState<'form' | 'history'>('form');
   const [showLoader, setShowLoader] = useState(false);
   const methods = useForm<InvoiceForm>({ defaultValues });
-  const { register, handleSubmit, control, watch, setValue, getValues, setFocus, formState: { errors, isSubmitting } } = methods;
+  const { register, handleSubmit, control, watch, setValue, getValues, setFocus, reset, formState: { errors, isSubmitting } } = methods;
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'items' });
+
+  const isOnline = useOnlineStatus();
+  const { draftAvailable, draftSavedAt, restoreDraft, discardDraft, clearDraft, lastSavedAt } = useDraftAutosave(watch, reset);
 
   // Snackbar state
   const [snackOpen, setSnackOpen] = useState(false);
@@ -142,6 +162,11 @@ export default function App() {
         try { setFocus('payment.date' as any); } catch {}
         return;
       }
+      if (!navigator.onLine) {
+        showSnack('You appear to be offline. Please check your connection and try again.', 'error');
+        if (popupRef) { try { popupRef.close(); } catch {} }
+        return;
+      }
   let invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
   const payload: InvoiceForm = { 
     ...data, 
@@ -160,29 +185,40 @@ export default function App() {
       // Compute line-item amounts and invoice totals to ensure they are saved to the database
       if (payload.items) {
         payload.items = payload.items.map((item) => {
-          const qty = Number(item.quantity) || 0;
-          const price = Number(item.unitPrice) || 0;
+          const rawQty = item.quantity;
+          const rawPrice = item.unitPrice;
+          const qty = (rawQty === '' || rawQty === null || typeof rawQty === 'undefined' || Number.isNaN(Number(rawQty))) ? null : Number(rawQty);
+          const price = (rawPrice === '' || rawPrice === null || typeof rawPrice === 'undefined' || Number.isNaN(Number(rawPrice))) ? null : Number(rawPrice);
+          const amt = (qty !== null && price !== null) ? qty * price : null;
           return {
             ...item,
             quantity: qty,
             unitPrice: price,
-            amount: qty * price
+            amount: amt
           };
         });
       }
       payload.subtotal = (payload.items || []).reduce((sum, it) => sum + (it.amount || 0), 0) || 0;
       payload.taxAmount = payload.subtotal * (Number(payload.taxRate) || 0) || 0;
-      payload.totalAmount = payload.subtotal + payload.taxAmount || 0;
+      payload.totalAmount = payload.useCustomTotal ? (Number(payload.customTotal) || 0) : (payload.subtotal + payload.taxAmount || 0);
       
       // Encode payload to obscure it in network logs
       const encodedPayload = btoa(encodeURIComponent(JSON.stringify(payload)));
       
   const token = await auth.currentUser?.getIdToken?.();
-  const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ encodedPayload })
-      });
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ encodedPayload }),
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
       if (!res.ok) {
         const text = await res.text();
         // Avoid native alert; show inline error
@@ -215,6 +251,7 @@ export default function App() {
           title: filename,
           text: `Please find attached your ${payload.docType || 'document'} from M DECORATOR. Kindly review and let us know if you have any questions.`
         });
+        clearDraft();
         showSnack('Shared successfully.', 'success');
         return;
       } catch (shareErr: any) {
@@ -261,9 +298,16 @@ export default function App() {
     a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
+  clearDraft();
   showSnack('PDF downloaded successfully.', 'success');
     } catch (err: any) {
-  showSnack('Failed to generate PDF. ' + (err?.message || 'Please try again.'), 'error');
+      if (err?.name === 'AbortError') {
+        showSnack('The request timed out. Please check your connection and try again.', 'error');
+      } else if (err instanceof TypeError) {
+        showSnack('Network error — please check your connection and try again.', 'error');
+      } else {
+        showSnack('Failed to generate PDF. ' + (err?.message || 'Please try again.'), 'error');
+      }
     } finally {
   setSubmitting(false);
   setShowLoader(false);
@@ -306,9 +350,63 @@ export default function App() {
           font-family: inherit;
           font-size: clamp(14px, 2.5vw, 16px);
         }
+        .status-banner {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 14px;
+          border-radius: 10px;
+          margin-bottom: 14px;
+          font-size: 13.5px;
+        }
+        .status-banner.offline-banner {
+          background: rgba(255, 159, 10, 0.14);
+          border: 1px solid rgba(255, 159, 10, 0.4);
+          color: #92400e;
+        }
+        .status-banner.offline-banner .status-banner-msg {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .status-banner.draft-banner {
+          background: rgba(10, 132, 255, 0.1);
+          border: 1px solid rgba(10, 132, 255, 0.32);
+          color: #0b3d78;
+        }
+        .status-banner-actions {
+          display: flex;
+          gap: 8px;
+        }
+        .status-banner-actions button {
+          min-height: 32px;
+          padding: 6px 12px;
+          font-size: 12.5px;
+        }
+        .draft-saved-indicator {
+          font-size: 12px;
+          color: var(--subtle, #86868b);
+          align-self: center;
+        }
       `}</style>
   {showLoader && <Loader text="Generating PDF, please wait..." />}
     <div className="container">
+      {!isOnline && (
+        <div className="status-banner offline-banner" role="status">
+          <span className="status-banner-msg"><WifiOff size={15} aria-hidden /> You're offline. Your edits are saved locally, but generating a PDF requires a connection.</span>
+        </div>
+      )}
+      {draftAvailable && (
+        <div className="status-banner draft-banner" role="status">
+          <span>We found a saved draft from {formatRelativeTime(draftSavedAt)}. Restore it?</span>
+          <div className="status-banner-actions">
+            <button type="button" className="secondary-btn" onClick={discardDraft}>Discard</button>
+            <button type="button" onClick={restoreDraft}>Restore Draft</button>
+          </div>
+        </div>
+      )}
       <div className="brand">
         <div className="brand-left">
           <img className="brand-logo" src={logo} alt="Logo" />
@@ -544,11 +642,16 @@ export default function App() {
         )}
 
         {docType === 'invoice' && (
-          <InvoiceTotals control={control} taxRate={taxRate} />
+          <InvoiceTotals control={control} register={register} taxRate={taxRate} />
         )}
 
   {/* Notes removed per request */}
 
+        {lastSavedAt && (
+          <div className="draft-saved-indicator" style={{ textAlign: 'right', marginBottom: '6px' }}>
+            Draft saved {formatRelativeTime(lastSavedAt.toISOString())}
+          </div>
+        )}
         <div className="actions" style={{ display: 'flex', gap: '12px' }}>
           <button type="button" onClick={handleSubmit((d) => onSubmit(d, 'share'), onInvalid)} disabled={isSubmitting || submitting} className="secondary-btn" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
             <Share2 size={18} /> Share Directly
@@ -594,6 +697,19 @@ export default function App() {
   )}
   </>
   );
+}
+
+function formatRelativeTime(iso: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  const diffSec = Math.round((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 5) return 'just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const diffMin = Math.round(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return date.toLocaleDateString();
 }
 
 function currency(n: number) {

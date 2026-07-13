@@ -6,20 +6,8 @@ import ConfirmDialog from './ConfirmDialog';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import * as Accordion from '@radix-ui/react-accordion';
 import { DECORATOR_ITEMS } from './decoratorData';
-import {
-  DndContext,
-  DragEndEvent,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  useSortable,
-  arrayMove,
-} from '@dnd-kit/sortable';
+import { DndContext, DragEndEvent, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useFormContext } from 'react-hook-form';
 import { FieldArrayContext } from '../App.tsx';
@@ -46,7 +34,16 @@ type EditableCellProps = {
   updateCellValue: (rowId: string, field: string, value: string) => void;
 };
 
-const EditableCell = React.memo(function EditableCell({ value, rowId, field, placeholder = '', type = 'text', isEditing, setEditingCell, updateCellValue }: EditableCellProps) {
+const EditableCell = React.memo(function EditableCell({
+  value,
+  rowId,
+  field,
+  placeholder = '',
+  type = 'text',
+  isEditing,
+  setEditingCell,
+  updateCellValue,
+}: EditableCellProps) {
   if (isEditing) {
     if (type === 'text') {
       return (
@@ -121,38 +118,133 @@ type VirtualRowProps = {
   updateCellValue: (rowId: string, field: string, value: string) => void;
 };
 
-const VirtualRow = React.memo(function VirtualRow({ row, vi, rowVirtualizer, isSelected, isDeleting, isQuote, onToggleRow, onDeleteRow, editingCell, setEditingCell, updateCellValue }: VirtualRowProps) {
-  return (
-    <div 
-      ref={rowVirtualizer.measureElement}
-      data-index={vi.index}
-      className={`virtual-row${isSelected ? ' selected' : ''}${isDeleting ? ' deleting' : ''}`} 
-      style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
-    >
-      <div className="cell checkbox">
-        <div className="row-check">
-          <input type="checkbox" className="compact-checkbox" checked={isSelected} onChange={onToggleRow(row.id)} />
+const VirtualRow = React.memo(
+  function VirtualRow({
+    row,
+    vi,
+    rowVirtualizer,
+    isSelected,
+    isDeleting,
+    isQuote,
+    onToggleRow,
+    onDeleteRow,
+    editingCell,
+    setEditingCell,
+    updateCellValue,
+  }: VirtualRowProps) {
+    return (
+      <div
+        ref={rowVirtualizer.measureElement}
+        data-index={vi.index}
+        className={`virtual-row${isSelected ? ' selected' : ''}${isDeleting ? ' deleting' : ''}`}
+        style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
+      >
+        <div className="cell checkbox">
+          <div className="row-check">
+            <input type="checkbox" className="compact-checkbox" checked={isSelected} onChange={onToggleRow(row.id)} />
+          </div>
+        </div>
+        <div className="cell">
+          <EditableCell
+            value={row.name || ''}
+            rowId={row.id}
+            field={'name'}
+            placeholder="Item name"
+            isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'}
+            setEditingCell={setEditingCell}
+            updateCellValue={updateCellValue}
+          />
+        </div>
+        <div className="cell">
+          <EditableCell
+            value={row.dimensions || ''}
+            rowId={row.id}
+            field={'dimensions'}
+            placeholder="--"
+            isEditing={editingCell?.rowId === row.id && editingCell?.field === 'dimensions'}
+            setEditingCell={setEditingCell}
+            updateCellValue={updateCellValue}
+          />
+        </div>
+        <div className="cell">
+          <EditableCell
+            value={row.type || ''}
+            rowId={row.id}
+            field={'type'}
+            placeholder="--"
+            isEditing={editingCell?.rowId === row.id && editingCell?.field === 'type'}
+            setEditingCell={setEditingCell}
+            updateCellValue={updateCellValue}
+          />
+        </div>
+        <div className="cell">
+          <EditableCell
+            value={row.quantity || ''}
+            rowId={row.id}
+            field={'quantity'}
+            placeholder="1"
+            type="number"
+            isEditing={editingCell?.rowId === row.id && editingCell?.field === 'quantity'}
+            setEditingCell={setEditingCell}
+            updateCellValue={updateCellValue}
+          />
+        </div>
+        <div className="cell" style={isQuote ? { display: 'none' } : undefined}>
+          <EditableCell
+            value={row.unitPrice || ''}
+            rowId={row.id}
+            field={'unitPrice'}
+            placeholder="0"
+            type="number"
+            isEditing={editingCell?.rowId === row.id && editingCell?.field === 'unitPrice'}
+            setEditingCell={setEditingCell}
+            updateCellValue={updateCellValue}
+          />
+        </div>
+        <div className="cell" style={isQuote ? { display: 'none' } : { fontWeight: '600' }}>
+          {((parseInt(row.quantity || '1', 10) || 0) * (parseFloat(row.unitPrice || '0') || 0)).toLocaleString(
+            'en-IN',
+            { style: 'currency', currency: 'INR' }
+          )}
+        </div>
+        <div
+          className="cell row-actions"
+          style={{ display: 'flex', gap: '8px', justifyContent: 'center', width: '100%' }}
+        >
+          <button
+            type="button"
+            className="item-btn"
+            onClick={() => setEditingCell({ rowId: row.id, field: 'name' })}
+            title="Edit item"
+            aria-label="Edit item"
+          >
+            <Edit3 size={14} aria-hidden /> <span>Edit</span>
+          </button>
+          <button
+            type="button"
+            className="item-btn danger"
+            onClick={onDeleteRow(row.id)}
+            title="Delete item"
+            aria-label="Delete item"
+          >
+            <Trash2 size={14} aria-hidden /> <span>Delete</span>
+          </button>
         </div>
       </div>
-      <div className="cell"><EditableCell value={row.name || ''} rowId={row.id} field={'name'} placeholder="Item name" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
-      <div className="cell"><EditableCell value={row.dimensions || ''} rowId={row.id} field={'dimensions'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'dimensions'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
-      <div className="cell"><EditableCell value={row.type || ''} rowId={row.id} field={'type'} placeholder="--" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'type'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
-      <div className="cell"><EditableCell value={row.quantity || ''} rowId={row.id} field={'quantity'} placeholder="1" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'quantity'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
-      <div className="cell" style={isQuote ? { display: 'none' } : undefined}><EditableCell value={row.unitPrice || ''} rowId={row.id} field={'unitPrice'} placeholder="0" type="number" isEditing={editingCell?.rowId === row.id && editingCell?.field === 'unitPrice'} setEditingCell={setEditingCell} updateCellValue={updateCellValue} /></div>
-      <div className="cell" style={isQuote ? { display: 'none' } : { fontWeight: '600' }}>
-        {((parseInt(row.quantity || '1', 10) || 0) * (parseFloat(row.unitPrice || '0') || 0)).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
-      </div>
-      <div className="cell row-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'center', width: '100%' }}>
-        <button type="button" className="item-btn" onClick={() => setEditingCell({ rowId: row.id, field: 'name' })} title="Edit item" aria-label="Edit item"><Edit3 size={14} aria-hidden /> <span>Edit</span></button>
-        <button type="button" className="item-btn danger" onClick={onDeleteRow(row.id)} title="Delete item" aria-label="Delete item"><Trash2 size={14} aria-hidden /> <span>Delete</span></button>
-      </div>
-    </div>
-  );
-}, (prev, next) => {
-  return prev.row === next.row && prev.vi.start === next.vi.start && prev.isSelected === next.isSelected && prev.isDeleting === next.isDeleting && prev.isQuote === next.isQuote &&
-    (prev.editingCell?.rowId === prev.row.id) === (next.editingCell?.rowId === next.row.id) &&
-    (prev.editingCell?.rowId === prev.row.id ? prev.editingCell?.field === next.editingCell?.field : true);
-});
+    );
+  },
+  (prev, next) => {
+    return (
+      prev.row === next.row &&
+      prev.vi.start === next.vi.start &&
+      prev.isSelected === next.isSelected &&
+      prev.isDeleting === next.isDeleting &&
+      prev.isQuote === next.isQuote &&
+      (prev.editingCell?.rowId === prev.row.id) === (next.editingCell?.rowId === next.row.id) &&
+      (prev.editingCell?.rowId === prev.row.id ? prev.editingCell?.field === next.editingCell?.field : true)
+    );
+  }
+);
 
 type VirtualizedBodyProps = {
   rows: TableRow[];
@@ -166,13 +258,23 @@ type VirtualizedBodyProps = {
   isQuote?: boolean;
 };
 
-function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editingCell, setEditingCell, updateCellValue, deletingRows, isQuote }: VirtualizedBodyProps) {
+function VirtualizedBody({
+  rows,
+  isRowSelected,
+  onToggleRow,
+  onDeleteRow,
+  editingCell,
+  setEditingCell,
+  updateCellValue,
+  deletingRows,
+  isQuote,
+}: VirtualizedBodyProps) {
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => (anchorRef.current?.closest('.category-table-container') as HTMLElement | null) ?? null,
-    estimateSize: () => 44, 
+    estimateSize: () => 44,
     overscan: 8,
   });
 
@@ -204,7 +306,13 @@ function VirtualizedBody({ rows, isRowSelected, onToggleRow, onDeleteRow, editin
   );
 }
 
-function DragSortable({ id, children }: { id: string; children: (args: { attributes: any; listeners: any; setNodeRef: any; style: React.CSSProperties }) => React.ReactNode }) {
+function DragSortable({
+  id,
+  children,
+}: {
+  id: string;
+  children: (args: { attributes: any; listeners: any; setNodeRef: any; style: React.CSSProperties }) => React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
   const style: React.CSSProperties = { transform: CSS.Transform.toString(transform), transition };
   return <>{children({ attributes, listeners, setNodeRef, style })}</>;
@@ -220,46 +328,46 @@ export default function DecoratorTemplateAccordion() {
   }
   const { append, replace } = fieldArray;
 
-const BASE_WEDDING_ITEMS: TableRow[] = [
-  { id: 'Wedding-0', category: 'Wedding', name: "Entrance Flower Decoration (10ft) [Original]" },
-  { id: 'Wedding-1', category: 'Wedding', name: "Hanging Flower Decoration" },
-  { id: 'Wedding-2', category: 'Wedding', name: "Muhurtham Mandapam" },
-  { id: 'Wedding-3', category: 'Wedding', name: "Muhurtham Mandapam Pillars" },
-  { id: 'Wedding-4', category: 'Wedding', name: "Main Entrance Hanging Decoration [Original]" },
-  { id: 'Wedding-5', category: 'Wedding', name: "Center Hanging Lotus Props" },
-  { id: 'Wedding-6', category: 'Wedding', name: "Center Hanging Parrot Props" },
-  { id: 'Wedding-7', category: 'Wedding', name: "Muhurtham Mandapam Flower Decoration" },
-  { id: 'Wedding-8', category: 'Wedding', name: "Wedding Hanging Flower Decoration" },
-  { id: 'Wedding-9', category: 'Wedding', name: "Lotus Props" },
-  { id: 'Wedding-10', category: 'Wedding', name: "Welcome Table Flowers" },
-  { id: 'Wedding-14', category: 'Wedding', name: "Welcome Entry Flowers" },
-  { id: 'Wedding-15', category: 'Wedding', name: "Muhurtham Maalai", quantity: "2" },
-  { id: 'Wedding-16', category: 'Wedding', name: "Maatru Maalai", quantity: "4" },
-  { id: 'Wedding-17', category: 'Wedding', name: "Sambandhi Maalai", quantity: "4" },
-  { id: 'Wedding-18', category: 'Wedding', name: "Thozhan Mappillai Maalai", quantity: "1" },
-  { id: 'Wedding-19', category: 'Wedding', name: "50 Mozham Flowers" },
-  { id: 'Wedding-20', category: 'Wedding', name: "Bride Veni", quantity: "3" },
-  { id: 'Wedding-21', category: 'Wedding', name: "Kai Sendu", quantity: "2" },
-  { id: 'Wedding-22', category: 'Wedding', name: "Pooja Flowers" },
-  { id: 'Wedding-23', category: 'Wedding', name: "Vinayagar Garland" }
-];
+  const BASE_WEDDING_ITEMS: TableRow[] = [
+    { id: 'Wedding-0', category: 'Wedding', name: 'Entrance Flower Decoration (10ft) [Original]' },
+    { id: 'Wedding-1', category: 'Wedding', name: 'Hanging Flower Decoration' },
+    { id: 'Wedding-2', category: 'Wedding', name: 'Muhurtham Mandapam' },
+    { id: 'Wedding-3', category: 'Wedding', name: 'Muhurtham Mandapam Pillars' },
+    { id: 'Wedding-4', category: 'Wedding', name: 'Main Entrance Hanging Decoration [Original]' },
+    { id: 'Wedding-5', category: 'Wedding', name: 'Center Hanging Lotus Props' },
+    { id: 'Wedding-6', category: 'Wedding', name: 'Center Hanging Parrot Props' },
+    { id: 'Wedding-7', category: 'Wedding', name: 'Muhurtham Mandapam Flower Decoration' },
+    { id: 'Wedding-8', category: 'Wedding', name: 'Wedding Hanging Flower Decoration' },
+    { id: 'Wedding-9', category: 'Wedding', name: 'Lotus Props' },
+    { id: 'Wedding-10', category: 'Wedding', name: 'Welcome Table Flowers' },
+    { id: 'Wedding-14', category: 'Wedding', name: 'Welcome Entry Flowers' },
+    { id: 'Wedding-15', category: 'Wedding', name: 'Muhurtham Maalai', quantity: '2' },
+    { id: 'Wedding-16', category: 'Wedding', name: 'Maatru Maalai', quantity: '4' },
+    { id: 'Wedding-17', category: 'Wedding', name: 'Sambandhi Maalai', quantity: '4' },
+    { id: 'Wedding-18', category: 'Wedding', name: 'Thozhan Mappillai Maalai', quantity: '1' },
+    { id: 'Wedding-19', category: 'Wedding', name: '50 Mozham Flowers' },
+    { id: 'Wedding-20', category: 'Wedding', name: 'Bride Veni', quantity: '3' },
+    { id: 'Wedding-21', category: 'Wedding', name: 'Kai Sendu', quantity: '2' },
+    { id: 'Wedding-22', category: 'Wedding', name: 'Pooja Flowers' },
+    { id: 'Wedding-23', category: 'Wedding', name: 'Vinayagar Garland' },
+  ];
 
-// deity-specific overrides
-const PERUMAL_SPECIFIC: TableRow[] = [
-  { id: 'Wedding-11', category: 'Wedding', name: "Perumal Thayar Statue" },
-  { id: 'Wedding-12', category: 'Wedding', name: "Perumal Thayar Garland" },
-  { id: 'Wedding-13', category: 'Wedding', name: "Perumal Thayar Theme Decoration" },
-];
+  // deity-specific overrides
+  const PERUMAL_SPECIFIC: TableRow[] = [
+    { id: 'Wedding-11', category: 'Wedding', name: 'Perumal Thayar Statue' },
+    { id: 'Wedding-12', category: 'Wedding', name: 'Perumal Thayar Garland' },
+    { id: 'Wedding-13', category: 'Wedding', name: 'Perumal Thayar Theme Decoration' },
+  ];
 
-const MEENAKSHI_SPECIFIC: TableRow[] = [
-  { id: 'Wedding-11', category: 'Wedding', name: "Meenakshi Thirukalyanam Statue" },
-  { id: 'Wedding-12', category: 'Wedding', name: "Meenakshi Thirukalyanam Garland" },
-  { id: 'Wedding-13', category: 'Wedding', name: "Meenakshi Thirukalyanam Theme Decoration" },
-];
+  const MEENAKSHI_SPECIFIC: TableRow[] = [
+    { id: 'Wedding-11', category: 'Wedding', name: 'Meenakshi Thirukalyanam Statue' },
+    { id: 'Wedding-12', category: 'Wedding', name: 'Meenakshi Thirukalyanam Garland' },
+    { id: 'Wedding-13', category: 'Wedding', name: 'Meenakshi Thirukalyanam Theme Decoration' },
+  ];
 
-// final arrays
-const PERUMAL_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...PERUMAL_SPECIFIC];
-const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFIC];
+  // final arrays
+  const PERUMAL_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...PERUMAL_SPECIFIC];
+  const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFIC];
 
   // Wedding mode label
   const [weddingMode, setWeddingMode] = useState<'Perumal Thayar' | 'Meenakshi Thirukalyanam'>('Perumal Thayar');
@@ -279,7 +387,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   // State: rows, categories (ordered), expanded categories, selection and editing
   const [tableData, setTableData] = useState<TableRow[]>(initialRows);
   const [categories, setCategories] = useState<string[]>(() => {
-    return Array.from(new Set(initialRows.map(r => r.category).filter(Boolean)));
+    return Array.from(new Set(initialRows.map((r) => r.category).filter(Boolean)));
   });
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(categories));
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
@@ -287,7 +395,9 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   const [showTemplate, setShowTemplate] = useState<boolean>(false);
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [suggestedName, setSuggestedName] = useState('Category');
-  const [confirmState, setConfirmState] = useState<{ open: boolean; category?: string; count?: number }>({ open: false });
+  const [confirmState, setConfirmState] = useState<{ open: boolean; category?: string; count?: number }>({
+    open: false,
+  });
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [categoryDraft, setCategoryDraft] = useState('');
   const [deletingRows, setDeletingRows] = useState<Set<string>>(new Set());
@@ -300,8 +410,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
 
   const grouped = useMemo(() => {
     const map = new Map<string, TableRow[]>();
-    categories.forEach(c => map.set(c, []));
-    tableData.forEach(r => {
+    categories.forEach((c) => map.set(c, []));
+    tableData.forEach((r) => {
       if (!map.has(r.category)) map.set(r.category, []);
       map.get(r.category)!.push(r);
     });
@@ -309,17 +419,26 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   }, [tableData, categories]);
 
   // Selection helpers
-  const toggleRow = (id: string) => setSelectedRows(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggleRow = (id: string) =>
+    setSelectedRows((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) {
+        n.delete(id);
+      } else {
+        n.add(id);
+      }
+      return n;
+    });
   const isAllSelected = selectedRows.size === tableData.length && tableData.length > 0;
-  const toggleAll = () => setSelectedRows(prev => isAllSelected ? new Set() : new Set(tableData.map(r => r.id)));
+  const toggleAll = () => setSelectedRows(isAllSelected ? new Set() : new Set(tableData.map((r) => r.id)));
   const toggleCategorySelection = (category: string) => {
     const rows = grouped.get(category) || [];
-    const ids = rows.map(r => r.id);
-    const allSel = ids.every(id => selectedRows.has(id));
-    setSelectedRows(prev => {
+    const ids = rows.map((r) => r.id);
+    const allSel = ids.every((id) => selectedRows.has(id));
+    setSelectedRows((prev) => {
       const n = new Set(prev);
-      if (allSel) ids.forEach(id => n.delete(id));
-      else ids.forEach(id => n.add(id));
+      if (allSel) ids.forEach((id) => n.delete(id));
+      else ids.forEach((id) => n.add(id));
       return n;
     });
   };
@@ -329,38 +448,47 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
 
   // Editing helpers
   const updateCellValue = useCallback((rowId: string, field: string, value: string) => {
-    setTableData(prev => prev.map(r => r.id === rowId ? { ...r, [field]: value } : r));
+    setTableData((prev) => prev.map((r) => (r.id === rowId ? { ...r, [field]: value } : r)));
   }, []);
   const addItemToCategory = (category: string) => {
     const newId = `${category}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const newRow: TableRow = { id: newId, category, name: '', dimensions: '', type: '', quantity: '1', unitPrice: '0' };
-    setTableData(prev => [newRow, ...prev]);
-    setExpandedCategories(prev => new Set([...prev, category]));
+    setTableData((prev) => [newRow, ...prev]);
+    setExpandedCategories((prev) => new Set([...prev, category]));
     setEditingCell({ rowId: newId, field: 'name' });
   };
   const deleteRow = (rowId: string) => {
-    setDeletingRows(prev => new Set(prev).add(rowId));
-    setEditingCell(prev => prev?.rowId === rowId ? null : prev);
+    setDeletingRows((prev) => new Set(prev).add(rowId));
+    setEditingCell((prev) => (prev?.rowId === rowId ? null : prev));
     setTimeout(() => {
-      setTableData(prev => prev.filter(r => r.id !== rowId));
-      setSelectedRows(prev => { const n = new Set(prev); n.delete(rowId); return n; });
-      setDeletingRows(prev => { const n = new Set(prev); n.delete(rowId); return n; });
+      setTableData((prev) => prev.filter((r) => r.id !== rowId));
+      setSelectedRows((prev) => {
+        const n = new Set(prev);
+        n.delete(rowId);
+        return n;
+      });
+      setDeletingRows((prev) => {
+        const n = new Set(prev);
+        n.delete(rowId);
+        return n;
+      });
     }, 250); // Matches CSS transition duration
   };
 
   // Category operations
   const openAddCategory = () => {
     const defaults = ['Entrance', 'Reception', 'Wedding', 'Category'];
-    const base = defaults.find(d => !categories.some(c => c.toLowerCase() === d.toLowerCase())) || 'Category';
-    let suggestion = base; let idx = 2;
+    const base = defaults.find((d) => !categories.some((c) => c.toLowerCase() === d.toLowerCase())) || 'Category';
+    let suggestion = base;
+    let idx = 2;
     while (categories.includes(suggestion)) suggestion = `${base} ${idx++}`;
     setSuggestedName(suggestion);
     setShowAddCategory(true);
   };
   const commitAddCategory = (name: string) => {
     if (!name.trim()) return; // Prevent adding empty categories
-    setCategories(prev => [...prev, name]);
-    setExpandedCategories(prev => new Set([...prev, name]));
+    setCategories((prev) => [...prev, name]);
+    setExpandedCategories((prev) => new Set([...prev, name]));
     setShowAddCategory(false);
   };
   const beginRenameCategory = (category: string) => {
@@ -377,13 +505,13 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       cancelRenameCategory();
       return;
     }
-    if (categories.some(c => c !== category && c.toLowerCase() === nextName.toLowerCase())) {
+    if (categories.some((c) => c !== category && c.toLowerCase() === nextName.toLowerCase())) {
       return;
     }
-    setCategories(prev => prev.map(c => c === category ? nextName : c));
-    setTableData(prev => prev.map(row => row.category === category ? { ...row, category: nextName } : row));
-    setExpandedCategories(prev => {
-      const next = new Set(Array.from(prev).map(c => c === category ? nextName : c));
+    setCategories((prev) => prev.map((c) => (c === category ? nextName : c)));
+    setTableData((prev) => prev.map((row) => (row.category === category ? { ...row, category: nextName } : row)));
+    setExpandedCategories((prev) => {
+      const next = new Set(Array.from(prev).map((c) => (c === category ? nextName : c)));
       next.add(nextName);
       return next;
     });
@@ -393,22 +521,30 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   const setWeddingVariant = (category: string, mode: 'Perumal Thayar' | 'Meenakshi Thirukalyanam') => {
     setWeddingMode(mode);
     const source = mode === 'Perumal Thayar' ? PERUMAL_ITEMS : MEENAKSHI_ITEMS;
-    const scopedItems = source.map(row => ({ ...row, category }));
-    setTableData(prev => {
-      const others = prev.filter(r => r.category !== category);
+    const scopedItems = source.map((row) => ({ ...row, category }));
+    setTableData((prev) => {
+      const others = prev.filter((r) => r.category !== category);
       return [...others, ...scopedItems];
     });
   };
   const performDeleteCategory = (category: string) => {
-    const rows = tableData.filter(r => r.category === category);
-    const ids = new Set(rows.map(r => r.id));
-    setTableData(prev => prev.filter(r => r.category !== category));
-    setCategories(prev => prev.filter(c => c !== category));
-    setSelectedRows(prev => { const n = new Set(prev); ids.forEach(id => n.delete(id)); return n; });
-    setExpandedCategories(prev => { const n = new Set(prev); n.delete(category); return n; });
+    const rows = tableData.filter((r) => r.category === category);
+    const ids = new Set(rows.map((r) => r.id));
+    setTableData((prev) => prev.filter((r) => r.category !== category));
+    setCategories((prev) => prev.filter((c) => c !== category));
+    setSelectedRows((prev) => {
+      const n = new Set(prev);
+      ids.forEach((id) => n.delete(id));
+      return n;
+    });
+    setExpandedCategories((prev) => {
+      const n = new Set(prev);
+      n.delete(category);
+      return n;
+    });
   };
   const deleteCategory = (category: string) => {
-    const rows = tableData.filter(r => r.category === category);
+    const rows = tableData.filter((r) => r.category === category);
     if (rows.length) {
       setConfirmState({ open: true, category, count: rows.length });
       return;
@@ -420,7 +556,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    setCategories(prev => {
+    setCategories((prev) => {
       const oldIndex = prev.indexOf(String(active.id));
       const newIndex = prev.indexOf(String(over.id));
       if (oldIndex === -1 || newIndex === -1) return prev;
@@ -440,7 +576,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       });
     });
     // Fallback: include any selected rows that belong to categories not present in `categories`
-    const leftovers = tableData.filter(r => selectedRows.has(r.id) && !categories.includes(r.category));
+    const leftovers = tableData.filter((r) => selectedRows.has(r.id) && !categories.includes(r.category));
     if (leftovers.length) orderedSelected.push(...leftovers);
 
     const lineItems = orderedSelected.map((row) => {
@@ -455,7 +591,7 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
     });
 
     const currentItems = getValues('items') || [];
-    
+
     if (currentItems.length === 1 && !currentItems[0].description && !currentItems[0].unitPrice) {
       replace(lineItems);
     } else {
@@ -492,9 +628,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
         .modern-decorator-template .virtual-header, 
         .modern-decorator-template .virtual-row {
           display: grid !important;
-          grid-template-columns: ${isQuote
-            ? '40px 220px 100px 100px 60px 120px'
-            : '40px 220px 100px 100px 60px 80px 100px 120px'
+          grid-template-columns: ${
+            isQuote ? '40px 220px 100px 100px 60px 120px' : '40px 220px 100px 100px 60px 80px 100px 120px'
           } !important;
           min-width: max-content !important;
         }
@@ -513,9 +648,8 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
         @media (min-width: 768px) {
           .modern-decorator-template .virtual-header, 
           .modern-decorator-template .virtual-row {
-            grid-template-columns: ${isQuote
-              ? '40px 2.5fr 1fr 1fr 60px 120px'
-              : '40px 2.5fr 1fr 1fr 60px 80px 100px 120px'
+            grid-template-columns: ${
+              isQuote ? '40px 2.5fr 1fr 1fr 60px 120px' : '40px 2.5fr 1fr 1fr 60px 80px 100px 120px'
             } !important;
             min-width: 100% !important;
           }
@@ -524,22 +658,39 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       <div className="template-header">
         <h3>Decorator Items Template</h3>
         <div className="template-actions">
-          <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category"><Plus size={16} aria-hidden /> Add Category</button>
-          <button type="button" onClick={toggleAll} className="toggle-all-btn">{isAllSelected ? 'Clear All' : 'Select All'}</button>
-          <button type="button" onClick={() => setShowTemplate(false)} className="close-btn" title="Close template" aria-label="Close template"><X size={17} aria-hidden /></button>
+          <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category">
+            <Plus size={16} aria-hidden /> Add Category
+          </button>
+          <button type="button" onClick={toggleAll} className="toggle-all-btn">
+            {isAllSelected ? 'Clear All' : 'Select All'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTemplate(false)}
+            className="close-btn"
+            title="Close template"
+            aria-label="Close template"
+          >
+            <X size={17} aria-hidden />
+          </button>
         </div>
       </div>
       <div className="template-stats">Total Selected: {selectedRows.size} items</div>
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <SortableContext items={categories} strategy={verticalListSortingStrategy}>
-          <Accordion.Root type="multiple" value={Array.from(expandedCategories)} onValueChange={(vals) => setExpandedCategories(new Set(vals))} className="accordion">
+          <Accordion.Root
+            type="multiple"
+            value={Array.from(expandedCategories)}
+            onValueChange={(vals) => setExpandedCategories(new Set(vals))}
+            className="accordion"
+          >
             {categories.map((category) => {
               const rows = grouped.get(category) || [];
-              const selectedCount = rows.filter(r => selectedRows.has(r.id)).length;
+              const selectedCount = rows.filter((r) => selectedRows.has(r.id)).length;
               const allSelectedInCat = rows.length > 0 && selectedCount === rows.length;
               const isRenaming = editingCategory === category;
-              const isWeddingCategory = rows.some(row => row.id.startsWith('Wedding-'));
+              const isWeddingCategory = rows.some((row) => row.id.startsWith('Wedding-'));
               return (
                 <DragSortable key={category} id={category}>
                   {({ attributes, listeners, setNodeRef, style }) => (
@@ -547,11 +698,22 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                       <Accordion.Item value={category} className="accordion-item">
                         <Accordion.Header asChild>
                           <div className="accordion-trigger">
-                            <button type="button" className="drag-handle" title="Drag to reorder" aria-label={`Drag ${category} to reorder`} {...listeners}>
+                            <button
+                              type="button"
+                              className="drag-handle"
+                              title="Drag to reorder"
+                              aria-label={`Drag ${category} to reorder`}
+                              {...listeners}
+                            >
                               <GripVertical size={16} aria-hidden />
                             </button>
                             <div className="cat-checkbox">
-                              <input type="checkbox" className="compact-checkbox" checked={allSelectedInCat} onChange={() => toggleCategorySelection(category)} />
+                              <input
+                                type="checkbox"
+                                className="compact-checkbox"
+                                checked={allSelectedInCat}
+                                onChange={() => toggleCategorySelection(category)}
+                              />
                             </div>
                             <div className="accordion-title-area">
                               {isRenaming ? (
@@ -570,41 +732,63 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                               ) : (
                                 <Accordion.Trigger className="accordion-title-btn">
                                   <span className="accordion-title">{category}</span>
-                                  <span className="accordion-count">({selectedCount}/{rows.length})</span>
+                                  <span className="accordion-count">
+                                    ({selectedCount}/{rows.length})
+                                  </span>
                                   <ChevronDown className="accordion-chevron" size={16} aria-hidden />
                                 </Accordion.Trigger>
                               )}
-                              <button type="button" className="icon-btn rename-btn" onClick={() => beginRenameCategory(category)} title={`Rename ${category}`} aria-label={`Rename ${category}`}>
+                              <button
+                                type="button"
+                                className="icon-btn rename-btn"
+                                onClick={() => beginRenameCategory(category)}
+                                title={`Rename ${category}`}
+                                aria-label={`Rename ${category}`}
+                              >
                                 <Edit3 size={15} aria-hidden />
                               </button>
                             </div>
                             <div className="category-actions">
-                                <button type="button" className={`item-btn ${allSelectedInCat ? 'selected' : ''}`} onClick={() => toggleCategorySelection(category)}>
-                                  <Check size={16} aria-hidden /> <span>{allSelectedInCat ? 'Deselect' : 'Select'}</span>
-                                </button>
-                                <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>
-                                  <Plus size={16} aria-hidden /> <span>Add Item</span>
-                                </button>
-                                <button type="button" className="item-btn danger" onClick={() => deleteCategory(category)}>
-                                  <Trash2 size={16} aria-hidden /> <span>Delete</span>
-                                </button>
+                              <button
+                                type="button"
+                                className={`item-btn ${allSelectedInCat ? 'selected' : ''}`}
+                                onClick={() => toggleCategorySelection(category)}
+                              >
+                                <Check size={16} aria-hidden /> <span>{allSelectedInCat ? 'Deselect' : 'Select'}</span>
+                              </button>
+                              <button type="button" className="item-btn" onClick={() => addItemToCategory(category)}>
+                                <Plus size={16} aria-hidden /> <span>Add Item</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="item-btn danger"
+                                onClick={() => deleteCategory(category)}
+                              >
+                                <Trash2 size={16} aria-hidden /> <span>Delete</span>
+                              </button>
                             </div>
                           </div>
                         </Accordion.Header>
-                        <Accordion.Content className={`accordion-content${(rows.length > 60) ? ' no-anim' : ''}`}>
+                        <Accordion.Content className={`accordion-content${rows.length > 60 ? ' no-anim' : ''}`}>
                           {/* Wedding mode toggle inside accordion content */}
                           {isWeddingCategory && (
                             <div className="wedding-mode-toggle">
                               <button
                                 type="button"
-                                className={weddingMode === 'Perumal Thayar' ? 'wedding-mode-btn active' : 'wedding-mode-btn'}
+                                className={
+                                  weddingMode === 'Perumal Thayar' ? 'wedding-mode-btn active' : 'wedding-mode-btn'
+                                }
                                 onClick={() => setWeddingVariant(category, 'Perumal Thayar')}
                               >
                                 <IconVishnu /> Perumal Thayar
                               </button>
                               <button
                                 type="button"
-                                className={weddingMode === 'Meenakshi Thirukalyanam' ? 'wedding-mode-btn active' : 'wedding-mode-btn'}
+                                className={
+                                  weddingMode === 'Meenakshi Thirukalyanam'
+                                    ? 'wedding-mode-btn active'
+                                    : 'wedding-mode-btn'
+                                }
                                 onClick={() => setWeddingVariant(category, 'Meenakshi Thirukalyanam')}
                               >
                                 <IconShiva /> Meenakshi Thirukalyanam
@@ -616,16 +800,27 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
                               <div className="virtual-header">
                                 <div className="cell checkbox">
                                   <div className="row-check">
-                                    <input type="checkbox" className="compact-checkbox" checked={allSelectedInCat} onChange={() => toggleCategorySelection(category)} />
+                                    <input
+                                      type="checkbox"
+                                      className="compact-checkbox"
+                                      checked={allSelectedInCat}
+                                      onChange={() => toggleCategorySelection(category)}
+                                    />
                                   </div>
                                 </div>
                                 <div className="cell">Item</div>
                                 <div className="cell">Size</div>
                                 <div className="cell">Type</div>
                                 <div className="cell">Qty</div>
-                                <div className="cell" style={isQuote ? { display: 'none' } : undefined}>Price</div>
-                                <div className="cell" style={isQuote ? { display: 'none' } : undefined}>Amount</div>
-                                <div className="cell" style={{ textAlign: 'center' }}>Actions</div>
+                                <div className="cell" style={isQuote ? { display: 'none' } : undefined}>
+                                  Price
+                                </div>
+                                <div className="cell" style={isQuote ? { display: 'none' } : undefined}>
+                                  Amount
+                                </div>
+                                <div className="cell" style={{ textAlign: 'center' }}>
+                                  Actions
+                                </div>
                               </div>
                               <VirtualizedBody
                                 rows={rows}
@@ -656,13 +851,34 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
           Selected: {selectedRows.size} items
           {!isQuote && selectedRows.size > 0 && (
             <span style={{ marginLeft: '16px', color: 'var(--accent, #0A84FF)', fontWeight: 'bold' }}>
-              Total: {tableData.filter(r => selectedRows.has(r.id)).reduce((sum, r) => sum + ((parseInt(r.quantity || '1', 10) || 0) * (parseFloat(r.unitPrice || '0') || 0)), 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
+              Total:{' '}
+              {tableData
+                .filter((r) => selectedRows.has(r.id))
+                .reduce(
+                  (sum, r) => sum + (parseInt(r.quantity || '1', 10) || 0) * (parseFloat(r.unitPrice || '0') || 0),
+                  0
+                )
+                .toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}
             </span>
           )}
         </div>
         <div className="template-footer-actions">
-          <button type="button" onClick={() => setSelectedRows(new Set())} disabled={selectedRows.size === 0} className="apply-template-btn danger">Clear All</button>
-          <button type="button" onClick={applySelected} disabled={selectedRows.size === 0} className="apply-template-btn">Apply Selected Items ({selectedRows.size})</button>
+          <button
+            type="button"
+            onClick={() => setSelectedRows(new Set())}
+            disabled={selectedRows.size === 0}
+            className="apply-template-btn danger"
+          >
+            Clear All
+          </button>
+          <button
+            type="button"
+            onClick={applySelected}
+            disabled={selectedRows.size === 0}
+            className="apply-template-btn"
+          >
+            Apply Selected Items ({selectedRows.size})
+          </button>
         </div>
       </div>
 
@@ -680,9 +896,11 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
       <ConfirmDialog
         open={confirmState.open}
         title="Delete Category"
-        message={<>
-          Delete category <strong>{confirmState.category}</strong> and its {confirmState.count} item(s)?
-        </>}
+        message={
+          <>
+            Delete category <strong>{confirmState.category}</strong> and its {confirmState.count} item(s)?
+          </>
+        }
         confirmText="Delete"
         destructive
         onCancel={() => setConfirmState({ open: false })}
@@ -700,10 +918,18 @@ const MEENAKSHI_ITEMS: TableRow[] = [...BASE_WEDDING_ITEMS, ...MEENAKSHI_SPECIFI
 // It is controlled by showAddCategory state
 // existingNames are in categories
 
-
 function IconTemplate() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <path d="M7 7h10M7 12h6M7 17h8" />
     </svg>
@@ -713,13 +939,13 @@ function IconTemplate() {
 // Vishnu icon for Perumal Thayar
 function IconVishnu() {
   return (
-  <img src="/lord-vishnu.svg" alt="Lord Vishnu" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+    <img src="/lord-vishnu.svg" alt="Lord Vishnu" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
   );
 }
 
 // Shiva icon for Meenakshi Thirukalyanam
 function IconShiva() {
   return (
-  <img src="/lord-shiva.svg" alt="Lord Shiva" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+    <img src="/lord-shiva.svg" alt="Lord Shiva" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
   );
 }

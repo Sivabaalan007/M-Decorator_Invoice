@@ -38,7 +38,9 @@ export default function ConfirmDialog({
       <dialog open className="modal-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
         <div className="modal-header">
           <h4 id="confirm-title">{title}</h4>
-          <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">×</button>
+          <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">
+            ×
+          </button>
         </div>
         <div className="modal-body">
           <div id="confirm-message" className="modal-message">
@@ -46,7 +48,10 @@ export default function ConfirmDialog({
           </div>
         </div>
         <div className="modal-actions">
-          <button ref={cancelBtnRef} type="button" className="btn-secondary" onClick={onCancel}> {cancelText} </button>
+          <button ref={cancelBtnRef} type="button" className="btn-secondary" onClick={onCancel}>
+            {' '}
+            {cancelText}{' '}
+          </button>
           <button
             ref={confirmBtnRef}
             type="button"

@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type { Invoice } from '../types.js';
+import type { Invoice } from '@m-decorator/shared';
 
 export type Fonts = { fontRegular: string; fontBold: string };
 
@@ -21,17 +21,23 @@ function sanitizeCompanyName(name?: string) {
 
 function docCode(docType?: string) {
   switch (docType) {
-    case 'quote': return 'QTE';
-    case 'receipt': return 'RCT';
-    default: return 'INV';
+    case 'quote':
+      return 'QTE';
+    case 'receipt':
+      return 'RCT';
+    default:
+      return 'INV';
   }
 }
 
 function docTypeLabel(docType?: string) {
   switch (docType) {
-    case 'quote': return 'Quote';
-    case 'receipt': return 'Receipt';
-    default: return 'Invoice';
+    case 'quote':
+      return 'Quote';
+    case 'receipt':
+      return 'Receipt';
+    default:
+      return 'Invoice';
   }
 }
 
@@ -88,7 +94,7 @@ const defaultFontDirs = [
 // Guard against that so we don't call fileURLToPath with undefined.
 const __filenameMaybe = (() => {
   try {
-    const m: any = (import.meta as any);
+    const m: any = import.meta as any;
     if (m && m.url) return fileURLToPath(m.url);
   } catch {}
   return '';
@@ -108,20 +114,22 @@ const roots = [
 // Where to look for bitmap icons (PNG/JPG/WEBP). We include both the conventional
 // icons subfolders and the plain assets roots because some repos place mlogo.png
 // directly under backend/assets or assets/.
-const defaultIconDirs = Array.from(new Set(
-  roots.flatMap((r) => [
-    // Common icon subfolders
-    path.join(r, 'backend/assets/icons'),
-    path.join(r, 'assets/icons'),
-    path.join(r, 'public/icons'),
-    path.join(r, 'icons'),
-    // Plain assets roots (so backend/assets/mlogo.png is found in prod)
-    path.join(r, 'backend/assets'),
-    path.join(r, 'assets'),
-    // Frontend public as a last resort (useful in dev/monorepo)
-    path.join(r, 'frontend/public'),
-  ])
-));
+const defaultIconDirs = Array.from(
+  new Set(
+    roots.flatMap((r) => [
+      // Common icon subfolders
+      path.join(r, 'backend/assets/icons'),
+      path.join(r, 'assets/icons'),
+      path.join(r, 'public/icons'),
+      path.join(r, 'icons'),
+      // Plain assets roots (so backend/assets/mlogo.png is found in prod)
+      path.join(r, 'backend/assets'),
+      path.join(r, 'assets'),
+      // Frontend public as a last resort (useful in dev/monorepo)
+      path.join(r, 'frontend/public'),
+    ])
+  )
+);
 const iconCache = new Map<string, string>();
 const iconExts = ['.png', '.jpg', '.jpeg', '.webp'];
 
@@ -193,7 +201,8 @@ function chooseRegular(found: string[]): string | null {
     found.find((p) => /book/i.test(baseName(p))) ||
     found.find((p) => !/bold|black|heavy|italic|oblique|semibold|medium/i.test(baseName(p)) && notDemo(p)) ||
     found.find((p) => !/bold|black|heavy|italic|oblique|semibold|medium/i.test(baseName(p))) ||
-    found[0] || null
+    found[0] ||
+    null
   );
 }
 
@@ -222,9 +231,7 @@ function registerGeneric(doc: PDFKit.PDFDocument, found: string[]): Fonts | null
     /manrope-regular/i,
     /lato-regular/i,
   ];
-  const regular =
-    found.find((p) => preferOrder.some((re) => re.test(path.basename(p)))) ||
-    chooseRegular(found);
+  const regular = found.find((p) => preferOrder.some((re) => re.test(path.basename(p)))) || chooseRegular(found);
   const bold = chooseBold(found, regular);
   if (!regular) return null;
   const okReg = tryRegisterFont(doc, 'BrandRegular', regular);
@@ -258,9 +265,7 @@ export function resolveFonts(doc: PDFKit.PDFDocument): Fonts {
       return { fontRegular: 'BrandRegular', fontBold: 'BrandBold' };
     }
   }
-  return (
-    registerFromLocalAssets(doc) || { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold' }
-  );
+  return registerFromLocalAssets(doc) || { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold' };
 }
 
 export function formatCurrency(n: number) {
@@ -287,15 +292,25 @@ export function drawRupee(doc: PDFKit.PDFDocument, x: number, y: number, size: n
   const w = size * 0.7;
   const h = size;
   const s = Math.max(1, Math.floor(size / 9));
-  const cx = x, cy = y;
+  const cx = x,
+    cy = y;
   doc.save();
   doc.lineWidth(s).strokeColor(color);
   // Top horizontal
-  doc.moveTo(cx, cy + h * 0.1).lineTo(cx + w, cy + h * 0.1).stroke();
+  doc
+    .moveTo(cx, cy + h * 0.1)
+    .lineTo(cx + w, cy + h * 0.1)
+    .stroke();
   // Mid horizontal (slightly shorter)
-  doc.moveTo(cx, cy + h * 0.3).lineTo(cx + w * 0.85, cy + h * 0.3).stroke();
+  doc
+    .moveTo(cx, cy + h * 0.3)
+    .lineTo(cx + w * 0.85, cy + h * 0.3)
+    .stroke();
   // Diagonal downstroke
-  doc.moveTo(cx + w * 0.7, cy + h * 0.3).lineTo(cx + w * 0.2, cy + h * 0.85).stroke();
+  doc
+    .moveTo(cx + w * 0.7, cy + h * 0.3)
+    .lineTo(cx + w * 0.2, cy + h * 0.85)
+    .stroke();
   doc.restore();
 }
 
@@ -377,7 +392,8 @@ export function drawCalendarIcon(doc: PDFKit.PDFDocument, x: number, y: number, 
   doc.lineWidth(lw).strokeColor(color);
   // Outer rounded rect
   const rx = 2 * s; // subtle rounding
-  const w = 20 * s, h = 16 * s;
+  const w = 20 * s,
+    h = 16 * s;
   // Draw as simple rect to keep rendering fast
   doc.roundedRect(X(2), Y(6), w, h, rx).stroke();
   // Top pegs
@@ -425,7 +441,8 @@ export function drawCalendarHeartIcon(doc: PDFKit.PDFDocument, x: number, y: num
 // Rupee-in-circle icon inspired by provided SVG
 export function drawRupeeCircleIcon(doc: PDFKit.PDFDocument, x: number, y: number, size: number, color: string) {
   const r = size / 2;
-  const cx = x + r, cy = y + r;
+  const cx = x + r,
+    cy = y + r;
   const lw = Math.max(1, Math.floor(size / 14));
   doc.save();
   doc.lineWidth(lw).strokeColor(color);
@@ -549,11 +566,7 @@ export function drawMessageSquareQuoteIcon(doc: PDFKit.PDFDocument, x: number, y
   // Outer rounded rect area (message square)
   doc.roundedRect(X(3), Y(3), 18 * s, 14 * s, 2 * s).stroke();
   // Tail at bottom-right
-  doc.moveTo(X(16), Y(17))
-     .lineTo(X(19), Y(17))
-     .lineTo(X(21), Y(21))
-     .lineTo(X(21), Y(17))
-     .stroke();
+  doc.moveTo(X(16), Y(17)).lineTo(X(19), Y(17)).lineTo(X(21), Y(21)).lineTo(X(21), Y(17)).stroke();
   // Quote marks (two small hook shapes)
   // Left quote: roughly at (8, 13) with a small hook up to (10, 9)
   doc.moveTo(X(8), Y(13));
@@ -577,51 +590,80 @@ export function drawCalendarCogIcon(doc: PDFKit.PDFDocument, x: number, y: numbe
   const X = (px: number) => x + px * s;
   const Y = (py: number) => y + py * s;
   const lw = Math.max(1, Math.floor(size / 12));
-  
+
   doc.save();
   doc.lineWidth(lw).strokeColor(color).lineCap('round').lineJoin('round');
-  
+
   // Calendar outline (rounded rect) - M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6
   const calW = 16 * s; // from x=3 to x=19
   const calH = 16 * s; // from y=4 to y=20
   const radius = 2 * s;
   doc.roundedRect(X(3), Y(4), calW, calH, radius).stroke();
-  
+
   // Top line across calendar - M3 10h18 (but only to x=15 since right side is cut off)
   doc.moveTo(X(3), Y(10)).lineTo(X(15), Y(10)).stroke();
-  
+
   // Top pegs - M16 2v4 and M8 2v4
   doc.moveTo(X(8), Y(2)).lineTo(X(8), Y(6)).stroke();
   doc.moveTo(X(16), Y(2)).lineTo(X(16), Y(6)).stroke();
-  
+
   // Cog circle - circle cx="18" cy="18" r="3"
   doc.circle(X(18), Y(18), 3 * s).stroke();
-  
+
   // Cog spokes/lines around the circle (simplified from the complex paths)
   const cogPaths = [
-    [[15.228, 16.852], [14.305, 16.469]], // m15.228 16.852-.923-.383
-    [[15.228, 19.148], [14.305, 19.531]], // m15.228 19.148-.923.383
-    [[16.47, 14.305], [16.852, 15.228]], // m16.47 14.305.382.923
-    [[16.852, 20.772], [16.469, 21.696]], // m16.852 20.772-.383.924
-    [[19.148, 15.228], [19.531, 14.305]], // m19.148 15.228.383-.923
-    [[19.53, 21.696], [19.148, 20.772]], // m19.53 21.696-.382-.924
-    [[20.772, 16.852], [21.696, 16.469]], // m20.772 16.852.924-.383
-    [[20.772, 19.148], [21.696, 19.531]], // m20.772 19.148.924.383
+    [
+      [15.228, 16.852],
+      [14.305, 16.469],
+    ], // m15.228 16.852-.923-.383
+    [
+      [15.228, 19.148],
+      [14.305, 19.531],
+    ], // m15.228 19.148-.923.383
+    [
+      [16.47, 14.305],
+      [16.852, 15.228],
+    ], // m16.47 14.305.382.923
+    [
+      [16.852, 20.772],
+      [16.469, 21.696],
+    ], // m16.852 20.772-.383.924
+    [
+      [19.148, 15.228],
+      [19.531, 14.305],
+    ], // m19.148 15.228.383-.923
+    [
+      [19.53, 21.696],
+      [19.148, 20.772],
+    ], // m19.53 21.696-.382-.924
+    [
+      [20.772, 16.852],
+      [21.696, 16.469],
+    ], // m20.772 16.852.924-.383
+    [
+      [20.772, 19.148],
+      [21.696, 19.531],
+    ], // m20.772 19.148.924.383
   ];
-  
+
   for (const [[startX, startY], [endX, endY]] of cogPaths) {
     doc.moveTo(X(startX), Y(startY)).lineTo(X(endX), Y(endY)).stroke();
   }
-  
+
   doc.restore();
 }
 
-export function drawPictogram(doc: PDFKit.PDFDocument, x: number, y: number, type: 'amount' | 'method' | 'paymentType' | 'date' | 'reference' | 'time' | 'receivedDate') {
+export function drawPictogram(
+  doc: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  type: 'amount' | 'method' | 'paymentType' | 'date' | 'reference' | 'time' | 'receivedDate'
+) {
   switch (type) {
     case 'amount': {
       doc.save();
-  // Use the earlier receipt + rupee icon for the small left-side pictogram in Payment details
-  drawRupeeReceiptIcon(doc, x, y, 16, '#7a234b');
+      // Use the earlier receipt + rupee icon for the small left-side pictogram in Payment details
+      drawRupeeReceiptIcon(doc, x, y, 16, '#7a234b');
       doc.restore();
       break;
     }
@@ -650,7 +692,14 @@ export function drawPictogram(doc: PDFKit.PDFDocument, x: number, y: number, typ
     case 'reference': {
       doc.save();
       doc.lineWidth(1).strokeColor('#7a234b');
-      doc.moveTo(x, y + 4).lineTo(x + 12, y + 4).lineTo(x + 16, y + 8).lineTo(x + 12, y + 12).lineTo(x, y + 12).closePath().stroke();
+      doc
+        .moveTo(x, y + 4)
+        .lineTo(x + 12, y + 4)
+        .lineTo(x + 16, y + 8)
+        .lineTo(x + 12, y + 12)
+        .lineTo(x, y + 12)
+        .closePath()
+        .stroke();
       doc.circle(x + 12.8, y + 8, 1.2).stroke();
       doc.restore();
       break;
@@ -697,24 +746,30 @@ export function drawIcon(doc: PDFKit.PDFDocument, name: string, x: number, y: nu
     drawRupee(doc, x, y, size, '#7a234b');
   } else if (/check|tick|ok|success/i.test(name)) {
     doc.strokeColor('#22c55e');
-    doc.moveTo(x + size * 0.1, y + size * 0.55)
-       .lineTo(x + size * 0.4, y + size * 0.85)
-       .lineTo(x + size * 0.9, y + size * 0.15)
-       .stroke();
+    doc
+      .moveTo(x + size * 0.1, y + size * 0.55)
+      .lineTo(x + size * 0.4, y + size * 0.85)
+      .lineTo(x + size * 0.9, y + size * 0.15)
+      .stroke();
   } else if (/card|payment/i.test(name)) {
     doc.strokeColor('#7a234b');
     doc.roundedRect(x, y + size * 0.15, size, size * 0.7, size * 0.08).stroke();
-    doc.moveTo(x + size * 0.15, y + size * 0.45).lineTo(x + size * 0.85, y + size * 0.45).stroke();
+    doc
+      .moveTo(x + size * 0.15, y + size * 0.45)
+      .lineTo(x + size * 0.85, y + size * 0.45)
+      .stroke();
   } else {
     // generic diamond
     doc.strokeColor('#9ca3af');
-    const cx = x + size / 2, cy = y + size / 2;
-    doc.moveTo(cx, y)
-       .lineTo(x + size, cy)
-       .lineTo(cx, y + size)
-       .lineTo(x, cy)
-       .closePath()
-       .stroke();
+    const cx = x + size / 2,
+      cy = y + size / 2;
+    doc
+      .moveTo(cx, y)
+      .lineTo(x + size, cy)
+      .lineTo(cx, y + size)
+      .lineTo(x, cy)
+      .closePath()
+      .stroke();
   }
   doc.restore();
 }
@@ -749,42 +804,44 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
       if (!envLogo) return null;
       const candidates = [envLogo, path.resolve(process.cwd(), envLogo), ...roots.map((r) => path.join(r, envLogo))];
       for (const c of candidates) {
-        try { if (fs.existsSync(c)) return c; } catch {}
+        try {
+          if (fs.existsSync(c)) return c;
+        } catch {}
       }
       return null;
     })();
     const p = fromEnv || resolveIcon('mlogo') || resolveIcon('logo'); // searches .png/.jpg/.jpeg/.webp (in that order)
-  // Place the logo inside a white rounded chip for contrast against the pink header.
-  // Make the chip larger for better visibility and center it vertically.
-  const chipSize = Math.min(64, headerH - 10); // dynamic, up to 64px
-  const chipPad = 3;    // small padding, we will zoom the logo to fill
-  const chipR = 12;     // slightly rounder corners
-  const chipX = headerX + 24; // a touch closer to the left while keeping margin
-  const chipY = headerY + (headerH - chipSize) / 2;
+    // Place the logo inside a white rounded chip for contrast against the pink header.
+    // Make the chip larger for better visibility and center it vertically.
+    const chipSize = Math.min(64, headerH - 10); // dynamic, up to 64px
+    const chipPad = 3; // small padding, we will zoom the logo to fill
+    const chipR = 12; // slightly rounder corners
+    const chipX = headerX + 24; // a touch closer to the left while keeping margin
+    const chipY = headerY + (headerH - chipSize) / 2;
     if (p) {
       try {
-  // Background chip
-  doc.save();
-  doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#ffffff');
-  // Clip to chip before placing image so corners are perfectly rounded
-  doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).clip();
-  // Draw image: use a zoomed 'cover-like' placement to center and fill the chip
-  const inner = chipSize - chipPad * 2;
-  // Use a stronger zoom so the artwork fills and reduces internal transparent padding.
-  // Allow override via MD_LOGO_ZOOM (e.g., 1.1 .. 1.6)
-  const zoomFromEnv = Number(process.env.MD_LOGO_ZOOM);
-  const zoom = Number.isFinite(zoomFromEnv) && zoomFromEnv > 0.5 && zoomFromEnv < 3 ? zoomFromEnv : 1;
-  const imgW = inner * zoom;
-  const imgX = chipX + (chipSize - imgW) / 2;
-  // Bias the image slightly upward to compensate for bottom whitespace present in the PNG.
-  // Allow override via MD_LOGO_BIAS (pixels; negative moves down).
-  // Default to a small downward nudge to compensate for top-heavy artwork.
-  const biasFromEnv = Number(process.env.MD_LOGO_BIAS);
-  const defaultBias = -Math.max(3, Math.floor(chipSize * 0.10));
-  const upwardBias = Number.isFinite(biasFromEnv) ? biasFromEnv : defaultBias;
-  const imgY = chipY + (chipSize - imgW) / 1 - upwardBias; // clip ensures no overflow bleed
-  doc.image(p, imgX, imgY, { width: imgW }); // preserve aspect ratio by specifying width only
-  doc.restore();
+        // Background chip
+        doc.save();
+        doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#ffffff');
+        // Clip to chip before placing image so corners are perfectly rounded
+        doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).clip();
+        // Draw image: use a zoomed 'cover-like' placement to center and fill the chip
+        const inner = chipSize - chipPad * 2;
+        // Use a stronger zoom so the artwork fills and reduces internal transparent padding.
+        // Allow override via MD_LOGO_ZOOM (e.g., 1.1 .. 1.6)
+        const zoomFromEnv = Number(process.env.MD_LOGO_ZOOM);
+        const zoom = Number.isFinite(zoomFromEnv) && zoomFromEnv > 0.5 && zoomFromEnv < 3 ? zoomFromEnv : 1;
+        const imgW = inner * zoom;
+        const imgX = chipX + (chipSize - imgW) / 2;
+        // Bias the image slightly upward to compensate for bottom whitespace present in the PNG.
+        // Allow override via MD_LOGO_BIAS (pixels; negative moves down).
+        // Default to a small downward nudge to compensate for top-heavy artwork.
+        const biasFromEnv = Number(process.env.MD_LOGO_BIAS);
+        const defaultBias = -Math.max(3, Math.floor(chipSize * 0.1));
+        const upwardBias = Number.isFinite(biasFromEnv) ? biasFromEnv : defaultBias;
+        const imgY = chipY + (chipSize - imgW) / 1 - upwardBias; // clip ensures no overflow bleed
+        doc.image(p, imgX, imgY, { width: imgW }); // preserve aspect ratio by specifying width only
+        doc.restore();
         // Border for definition
         doc.save();
         doc.lineWidth(1).strokeColor('#f7a7c7');
@@ -795,28 +852,42 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
         drewLogo = false;
       }
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   if (!drewLogo) {
-  // Monogram fallback inside the same white chip (use the same dynamic sizing)
-  const chipSize = Math.min(64, headerH - 10); const chipR = 12;
-  const chipX = headerX + 24; const chipY = headerY + (headerH - chipSize) / 2;
-    const initial = String(invoice.company?.name || 'M').trim().charAt(0).toUpperCase() || 'M';
+    // Monogram fallback inside the same white chip (use the same dynamic sizing)
+    const chipSize = Math.min(64, headerH - 10);
+    const chipR = 12;
+    const chipX = headerX + 24;
+    const chipY = headerY + (headerH - chipSize) / 2;
+    const initial =
+      String(invoice.company?.name || 'M')
+        .trim()
+        .charAt(0)
+        .toUpperCase() || 'M';
     doc.save();
-  doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#ffffff');
-  doc.lineWidth(1).strokeColor('#f7a7c7');
-  doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).stroke();
-  doc.fillColor('#7a234b');
-  // Center the monogram text within the chip
-  const monoSize = Math.max(22, Math.floor(chipSize * 0.44));
-  doc.font(fonts.fontBold).fontSize(monoSize);
-  doc.text(initial, chipX, chipY + (chipSize - monoSize) / 2 - 2, { width: chipSize, align: 'center' });
+    doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#ffffff');
+    doc.lineWidth(1).strokeColor('#f7a7c7');
+    doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).stroke();
+    doc.fillColor('#7a234b');
+    // Center the monogram text within the chip
+    const monoSize = Math.max(22, Math.floor(chipSize * 0.44));
+    doc.font(fonts.fontBold).fontSize(monoSize);
+    doc.text(initial, chipX, chipY + (chipSize - monoSize) / 2 - 2, { width: chipSize, align: 'center' });
     doc.restore();
   }
   // Company (left): slightly bolder for brand, but smaller than title
   const chipSizeForText = Math.min(64, headerH - 10);
   const leftTextX = headerX + 24 + chipSizeForText + 14; // chipX + chipSize + gap
   const leftTextY = headerY + 18;
-  doc.font(fonts.fontBold).fontSize(18).text(invoice.company?.name || 'Company', leftTextX, leftTextY, { width: pageWidth / 2 - leftTextX, ellipsis: true });
+  doc
+    .font(fonts.fontBold)
+    .fontSize(18)
+    .text(invoice.company?.name || 'Company', leftTextX, leftTextY, {
+      width: pageWidth / 2 - leftTextX,
+      ellipsis: true,
+    });
   // Title (right): bold, with optional icon (receipt gets an icon to its left)
   const titleSize = 24;
   doc.font(fonts.fontBold).fontSize(titleSize);
@@ -831,10 +902,10 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
     const textX = rightMargin - titleWidth;
     const iconX = textX - gap - iconSize;
     const iconY = headerY + (headerH - iconSize) / 2;
-  drawReceiptTextIcon(doc, iconX, iconY, iconSize, '#ffffff');
-  // Ensure the title never wraps to the next line by giving it an explicit width >= its measured width
-  const safeWidth = titleWidth + 16; // a little breathing room
-  doc.fillColor('#ffffff').text(title, textX, titleY, { width: safeWidth, lineBreak: false });
+    drawReceiptTextIcon(doc, iconX, iconY, iconSize, '#ffffff');
+    // Ensure the title never wraps to the next line by giving it an explicit width >= its measured width
+    const safeWidth = titleWidth + 16; // a little breathing room
+    doc.fillColor('#ffffff').text(title, textX, titleY, { width: safeWidth, lineBreak: false });
   } else if (String(invoice.docType) === 'quote') {
     const iconSize = 24;
     const gap = 8;
@@ -867,13 +938,34 @@ export function border(doc: PDFKit.PDFDocument) {
 }
 
 export function getHeading(docType?: string) {
-  switch (docType) { case 'quote': return 'Quotation'; case 'receipt': return 'Receipt'; default: return 'Invoice'; }
+  switch (docType) {
+    case 'quote':
+      return 'Quotation';
+    case 'receipt':
+      return 'Receipt';
+    default:
+      return 'Invoice';
+  }
 }
 export function getNumberLabel(docType?: string) {
-  switch (docType) { case 'quote': return 'Quote No'; case 'receipt': return 'Receipt No'; default: return 'Invoice No'; }
+  switch (docType) {
+    case 'quote':
+      return 'Quote No';
+    case 'receipt':
+      return 'Receipt No';
+    default:
+      return 'Invoice No';
+  }
 }
 export function getDateLabel(docType?: string) {
-  switch (docType) { case 'quote': return 'Quote Date'; case 'receipt': return 'Receipt Date'; default: return 'Invoice Date'; }
+  switch (docType) {
+    case 'quote':
+      return 'Quote Date';
+    case 'receipt':
+      return 'Receipt Date';
+    default:
+      return 'Invoice Date';
+  }
 }
 
 // Keep some space at the bottom of each page for the footer so main content doesn't push it to a new page

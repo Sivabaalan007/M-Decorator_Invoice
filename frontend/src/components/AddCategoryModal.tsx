@@ -9,7 +9,14 @@ export interface AddCategoryModalProps {
   onSubmit: (name: string) => void;
 }
 
-export default function AddCategoryModal({ open, defaultName, existingNames, title = 'Add Category', onCancel, onSubmit }: AddCategoryModalProps) {
+export default function AddCategoryModal({
+  open,
+  defaultName,
+  existingNames,
+  title = 'Add Category',
+  onCancel,
+  onSubmit,
+}: AddCategoryModalProps) {
   const [name, setName] = useState(defaultName);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -32,7 +39,10 @@ export default function AddCategoryModal({ open, defaultName, existingNames, tit
 
   const handleSubmit = () => {
     const err = validate(name);
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      return;
+    }
     onSubmit(name.trim());
   };
 
@@ -43,7 +53,9 @@ export default function AddCategoryModal({ open, defaultName, existingNames, tit
       <dialog open className="modal-dialog" aria-labelledby="add-category-title">
         <div className="modal-header">
           <h4 id="add-category-title">{title}</h4>
-          <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">×</button>
+          <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">
+            ×
+          </button>
         </div>
         <div className="modal-body">
           <label className="modal-label">
@@ -52,7 +64,10 @@ export default function AddCategoryModal({ open, defaultName, existingNames, tit
               ref={inputRef}
               type="text"
               value={name}
-              onChange={(e) => { setName(e.target.value); setError(null); }}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSubmit();
                 if (e.key === 'Escape') onCancel();
@@ -61,11 +76,19 @@ export default function AddCategoryModal({ open, defaultName, existingNames, tit
               className="modal-input"
             />
           </label>
-          {error ? <div className="modal-error" role="alert">{error}</div> : null}
+          {error ? (
+            <div className="modal-error" role="alert">
+              {error}
+            </div>
+          ) : null}
         </div>
         <div className="modal-actions">
-          <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn-primary" onClick={handleSubmit}>Add</button>
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="btn-primary" onClick={handleSubmit}>
+            Add
+          </button>
         </div>
       </dialog>
     </div>

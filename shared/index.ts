@@ -1,8 +1,10 @@
 export interface LineItem {
   description: string;
-  quantity: number;
-  unitPrice: number;
-  amount?: number;
+  quantity: number | null | '';
+  unitPrice: number | null | '';
+  amount?: number | null | '';
+  hideAmount?: boolean;
+  showHyphen?: boolean;
 }
 
 export type DocType = 'invoice' | 'quote' | 'receipt';
@@ -20,7 +22,7 @@ export interface Invoice {
     email?: string;
   };
   client: {
-  title?: 'Mr' | 'Mrs';
+    title?: 'Mr' | 'Mrs';
     name?: string;
     address?: string;
     phone?: string;
@@ -32,12 +34,13 @@ export interface Invoice {
   subtotal?: number;
   taxAmount?: number;
   totalAmount?: number;
+  useCustomTotal?: boolean;
+  customTotal?: number;
   payment?: {
     amount: number;
     date: string; // ISO
     method?: string;
-  type?: 'Advance' | 'Balance';
+    type?: 'Advance' | 'Balance';
     reference?: string;
   };
 }
-

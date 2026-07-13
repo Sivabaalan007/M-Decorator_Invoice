@@ -5,7 +5,9 @@
   background: #ffffff;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 2px 4px -1px rgba(0, 0, 0, 0.03);
   margin-bottom: 24px;
   overflow: hidden;
   font-family: inherit;
@@ -46,7 +48,7 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 .modern-decorator-template .toggle-all-btn:hover {
   background: #f1f5f9;
@@ -151,7 +153,9 @@
   border-radius: 6px;
   display: flex;
   align-items: center;
-  transition: color 0.2s, background 0.2s;
+  transition:
+    color 0.2s,
+    background 0.2s;
 }
 .modern-decorator-template .drag-handle:hover {
   background: #f1f5f9;
@@ -162,11 +166,11 @@
 }
 
 /* Checkboxes */
-.modern-decorator-template .cat-checkbox input[type="checkbox"],
-.modern-decorator-template .row-check input[type="checkbox"] {
+.modern-decorator-template .cat-checkbox input[type='checkbox'],
+.modern-decorator-template .row-check input[type='checkbox'] {
   width: 16px;
   height: 16px;
-  accent-color: #0A84FF;
+  accent-color: #0a84ff;
   cursor: pointer;
   margin: 0;
 }
@@ -246,12 +250,24 @@
   animation: slideUp 0.3s cubic-bezier(0.87, 0, 0.13, 1);
 }
 @keyframes slideDown {
-  from { height: 0; opacity: 0; }
-  to { height: var(--radix-accordion-content-height); opacity: 1; }
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
 }
 @keyframes slideUp {
-  from { height: var(--radix-accordion-content-height); opacity: 1; }
-  to { height: 0; opacity: 0; }
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
 }
 
 /* Wedding Mode Toggle */
@@ -284,7 +300,7 @@
   background: #f0fdf4;
   border-color: #86efac;
   color: #166534;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 
 /* Virtual Table */
@@ -312,7 +328,10 @@
   font-size: 14px;
   background: white;
   min-height: 44px; /* Better touch target height */
-  transition: background 0.15s, opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    background 0.15s,
+    opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   transform-origin: top center;
 }
 .modern-decorator-template .virtual-row:hover {
@@ -345,15 +364,27 @@
   justify-content: center;
 }
 .modern-decorator-template .virtual-header .cell:nth-child(2),
-.modern-decorator-template .virtual-row .cell:nth-child(2) { flex: 2.5; }
+.modern-decorator-template .virtual-row .cell:nth-child(2) {
+  flex: 2.5;
+}
 .modern-decorator-template .virtual-header .cell:nth-child(3),
-.modern-decorator-template .virtual-row .cell:nth-child(3) { flex: 1; }
+.modern-decorator-template .virtual-row .cell:nth-child(3) {
+  flex: 1;
+}
 .modern-decorator-template .virtual-header .cell:nth-child(4),
-.modern-decorator-template .virtual-row .cell:nth-child(4) { flex: 1; }
+.modern-decorator-template .virtual-row .cell:nth-child(4) {
+  flex: 1;
+}
 .modern-decorator-template .virtual-header .cell:nth-child(5),
-.modern-decorator-template .virtual-row .cell:nth-child(5) { flex: 0.5; text-align: center; }
+.modern-decorator-template .virtual-row .cell:nth-child(5) {
+  flex: 0.5;
+  text-align: center;
+}
 .modern-decorator-template .virtual-header .cell:nth-child(6),
-.modern-decorator-template .virtual-row .cell:nth-child(6) { flex: 0 0 60px; text-align: center; }
+.modern-decorator-template .virtual-row .cell:nth-child(6) {
+  flex: 0 0 60px;
+  text-align: center;
+}
 
 /* Hide text in action buttons to fit the narrow column */
 .modern-decorator-template .virtual-row .cell:nth-child(6) .item-btn span {
@@ -447,7 +478,7 @@
   cursor: pointer;
   transition: all 0.2s;
   border: none;
-  background: #0A84FF;
+  background: #0a84ff;
   color: white;
   box-shadow: 0 2px 4px rgba(10, 132, 255, 0.2);
 }
@@ -459,7 +490,7 @@
   background: white;
   color: #ef4444;
   border: 1px solid #fecaca;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 .modern-decorator-template .apply-template-btn.danger:hover:not(:disabled) {
   background: #fef2f2;
@@ -482,19 +513,25 @@
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: linear-gradient(180deg, #0A84FF 0%, #0070e0 100%);
+  background: linear-gradient(180deg, #0a84ff 0%, #0070e0 100%);
   color: white;
   font-size: 14px;
   font-weight: 600;
   border: none;
   border-radius: 8px;
   cursor: pointer;
-  box-shadow: 0 2px 5px rgba(10, 132, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transition: transform 0.1s, box-shadow 0.2s;
+  box-shadow:
+    0 2px 5px rgba(10, 132, 255, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition:
+    transform 0.1s,
+    box-shadow 0.2s;
 }
 .modern-template-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(10, 132, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 4px 8px rgba(10, 132, 255, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .modern-template-btn:active {
   transform: translateY(0);

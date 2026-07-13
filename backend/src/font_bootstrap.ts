@@ -3,7 +3,9 @@ import path from 'path';
 
 const IS_SERVERLESS = !!process.env.AWS_REGION || !!process.env.GCP_PROJECT || !!process.env.AZURE_REGION;
 // In serverless/container platforms with read-only FS, use /tmp for ephemeral font downloads
-const CACHE_DIR = IS_SERVERLESS ? path.join('/tmp', 'fonts-cache') : path.resolve(process.cwd(), 'backend/.cache/fonts');
+const CACHE_DIR = IS_SERVERLESS
+  ? path.join('/tmp', 'fonts-cache')
+  : path.resolve(process.cwd(), 'backend/.cache/fonts');
 
 async function ensureDir(dir: string) {
   await fs.promises.mkdir(dir, { recursive: true });

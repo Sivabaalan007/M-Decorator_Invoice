@@ -1,6 +1,6 @@
 import { generateInvoicePdf } from '../../src/pdf.js';
 import { generateInvoicePdfModern } from '../../src/pdf_modern.js';
-import type { Invoice } from '../../src/types.js';
+import type { Invoice } from '@m-decorator/shared';
 import { PassThrough } from 'stream';
 import { getApps, App, initializeApp, cert } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
@@ -21,12 +21,20 @@ function initFirebaseAdmin() {
   const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
   let cfg: unknown;
   if (json) {
-    try { cfg = JSON.parse(json); } catch { /* ignore */ }
+    try {
+      cfg = JSON.parse(json);
+    } catch {
+      /* ignore */
+    }
   }
   if (!cfg && b64) {
-    try { cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8')); } catch { /* ignore */ }
+    try {
+      cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+    } catch {
+      /* ignore */
+    }
   }
-  
+
   if (cfg && (cfg as any).private_key) {
     (cfg as any).private_key = (cfg as any).private_key.replace(/\\n/g, '\n');
   }
@@ -34,8 +42,7 @@ function initFirebaseAdmin() {
   if (cfg) {
     try {
       firebaseApp = initializeApp({ credential: cert(cfg) });
-    } catch (error) {
-    }
+    } catch (error) {}
   }
   return firebaseApp;
 }
@@ -45,13 +52,13 @@ export const handler = async (event: any) => {
     return {
       statusCode: 204,
       headers: {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  // Must include Authorization since frontend sends a bearer token
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Expose-Headers': 'Content-Disposition',
-  // Cache preflight for a day to reduce OPTIONS traffic
-  'Access-Control-Max-Age': '86400',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        // Must include Authorization since frontend sends a bearer token
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Expose-Headers': 'Content-Disposition',
+        // Cache preflight for a day to reduce OPTIONS traffic
+        'Access-Control-Max-Age': '86400',
       },
       body: '',
     };
@@ -61,7 +68,7 @@ export const handler = async (event: any) => {
       statusCode: 405,
       headers: {
         'Access-Control-Allow-Origin': '*',
-        'Allow': 'POST, OPTIONS',
+        Allow: 'POST, OPTIONS',
       },
       body: JSON.stringify({ error: 'Method Not Allowed' }),
     };
@@ -75,7 +82,11 @@ export const handler = async (event: any) => {
         const decoded = decodeURIComponent(Buffer.from(payload.encodedPayload, 'base64').toString('utf8'));
         invoice = JSON.parse(decoded);
       } catch (e) {
-        return { statusCode: 400, headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ error: 'Failed to decode payload' }) };
+        return {
+          statusCode: 400,
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify({ error: 'Failed to decode payload' }),
+        };
       }
     } else {
       invoice = toInvoice(payload);
@@ -110,16 +121,15 @@ export const handler = async (event: any) => {
         const idToken = match[1];
         user = await getAdminAuth().verifyIdToken(idToken, true);
       }
-    } catch (e) {
-    }
+    } catch (e) {}
 
     if (user) {
       try {
         const db = getFirestore();
         const docId = `${user.uid}_${invoice.invoiceNumber}`;
         const docRef = db.collection('invoices').doc(docId);
-        
-        await docRef.get().then(docSnap => {
+
+        await docRef.get().then((docSnap) => {
           if (docSnap.exists) {
             return docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
           } else {
@@ -127,16 +137,15 @@ export const handler = async (event: any) => {
               ...invoice,
               userId: user.uid,
               createdBy: user.email || user.name || 'Anonymous',
-              createdAt: FieldValue.serverTimestamp()
+              createdAt: FieldValue.serverTimestamp(),
             });
           }
         });
-      } catch (dbErr) {
-      }
+      } catch (dbErr) {}
     }
 
     // Generate PDF by piping into a buffer collector that mimics Express response
-    let statusCode = 200;
+    const statusCode = 200;
     const headers: Record<string, string> = {
       'Access-Control-Allow-Origin': '*',
       'Content-Type': 'application/json',
@@ -167,15 +176,23 @@ export const handler = async (event: any) => {
     await done;
 
     const body = Buffer.concat(chunks).toString('base64');
-    return { statusCode, headers, body: JSON.stringify({
-      ok: true,
-      key: invoice.invoiceNumber,
-      username: user?.email || user?.name || 'Guest',
-      time: new Date().toISOString(),
-      filename,
-      data: body
-    }) };
+    return {
+      statusCode,
+      headers,
+      body: JSON.stringify({
+        ok: true,
+        key: invoice.invoiceNumber,
+        username: user?.email || user?.name || 'Guest',
+        time: new Date().toISOString(),
+        filename,
+        data: body,
+      }),
+    };
   } catch (err: any) {
-    return { statusCode: 500, headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ error: 'Internal Server Error' }) };
+    return {
+      statusCode: 500,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ error: 'Internal Server Error' }),
+    };
   }
 };

@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import { Invoice } from './types.js';
+import { Invoice } from '@m-decorator/shared';
 import { renderReceipt } from './pdf_parts/receipt.js';
 import { renderInvoice } from './pdf_parts/invoice.js';
 import { renderQuote } from './pdf_parts/quote.js';

@@ -21,7 +21,7 @@ export default function Snackbar({ open, message, variant = 'info', autoHideDura
   const ariaLive = variant === 'error' ? 'assertive' : 'polite';
 
   return (
-    <div className={"snackbar-root" + (open ? ' open' : '')} aria-live={ariaLive}>
+    <div className={'snackbar-root' + (open ? ' open' : '')} aria-live={ariaLive}>
       <div className={`snackbar snackbar-${variant}`}>
         <span className="snackbar-icon" aria-hidden>
           {variant === 'success' && '✔'}
@@ -30,7 +30,9 @@ export default function Snackbar({ open, message, variant = 'info', autoHideDura
           {variant === 'warning' && '!'}
         </span>
         <span className="snackbar-message">{message}</span>
-        <button className="snackbar-close" onClick={onClose} aria-label="Close notification">×</button>
+        <button className="snackbar-close" onClick={onClose} aria-label="Close notification">
+          ×
+        </button>
       </div>
     </div>
   );
