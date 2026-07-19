@@ -4,6 +4,8 @@ import cors from 'cors';
 import { PassThrough } from 'stream';
 import { generateInvoicePdf } from './pdf.js';
 import { generateInvoicePdfModern } from './pdf_modern.js';
+import { generateInvoicePdfPremium } from './pdf_premium.js';
+import { isPremiumThemeId } from './pdf_parts/premium/theme.js';
 import { Invoice } from '@m-decorator/shared';
 import swaggerUi from 'swagger-ui-express';
 import swaggerJSDoc from 'swagger-jsdoc';
@@ -63,6 +65,26 @@ function initFirebaseAdmin() {
   return firebaseApp;
 }
 initFirebaseAdmin();
+
+// Server-managed fields must never be overwritten by client-supplied payloads
+// (e.g. re-downloading a saved invoice from History resends its own `id`/`createdAt`,
+// which would otherwise clobber the Firestore Timestamp with a plain string).
+function sanitizeForFirestore(invoice: Invoice): Invoice {
+  const clone: any = { ...invoice };
+  delete clone.id;
+  delete clone.createdAt;
+  delete clone.updatedAt;
+  delete clone.userId;
+  delete clone.createdBy;
+  return clone;
+}
+
+// Invoice numbers are only unique per doc type (a quote and an invoice can share
+// the same number), so the Firestore doc id must include docType or two different
+// documents silently overwrite each other.
+function invoiceDocId(uid: string, invoice: Invoice): string {
+  return `${uid}_${invoice.docType || 'invoice'}_${invoice.invoiceNumber}`;
+}
 
 async function verifyBearerToken(req: Request, res: Response, next: NextFunction) {
   try {
@@ -131,7 +153,42 @@ const swaggerDefinition = {
           invoiceDate: { type: 'string', format: 'date' },
           dueDate: { type: 'string', format: 'date', nullable: true },
           docType: { type: 'string', enum: ['invoice', 'quote', 'receipt'], nullable: true },
-          designStyle: { type: 'string', enum: ['legacy', 'modern'], nullable: true },
+          designStyle: {
+            type: 'string',
+            enum: [
+              'legacy',
+              'modern',
+              'luxury',
+              'wedding',
+              'corporate',
+              'modernMinimal',
+              'elegantClassic',
+              'southIndianTraditional',
+              'weddingReception',
+              'mandapPandal',
+              'floral',
+              'royalHeritage',
+              'festiveCelebration',
+              'contemporaryEvent',
+            ],
+            nullable: true,
+          },
+          eventType: {
+            type: 'string',
+            enum: [
+              'wedding',
+              'reception',
+              'birthday',
+              'corporate',
+              'housewarming',
+              'temple',
+              'engagement',
+              'babyShower',
+              'anniversary',
+              'other',
+            ],
+            nullable: true,
+          },
           taxRate: { type: 'number', nullable: true },
           notes: { type: 'string', nullable: true },
           company: {
@@ -266,10 +323,16 @@ app.get('/api/invoices', verifyBearerToken, async (req: Request, res: Response, 
 
       const invoices = snapshot.docs.map((doc) => {
         const data = doc.data();
+        // createdAt should be a Firestore Timestamp, but guard against it having been
+        // overwritten with a plain string so one bad doc can't break the whole list.
+        const createdAt =
+          data.createdAt && typeof data.createdAt.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : data.createdAt || null;
         return {
           id: doc.id,
           ...data,
-          createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : null,
+          createdAt,
         };
       });
 
@@ -314,15 +377,16 @@ app.post('/api/invoices', verifyBearerToken, async (req: Request, res: Response,
     if (user) {
       try {
         const db = getFirestore();
-        const docId = `${user.uid}_${invoice.invoiceNumber}`;
+        const docId = invoiceDocId(user.uid, invoice);
         const docRef = db.collection('invoices').doc(docId);
+        const cleanInvoice = sanitizeForFirestore(invoice);
 
         const docSnap = await docRef.get();
         if (docSnap.exists) {
-          await docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
+          await docRef.update({ ...cleanInvoice, updatedAt: FieldValue.serverTimestamp() });
         } else {
           await docRef.set({
-            ...invoice,
+            ...cleanInvoice,
             userId: user.uid,
             createdBy: user.email || user.name || 'Anonymous',
             createdAt: FieldValue.serverTimestamp(),
@@ -390,21 +454,22 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
     if (user) {
       try {
         const db = getFirestore();
-        // Prepend user UID to document ID to prevent collisions across users who might
-        // use the same sequence number (like "INV-001").
-        const docId = `${user.uid}_${invoice.invoiceNumber}`;
+        // Prepend user UID and docType to the document ID: invoice numbers are only
+        // unique per doc type, so a quote and an invoice can share the same number.
+        const docId = invoiceDocId(user.uid, invoice);
         const docRef = db.collection('invoices').doc(docId);
+        const cleanInvoice = sanitizeForFirestore(invoice);
 
         docRef
           .get()
           .then((docSnap) => {
             if (docSnap.exists) {
               // Invoice exists: Update it (allows users to fix typos without creating duplicate DB records)
-              return docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
+              return docRef.update({ ...cleanInvoice, updatedAt: FieldValue.serverTimestamp() });
             } else {
               // New invoice: Create it and log the creation time
               return docRef.set({
-                ...invoice,
+                ...cleanInvoice,
                 userId: user.uid,
                 createdBy: user.email || user.name || 'Anonymous',
                 createdAt: FieldValue.serverTimestamp(),
@@ -443,7 +508,9 @@ app.post('/api/generate-pdf', verifyBearerToken, (req: Request, res: Response, n
     });
     stream.on('error', (err) => next(err));
 
-    if (invoice.designStyle === 'modern') {
+    if (isPremiumThemeId(invoice.designStyle)) {
+      generateInvoicePdfPremium(stream as any, invoice).catch(next);
+    } else if (invoice.designStyle === 'modern') {
       generateInvoicePdfModern(stream as any, invoice);
     } else {
       generateInvoicePdf(stream as any, invoice);

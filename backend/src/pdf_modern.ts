@@ -276,15 +276,16 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
     y += 20;
 
     let visibleSubtotal = 0;
+    let fullSubtotal = 0;
     for (const item of invoice.items || []) {
-      if (!item.hideAmount) visibleSubtotal += (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+      const amt = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+      fullSubtotal += amt;
+      if (!item.hideAmount) visibleSubtotal += amt;
     }
     let hiddenAmountText = '';
-    if (invoice.useCustomTotal) {
-      const customT = Number(invoice.customTotal) || 0;
-      const hidA = customT - visibleSubtotal;
-      if (hidA !== 0) hiddenAmountText = formatCur(hidA);
-    }
+    const totalForHidden = invoice.useCustomTotal ? (Number(invoice.customTotal) || 0) : fullSubtotal;
+    const hidA = totalForHidden - visibleSubtotal;
+    if (hidA !== 0) hiddenAmountText = formatCur(hidA);
 
     let currentHiddenStartY: number | null = null;
     let currentHiddenEndY: number | null = null;

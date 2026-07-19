@@ -1,5 +1,7 @@
 import { generateInvoicePdf } from '../../src/pdf.js';
 import { generateInvoicePdfModern } from '../../src/pdf_modern.js';
+import { generateInvoicePdfPremium } from '../../src/pdf_premium.js';
+import { isPremiumThemeId } from '../../src/pdf_parts/premium/theme.js';
 import type { Invoice } from '@m-decorator/shared';
 import { PassThrough } from 'stream';
 import { getApps, App, initializeApp, cert } from 'firebase-admin/app';
@@ -11,6 +13,26 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 function toInvoice(obj: any): Invoice {
   return obj as Invoice;
+}
+
+// Server-managed fields must never be overwritten by client-supplied payloads
+// (e.g. re-downloading a saved invoice from History resends its own `id`/`createdAt`,
+// which would otherwise clobber the Firestore Timestamp with a plain string).
+function sanitizeForFirestore(invoice: Invoice): Invoice {
+  const clone: any = { ...invoice };
+  delete clone.id;
+  delete clone.createdAt;
+  delete clone.updatedAt;
+  delete clone.userId;
+  delete clone.createdBy;
+  return clone;
+}
+
+// Invoice numbers are only unique per doc type (a quote and an invoice can share
+// the same number), so the Firestore doc id must include docType or two different
+// documents silently overwrite each other.
+function invoiceDocId(uid: string, invoice: Invoice): string {
+  return `${uid}_${invoice.docType || 'invoice'}_${invoice.invoiceNumber}`;
 }
 
 // Initialize Firebase Admin (lazy)
@@ -126,15 +148,16 @@ export const handler = async (event: any) => {
     if (user) {
       try {
         const db = getFirestore();
-        const docId = `${user.uid}_${invoice.invoiceNumber}`;
+        const docId = invoiceDocId(user.uid, invoice);
         const docRef = db.collection('invoices').doc(docId);
+        const cleanInvoice = sanitizeForFirestore(invoice);
 
         await docRef.get().then((docSnap) => {
           if (docSnap.exists) {
-            return docRef.update({ ...invoice, updatedAt: FieldValue.serverTimestamp() });
+            return docRef.update({ ...cleanInvoice, updatedAt: FieldValue.serverTimestamp() });
           } else {
             return docRef.set({
-              ...invoice,
+              ...cleanInvoice,
               userId: user.uid,
               createdBy: user.email || user.name || 'Anonymous',
               createdAt: FieldValue.serverTimestamp(),
@@ -168,7 +191,9 @@ export const handler = async (event: any) => {
       stream.on('error', reject);
     });
 
-    if (invoice.designStyle === 'modern') {
+    if (isPremiumThemeId(invoice.designStyle)) {
+      await generateInvoicePdfPremium(stream as any, invoice);
+    } else if (invoice.designStyle === 'modern') {
       generateInvoicePdfModern(stream as any, invoice);
     } else {
       generateInvoicePdf(stream as any, invoice);

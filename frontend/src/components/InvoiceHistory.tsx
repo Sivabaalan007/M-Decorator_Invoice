@@ -145,8 +145,8 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
   if (loading) {
     return (
-      <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
-        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #e2e8f0', borderTopColor: '#0A84FF', borderRadius: '50%', animation: 'spin 1s linear infinite', marginBottom: '16px' }} />
+      <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--muted)' }}>
+        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid var(--border)', borderTopColor: 'var(--accent)', borderRadius: '50%', animation: 'spin 1s linear infinite', marginBottom: '16px' }} />
         <div>Loading history...</div>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
@@ -155,7 +155,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
   if (history.length === 0) {
     return (
-      <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
+      <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--muted)' }}>
         <FileText size={48} style={{ opacity: 0.2, margin: '0 auto 16px' }} />
         <div>No invoices or quotes found.</div>
       </div>
@@ -164,23 +164,23 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
   return (
     <div style={{ marginTop: '20px', animation: 'fadeIn 0.3s' }}>
-      <h2 style={{ marginBottom: '16px', fontSize: 'clamp(16px, 4vw, 18px)', color: '#1e293b' }}>Your Document History</h2>
+      <h2 style={{ marginBottom: '16px', fontSize: 'clamp(16px, 4vw, 18px)', color: 'var(--fg)' }}>Your Document History</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {history.map(item => (
           <div key={item.id} style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '16px', background: '#fff', border: '1px solid #e2e8f0',
-            borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+            padding: '16px', background: 'var(--card)', border: '1px solid var(--border)',
+            borderRadius: '12px', boxShadow: 'var(--shadow)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ padding: '12px', background: '#f0f9ff', borderRadius: '10px', color: '#0A84FF' }}>
+              <div style={{ padding: '12px', background: 'var(--focus-ring)', borderRadius: '10px', color: 'var(--accent)' }}>
                 {item.docType === 'quote' ? <FileText size={24} /> : item.docType === 'receipt' ? <FileCheck size={24} /> : <FileOutput size={24} />}
               </div>
               <div>
-                <div style={{ fontWeight: 600, fontSize: 'clamp(14px, 3.5vw, 15px)', color: '#0f172a' }}>
-                  {item.client?.name || 'Unknown Client'} <span style={{ color: '#94a3b8', fontWeight: 400, marginLeft: '6px' }}>({item.invoiceNumber})</span>
+                <div style={{ fontWeight: 600, fontSize: 'clamp(14px, 3.5vw, 15px)', color: 'var(--fg)' }}>
+                  {item.client?.name || 'Unknown Client'} <span style={{ color: 'var(--subtle)', fontWeight: 400, marginLeft: '6px' }}>({item.invoiceNumber})</span>
                 </div>
-                <div style={{ fontSize: 'clamp(12px, 3vw, 13px)', color: '#64748b', marginTop: '6px' }}>
+                <div style={{ fontSize: 'clamp(12px, 3vw, 13px)', color: 'var(--muted)', marginTop: '6px' }}>
                   {new Date(item.invoiceDate).toLocaleDateString()} &middot; {item.docType?.toUpperCase()}
                   {item.docType !== 'receipt' && item.items && ` · ${item.items.length} items`}
                   {item.docType !== 'receipt' && item.totalAmount !== undefined && ` · ₹${item.totalAmount}`}
@@ -204,8 +204,8 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
       {readyShareFile && (
         <div className="modal-overlay" style={{ zIndex: 9999 }}>
           <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
-            <h3 style={{ marginBottom: '12px', fontSize: '18px', color: '#111827' }}>Document Ready to Share</h3>
-            <p style={{ marginBottom: '20px', color: '#6b7280', fontSize: '14px' }}>
+            <h3 style={{ marginBottom: '12px', fontSize: '18px', color: 'var(--fg)' }}>Document Ready to Share</h3>
+            <p style={{ marginBottom: '20px', color: 'var(--muted)', fontSize: '14px' }}>
               The PDF has been generated successfully. Tap below to share it directly via WhatsApp, Email, etc.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>

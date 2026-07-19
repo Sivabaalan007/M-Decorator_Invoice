@@ -4,6 +4,12 @@ export const VENDOR = {
   address: 'No:11A Loganathan Street, Vetri Nagar Peravallur, Chennai-82',
   phone: '9841732896',
   email: 'mdecorater001@gmail.com',
+  // Optional premium-PDF extras. Left empty on purpose — these appear on real
+  // documents sent to real clients, so fill them in with your own real claims/quotes
+  // rather than placeholder text. Each section is simply omitted while its array is empty.
+  whyChooseUs: [] as string[],
+  badges: [] as string[],
+  testimonials: [] as Array<{ name: string; quote: string }>,
 };
 
 // API base URL selection

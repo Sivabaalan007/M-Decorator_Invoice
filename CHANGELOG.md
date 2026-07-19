@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-07-19
+
+### Added
+- **Apple iOS Inter Font**: Downloaded and integrated the 'Inter' font to be used as the default for modern themes (Corporate, Modern Minimal, Contemporary Event).
+- **Wedding & Reception Theme**: Introduced a new combined theme with deep plum and warm rose-gold accents, tailored specifically for "Wedding & Reception" events.
+- **Event-Specific Luxury Quotes**: Added 10 unique, elegant typography quotes to replace the previous vector centerpiece drawings on the cover page.
+- **White Background for Logo**: Conditionally added a white circular badge with a gold border behind the logo on dark theme headers to ensure visibility.
+
+### Changed
+- **Date Formatting**: Restructured date formatting to enforce clean `DD-MM-YYYY` formats globally on PDFs.
+- **Thank You Page Adjustments**: Fixed text overlap issues with the centerpiece on the final "Thank You" page by repositioning and resizing elements.
+- **Table Formatting**: Adjusted the table layout by center-aligning the "QUANTITY" column for better proportions and presentation.
+
+### Removed
+- **Vector Artwork Centerpiece**: Removed the vector drawings (circle, mandala, tick lines) from the cover page centerpiece due to inconsistent visual quality, replacing them with clean event-specific typography quotes.
+
 ## [0.3.0] - 2026-07-13
 
 ### Added

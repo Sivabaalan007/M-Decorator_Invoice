@@ -128,6 +128,12 @@ export function renderQuote(res: Response, invoice: Invoice) {
 
   // Render grouped table with columns: Item | Type | Qty (no prices)
   Object.entries(groups).forEach(([cat, items]) => {
+    // Deduplicate exact items to prevent UI double-clicks from duplicating rows
+    const uniqueItems = items.filter(
+      (item, index, self) =>
+        index === self.findIndex((t) => t.text === item.text && t.showHyphen === item.showHyphen)
+    );
+
     // Category header bar
     if (y + 40 > pageHeight - PAGE_BOTTOM_RESERVE) {
       doc.addPage();
@@ -158,8 +164,9 @@ export function renderQuote(res: Response, invoice: Invoice) {
     y += rowH + 2;
 
     // Rows
+    doc.font(fonts.fontRegular).fontSize(10);
     let zebra = false;
-    for (const raw of items) {
+    for (const raw of uniqueItems) {
       const { name, type, qty } = parseParts(raw.text);
       if (y + rowH > pageHeight - PAGE_BOTTOM_RESERVE) {
         doc.addPage();

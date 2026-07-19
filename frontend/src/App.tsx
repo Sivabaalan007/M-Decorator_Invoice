@@ -1,6 +1,6 @@
-import { createContext, useEffect, useState } from 'react';
+import { createContext, Fragment, useEffect, useState } from 'react';
 import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
-import { Plus, Trash2, FileClock, ChevronLeft, Share2, WifiOff } from 'lucide-react';
+import { Plus, Trash2, FileClock, ChevronLeft, Share2, WifiOff, X } from 'lucide-react';
 import { auth } from './auth/firebase';
 import InvoiceHistory from './components/InvoiceHistory';
 import DatePicker from './components/DatePicker';
@@ -11,7 +11,8 @@ import Snackbar from './components/Snackbar';
 import { API_BASE, VENDOR } from './config';
 import { useDraftAutosave } from './hooks/useDraftAutosave';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import type { DocType, Invoice } from '@m-decorator/shared';
+import { EVENT_META } from '@m-decorator/shared';
+import type { DocType, Invoice, DesignStyle, EventType } from '@m-decorator/shared';
 const logo = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL + 'mlogo.png' : '/mlogo.png';
 import './styles/mystyle.css';
 export const FieldArrayContext = createContext<{
@@ -45,6 +46,34 @@ const defaultValues: InvoiceForm = {
 const MONTH_THEMES: Array<{ name: string; accent: string; accent2: string }> = [
   { name: 'App Theme', accent: '#0A84FF', accent2: '#34C759' },
 ];
+
+// All PDF design styles (backend/src/pdf_parts/premium/theme.ts for the 12 premium
+// ones). Accent colors here mirror the theme configs there, just for the picker's
+// swatch dots.
+const THEME_OPTIONS: Array<{ id: DesignStyle; label: string; accent: string }> = [
+  { id: 'legacy', label: 'Legacy', accent: '#ff7eb3' },
+  { id: 'modern', label: 'Modern', accent: '#111827' },
+  { id: 'luxury', label: 'Premium Luxury', accent: '#C9A227' },
+  { id: 'wedding', label: 'Indian Wedding', accent: '#7A234B' },
+  { id: 'weddingReception', label: 'Wedding Reception', accent: '#C2185B' },
+  { id: 'weddingAndReception', label: 'Wedding & Reception ✨', accent: '#6B1A3F' },
+  { id: 'corporate', label: 'Corporate', accent: '#1E3A5F' },
+  { id: 'modernMinimal', label: 'Modern Minimal', accent: '#4B5563' },
+  { id: 'elegantClassic', label: 'Elegant Classic', accent: '#2F4F3E' },
+  { id: 'southIndianTraditional', label: 'South Indian Traditional', accent: '#9B1B30' },
+  { id: 'mandapPandal', label: 'Mandap / Pandal', accent: '#8C3B2E' },
+  { id: 'floral', label: 'Floral', accent: '#4F6F52' },
+  { id: 'royalHeritage', label: 'Royal Heritage', accent: '#3B1F2B' },
+  { id: 'festiveCelebration', label: 'Festive Celebration', accent: '#D7263D' },
+  { id: 'contemporaryEvent', label: 'Contemporary Event', accent: '#26272B' },
+];
+
+// Event-type picker options + which theme each occasion suggests as a smart default
+// (backend/shared EVENT_META is the source of truth for tagline/greeting text).
+const EVENT_TYPE_OPTIONS: Array<{ id: EventType; label: string }> = (Object.keys(EVENT_META) as EventType[]).map((id) => ({
+  id,
+  label: EVENT_META[id].label,
+}));
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const h = hex.replace('#', '');
@@ -114,6 +143,7 @@ export default function App() {
   const methods = useForm<InvoiceForm>({ defaultValues });
   const { register, handleSubmit, control, watch, setValue, getValues, setFocus, reset, formState: { errors, isSubmitting } } = methods;
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'items' });
+  const { fields: timelineFields, append: appendTimeline, remove: removeTimeline } = useFieldArray({ control, name: 'timeline' });
 
   const isOnline = useOnlineStatus();
   const { draftAvailable, draftSavedAt, restoreDraft, discardDraft, clearDraft, lastSavedAt } = useDraftAutosave(watch, reset);
@@ -168,15 +198,18 @@ export default function App() {
         return;
       }
   let invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
-  const payload: InvoiceForm = { 
-    ...data, 
+  const payload: InvoiceForm = {
+    ...data,
     invoiceNumber: invNo,
     company: {
       name: VENDOR.name,
       address: VENDOR.address,
       phone: VENDOR.phone,
       email: VENDOR.email
-    }
+    },
+    whyChooseUs: VENDOR.whyChooseUs.length ? VENDOR.whyChooseUs : undefined,
+    badges: VENDOR.badges.length ? VENDOR.badges : undefined,
+    testimonials: VENDOR.testimonials.length ? VENDOR.testimonials : undefined,
   };
       if (payload.payment && typeof payload.payment.amount !== 'number') {
         payload.payment.amount = Number(payload.payment.amount || 0);
@@ -445,12 +478,21 @@ export default function App() {
             aria-selected={docType === type}
             className={docType === type ? 'tab active' : 'tab'}
             onClick={() => {
+              // Invoice numbers are only unique per doc type on the backend, so switching
+              // types must get a fresh number — otherwise generating an Invoice right after
+              // a Quote (same session, same auto-generated number) can overwrite the Quote's
+              // saved record. The number field is hidden/auto-generated, never user-edited.
+              if (type !== docType) {
+                setValue('invoiceNumber', generateInvoiceNumber());
+              }
               setValue('docType', type);
               if (type === 'receipt') {
                 const currentItems = getValues('items');
                 const tRate = getValues('taxRate') || 0;
+                const useCustomTotal = getValues('useCustomTotal');
+                const customTotal = getValues('customTotal');
                 const sub = (currentItems || []).reduce((sum: number, it) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
-                const tot = sub + sub * tRate;
+                const tot = useCustomTotal ? (Number(customTotal) || 0) : (sub + sub * tRate);
                 const payment = getValues('payment');
                 const today = new Date().toISOString().slice(0, 10);
                 if (!payment) {
@@ -531,13 +573,42 @@ export default function App() {
                 <input type="number" min={0} step={0.01} value={(taxRate||0)*100} onChange={e => setValue('taxRate', Number(e.target.value)/100)} />
               </label>
             )}
+            {docType !== 'receipt' && (
+              <label>
+                Event Type (optional)
+                <Controller
+                  name="eventType"
+                  control={control}
+                  render={({ field }) => (
+                    <select
+                      value={field.value || ''}
+                      onChange={(e) => {
+                        const val = (e.target.value || undefined) as EventType | undefined;
+                        field.onChange(val);
+                        if (val) setValue('designStyle', EVENT_META[val].suggestedTheme);
+                      }}
+                    >
+                      <option value="">Select an occasion&hellip;</option>
+                      {EVENT_TYPE_OPTIONS.map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  )}
+                />
+              </label>
+            )}
             <label>
               Design Style
-              <div className="segmented segmented-wide" role="radiogroup" aria-label="Design Style">
-                <input id="style-modern" className="seg-radio" type="radio" value="modern" {...register('designStyle')} />
-                <label htmlFor="style-modern">Modern</label>
-                <input id="style-legacy" className="seg-radio" type="radio" value="legacy" {...register('designStyle')} />
-                <label htmlFor="style-legacy">Legacy</label>
+              <div className="theme-grid" role="radiogroup" aria-label="Design Style">
+                {THEME_OPTIONS.map((t) => (
+                  <Fragment key={t.id}>
+                    <input id={`style-${t.id}`} className="theme-radio" type="radio" value={t.id} {...register('designStyle')} />
+                    <label htmlFor={`style-${t.id}`} className="theme-card">
+                      <span className="theme-swatch" style={{ background: t.accent }} aria-hidden />
+                      {t.label}
+                    </label>
+                  </Fragment>
+                ))}
               </div>
             </label>
           </div>
@@ -634,7 +705,7 @@ export default function App() {
               <button type="button" className="secondary-btn" onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}>
                 <Plus size={17} aria-hidden /> Add Item
               </button>
-              <button type="button" className="danger outline-btn" onClick={() => remove()} disabled={fields.length === 0}>
+              <button type="button" className="outline-btn" onClick={() => remove()} disabled={fields.length === 0}>
                 <Trash2 size={17} aria-hidden /> Clear All Items
               </button>
             </div>
@@ -643,6 +714,36 @@ export default function App() {
 
         {docType === 'invoice' && (
           <InvoiceTotals control={control} register={register} taxRate={taxRate} />
+        )}
+
+        {docType !== 'receipt' && (
+          <section>
+            <h2><span className="h2-icon" aria-hidden><IconCalendarMini/></span> Event Timeline (optional)</h2>
+            {timelineFields.map((f, idx) => (
+              <div key={f.id} style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
+                <input placeholder="e.g. 9:00 AM" style={{ width: '120px' }} {...register(`timeline.${idx}.time` as const)} />
+                <input placeholder="e.g. Entrance setup begins" style={{ flex: 1 }} {...register(`timeline.${idx}.label` as const)} />
+                <button type="button" className="danger row-remove-btn" onClick={() => removeTimeline(idx)} aria-label="Remove timeline entry">
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="secondary-btn" onClick={() => appendTimeline({ time: '', label: '' })}>
+              <Plus size={17} aria-hidden /> Add Timeline Entry
+            </button>
+          </section>
+        )}
+
+        {docType !== 'receipt' && (
+          <section>
+            <h2><span className="h2-icon" aria-hidden><IconList/></span> Terms &amp; Conditions (optional)</h2>
+            <textarea
+              rows={3}
+              placeholder="e.g. 50% advance required to confirm booking. Balance due on the day of the event."
+              style={{ width: '100%', resize: 'vertical' }}
+              {...register('terms')}
+            />
+          </section>
         )}
 
   {/* Notes removed per request */}
@@ -670,8 +771,8 @@ export default function App() {
   {readyShareFile && (
     <div className="modal-overlay" style={{ zIndex: 9999 }}>
       <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
-        <h3 style={{ marginBottom: '12px', fontSize: '18px', color: '#111827' }}>Document Ready to Share</h3>
-        <p style={{ marginBottom: '20px', color: '#6b7280', fontSize: '14px' }}>
+        <h3 style={{ marginBottom: '12px', fontSize: '18px', color: 'var(--fg)' }}>Document Ready to Share</h3>
+        <p style={{ marginBottom: '20px', color: 'var(--muted)', fontSize: '14px' }}>
           The PDF has been generated successfully. Tap below to share it directly via WhatsApp, Email, etc.
         </p>
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>

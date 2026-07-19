@@ -116,15 +116,16 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   let subtotal = 0;
 
   let visibleSubtotal = 0;
+  let fullSubtotal = 0;
   for (const item of invoice.items || []) {
-    if (!item.hideAmount) visibleSubtotal += (item.quantity || 0) * (item.unitPrice || 0);
+    const amt = (item.quantity || 0) * (item.unitPrice || 0);
+    fullSubtotal += amt;
+    if (!item.hideAmount) visibleSubtotal += amt;
   }
   let hiddenAmountText = '';
-  if (invoice.useCustomTotal) {
-    const customT = invoice.customTotal ?? 0;
-    const hidA = customT - visibleSubtotal;
-    if (hidA !== 0) hiddenAmountText = formatCurrencyPdf(hidA, fonts.fontRegular);
-  }
+  const totalForHidden = invoice.useCustomTotal ? (invoice.customTotal ?? 0) : fullSubtotal;
+  const hidA = totalForHidden - visibleSubtotal;
+  if (hidA !== 0) hiddenAmountText = formatCurrencyPdf(hidA, fonts.fontRegular);
 
   let currentHiddenStartY: number | null = null;
   let currentHiddenEndY: number | null = null;

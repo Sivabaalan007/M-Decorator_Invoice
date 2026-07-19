@@ -85,10 +85,16 @@ export const handler = async (event: any) => {
 
     const invoices = snapshot.docs.map((doc) => {
       const data = doc.data();
+      // createdAt should be a Firestore Timestamp, but guard against it having been
+      // overwritten with a plain string so one bad doc can't break the whole list.
+      const createdAt =
+        data.createdAt && typeof data.createdAt.toDate === 'function'
+          ? data.createdAt.toDate().toISOString()
+          : data.createdAt || null;
       return {
         id: doc.id,
         ...data,
-        createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : null,
+        createdAt,
       };
     });
 

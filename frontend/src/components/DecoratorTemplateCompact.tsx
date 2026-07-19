@@ -607,7 +607,7 @@ export default function DecoratorTemplate(props: Readonly<DecoratorTemplateProps
                                 <th style={{ width: '80px' }}>Size</th>
                                 <th style={{ width: '120px' }}>Type</th>
                                 <th style={{ width: '60px' }}>Qty</th>
-                                <th style={{ width: '170px', textAlign: 'center' }}>Actions</th>
+                                <th style={{ width: '210px', textAlign: 'center' }}>Actions</th>
                               </tr>
                             </thead>
                             <tbody>

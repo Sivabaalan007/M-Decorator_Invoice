@@ -14,7 +14,10 @@ function hasMeaningfulContent(data: Record<string, any>): boolean {
   const hasItem = Array.isArray(items) && items.some((it) => String(it?.description || '').trim());
   const hasClient = String(data.client?.name || '').trim() || String(data.client?.phone || '').trim();
   const hasNotes = String(data.notes || '').trim();
-  return Boolean(hasItem || hasClient || hasNotes);
+  // Receipts have no line items or client name by default, so payment info must also
+  // count as meaningful content or receipt drafts never get autosaved.
+  const hasPayment = Boolean(data.payment?.amount) || String(data.payment?.date || '').trim();
+  return Boolean(hasItem || hasClient || hasNotes || hasPayment);
 }
 
 function readDraft<T>(): DraftEnvelope<T> | null {

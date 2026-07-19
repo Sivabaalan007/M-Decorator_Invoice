@@ -136,8 +136,17 @@ const VirtualRow = React.memo(
       <div
         ref={rowVirtualizer.measureElement}
         data-index={vi.index}
-        className={`virtual-row${isSelected ? ' selected' : ''}${isDeleting ? ' deleting' : ''}`}
-        style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
+        className={`virtual-row ${isSelected ? 'selected' : ''}${isDeleting ? ' deleting' : ''}`}
+        style={{
+          '--grid-columns': isQuote
+            ? '40px minmax(220px, 1fr) 120px 140px 80px 210px'
+            : '40px minmax(220px, 1fr) 120px 140px 80px 100px 120px 210px',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          transform: `translateY(${vi.start}px)`,
+        } as React.CSSProperties}
       >
         <div className="cell checkbox">
           <div className="row-check">
@@ -617,42 +626,23 @@ export default function DecoratorTemplateAccordion() {
   return (
     <div className="modern-decorator-template">
       <style>{`
-        /* Allow horizontal scrolling on mobile to show all columns */
         .category-table-container {
           overflow-x: auto;
           -webkit-overflow-scrolling: touch;
           width: 100%;
         }
-        
-        /* Default to a fixed-width grid on small screens to prevent hiding Type/Size */
         .modern-decorator-template .virtual-header, 
         .modern-decorator-template .virtual-row {
           display: grid !important;
-          grid-template-columns: ${
-            isQuote ? '40px 220px 100px 100px 60px 120px' : '40px 220px 100px 100px 60px 80px 100px 120px'
-          } !important;
+          grid-template-columns: var(--grid-columns) !important;
           min-width: max-content !important;
         }
-        
-        /* Override any external mobile CSS that hides columns, except those explicitly hidden */
         .modern-decorator-template .virtual-header > .cell:not([style*="none"]), 
         .modern-decorator-template .virtual-row > .cell:not([style*="none"]) {
           display: flex !important;
         }
-
-        /* Hide pseudo-elements acting as mobile labels if stacked mode was injected by CSS */
         .modern-decorator-template .virtual-row > .cell::before {
           display: none !important;
-        }
-
-        @media (min-width: 768px) {
-          .modern-decorator-template .virtual-header, 
-          .modern-decorator-template .virtual-row {
-            grid-template-columns: ${
-              isQuote ? '40px 2.5fr 1fr 1fr 60px 120px' : '40px 2.5fr 1fr 1fr 60px 80px 100px 120px'
-            } !important;
-            min-width: 100% !important;
-          }
         }
       `}</style>
       <div className="template-header">
@@ -770,7 +760,6 @@ export default function DecoratorTemplateAccordion() {
                           </div>
                         </Accordion.Header>
                         <Accordion.Content className={`accordion-content${rows.length > 60 ? ' no-anim' : ''}`}>
-                          {/* Wedding mode toggle inside accordion content */}
                           {isWeddingCategory && (
                             <div className="wedding-mode-toggle">
                               <button
@@ -797,7 +786,14 @@ export default function DecoratorTemplateAccordion() {
                           )}
                           {expandedCategories.has(category) ? (
                             <div className="category-table-container">
-                              <div className="virtual-header">
+                              <div
+                                className="virtual-header"
+                                style={{
+                                  '--grid-columns': isQuote
+                                    ? '40px minmax(220px, 1fr) 120px 140px 80px 210px'
+                                    : '40px minmax(220px, 1fr) 120px 140px 80px 100px 120px 210px',
+                                } as React.CSSProperties}
+                              >
                                 <div className="cell checkbox">
                                   <div className="row-check">
                                     <input

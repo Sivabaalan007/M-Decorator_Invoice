@@ -1,4 +1,6 @@
 import { generateInvoicePdf } from '../src/pdf.js';
+import { generateInvoicePdfPremium } from '../src/pdf_premium.js';
+import { isPremiumThemeId } from '../src/pdf_parts/premium/theme.js';
 import type { Invoice } from '@m-decorator/shared';
 
 function setCors(res: any) {
@@ -68,7 +70,11 @@ export default async function handler(req: any, res: any) {
     }
 
     // Stream PDF to response
-    generateInvoicePdf(res as any, invoice);
+    if (isPremiumThemeId(invoice.designStyle)) {
+      await generateInvoicePdfPremium(res as any, invoice);
+    } else {
+      generateInvoicePdf(res as any, invoice);
+    }
   } catch (err: any) {
     if (!res.headersSent) {
       return res.status(500).json({ error: 'Internal Server Error' });

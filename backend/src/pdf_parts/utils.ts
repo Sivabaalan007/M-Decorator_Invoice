@@ -59,6 +59,16 @@ function deriveYmdHms(invoice: Invoice): { ymd: string; hms: string } {
   return { ymd, hms };
 }
 
+export function formatDate(dateStr?: string): string {
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return dateStr;
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
 export function buildPdfFilename(invoice: Invoice): string {
   const comp = sanitizeCompanyName(invoice.company?.name);
   const label = docTypeLabel(invoice.docType);
@@ -266,6 +276,35 @@ export function resolveFonts(doc: PDFKit.PDFDocument): Fonts {
     }
   }
   return registerFromLocalAssets(doc) || { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold' };
+}
+
+// Resolves Inter font (iOS / Apple-like clean sans-serif) for modern PDF themes.
+// Falls back gracefully to Helvetica if Inter TTF files are not found.
+export function resolveInterFonts(doc: PDFKit.PDFDocument): Fonts & { fontItalic: string; fontSemiBold: string } {
+  const fontDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/fonts');
+  const regularPath  = path.join(fontDir, 'Inter-Regular.ttf');
+  const boldPath     = path.join(fontDir, 'Inter-Bold.ttf');
+  const italicPath   = path.join(fontDir, 'Inter-Italic.ttf');
+  const semiBoldPath = path.join(fontDir, 'Inter-SemiBold.ttf');
+
+  const hasAll = fs.existsSync(regularPath) && fs.existsSync(boldPath);
+  if (hasAll) {
+    try {
+      doc.registerFont('Inter-Regular',  regularPath);
+      doc.registerFont('Inter-Bold',     boldPath);
+      if (fs.existsSync(italicPath))   doc.registerFont('Inter-Italic',   italicPath);
+      if (fs.existsSync(semiBoldPath)) doc.registerFont('Inter-SemiBold', semiBoldPath);
+      return {
+        fontRegular:  'Inter-Regular',
+        fontBold:     'Inter-Bold',
+        fontItalic:   fs.existsSync(italicPath)   ? 'Inter-Italic'   : 'Inter-Regular',
+        fontSemiBold: fs.existsSync(semiBoldPath) ? 'Inter-SemiBold' : 'Inter-Bold',
+      };
+    } catch {
+      // Fall through to Helvetica
+    }
+  }
+  return { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold', fontItalic: 'Helvetica-Oblique', fontSemiBold: 'Helvetica-Bold' };
 }
 
 export function formatCurrency(n: number) {
@@ -919,12 +958,12 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
     // For other types, keep simple right-aligned title
     doc.fillColor('#ffffff').text(title, 0, titleY, { align: 'right', width: pageWidth - 60 });
   }
-  // Meta lines
-  doc.font(fonts.fontRegular).fontSize(10);
   const metaX = leftTextX;
+  doc.font(fonts.fontBold).fontSize(10).fillColor('#111827');
   doc.text(`${getNumberLabel(invoice.docType)}: ${invoice.invoiceNumber || '-'}`, metaX, headerY + 40);
-  doc.text(`${getDateLabel(invoice.docType)}: ${invoice.invoiceDate || '-'}`, metaX, headerY + 54);
-  if (invoice.dueDate && invoice.docType !== 'receipt') doc.text(`Valid Till: ${invoice.dueDate}`, metaX, headerY + 68);
+  doc.font(fonts.fontRegular).fillColor('#4b5563');
+  doc.text(`${getDateLabel(invoice.docType)}: ${formatDate(invoice.invoiceDate)}`, metaX, headerY + 54);
+  if (invoice.dueDate && invoice.docType !== 'receipt') doc.text(`Valid Till: ${formatDate(invoice.dueDate)}`, metaX, headerY + 68);
   doc.restore();
 }
 

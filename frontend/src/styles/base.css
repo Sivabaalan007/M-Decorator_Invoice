@@ -152,6 +152,7 @@ label {
   color: var(--muted);
 }
 input,
+select,
 textarea {
   margin-top: 6px;
   background: var(--input);
@@ -168,6 +169,15 @@ textarea {
     background-color 0.16s ease;
   width: 100%;
 }
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url('data:image/svg+xml;charset=US-ASCII,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="%2386868b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 4 4 4-4"/></svg>');
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 38px;
+}
 .date-field {
   position: relative;
 }
@@ -179,6 +189,7 @@ input[readonly] {
   background: var(--surface-soft);
 }
 input:focus,
+select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -396,6 +407,7 @@ button.danger {
     grid-area: remove;
   }
   input,
+  select,
   textarea {
     min-height: calc(var(--control-h) - 2px);
   }
