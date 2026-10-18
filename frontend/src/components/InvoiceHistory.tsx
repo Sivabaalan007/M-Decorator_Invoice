@@ -202,7 +202,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
         ))}
       </div>
       {readyShareFile && (
-        <div className="modal-overlay" style={{ zIndex: 9999 }}>
+        <div className="modal-overlay">
           <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
             <h3 style={{ marginBottom: '12px', fontSize: '18px', color: 'var(--fg)' }}>Document Ready to Share</h3>
             <p style={{ marginBottom: '20px', color: 'var(--muted)', fontSize: '14px' }}>

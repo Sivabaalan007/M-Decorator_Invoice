@@ -87,6 +87,69 @@ const IconCheck = () => (
     <polyline points="20 6 9 17 4 12" />
   </svg>
 );
+const IconUserPlus = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M19 8v6M22 11h-6" />
+  </svg>
+);
+const IconLogIn = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+    <polyline points="10 17 15 12 10 7" />
+    <line x1="15" y1="12" x2="3" y2="12" />
+  </svg>
+);
+const IconSend = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <line x1="22" y1="2" x2="11" y2="13" />
+    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+  </svg>
+);
+const IconAlertTriangle = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+    <line x1="12" y1="9" x2="12" y2="13" />
+    <line x1="12" y1="17" x2="12.01" y2="17" />
+  </svg>
+);
 
 const GoogleSVG = () => (
   <svg className="auth-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -109,18 +172,10 @@ const GoogleSVG = () => (
   </svg>
 );
 
-/* ─────────────────── Decorative background ─────────────── */
-const AuthBackground = () => (
-  <>
-    <div className="auth-orb auth-orb--1" aria-hidden />
-    <div className="auth-orb auth-orb--2" aria-hidden />
-    <div className="auth-orb auth-orb--3" aria-hidden />
-  </>
-);
-
 /* ─────────────────────── UserBar ─────────────────────────── */
 const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; photoURL?: string }) => {
   const [open, setOpen] = useState(false);
+  const [failedPhotoURL, setFailedPhotoURL] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -159,8 +214,15 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
         aria-controls={open ? menuId : undefined}
         aria-label="Account menu"
       >
-        {photoURL ? (
-          <img src={photoURL} alt={name ? `${name}'s avatar` : 'User avatar'} className="userbar__img" />
+        {photoURL && failedPhotoURL !== photoURL ? (
+          <img
+            key={photoURL}
+            src={photoURL}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setFailedPhotoURL(photoURL)}
+            className="userbar__img"
+          />
         ) : (
           <span className="userbar__initials" aria-hidden>
             {initials || 'U'}
@@ -216,7 +278,9 @@ function ResendVerification({ email }: { email: string }) {
             Sending…
           </>
         ) : (
-          '📨 Resend verification email'
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <IconSend /> Resend verification email
+          </span>
         )}
       </button>
       {info && <div className="auth-msg auth-msg--success">{info}</div>}
@@ -250,7 +314,7 @@ function AuthForm() {
         const { auth } = await import('./firebase');
         if (auth.currentUser) {
           await sendEmailVerification(auth.currentUser);
-          setInfo('✅ Account created! Verification email sent — check your inbox.');
+          setInfo('Account created! Verification email sent — check your inbox.');
         } else {
           setErr('No user found to verify.');
         }
@@ -272,7 +336,7 @@ function AuthForm() {
     setBusy(true);
     try {
       await sendReset(email);
-      setInfo('📬 Password reset email sent — check your inbox.');
+      setInfo('Password reset email sent — check your inbox.');
     } catch (e: any) {
       setErr(e?.message || 'Failed to send reset email.');
     } finally {
@@ -401,14 +465,16 @@ function AuthForm() {
           className="auth-submit-btn"
           aria-label={isSignup ? 'Create account' : 'Sign in'}
         >
-          <span className="auth-btn-shimmer" aria-hidden />
           {busy ? (
             <>
               <span className="auth-btn-spinner" />
               {isSignup ? 'Creating account…' : 'Signing in…'}
             </>
           ) : (
-            <>{isSignup ? '🚀 Create Account' : '✨ Sign In'}</>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {isSignup ? <IconUserPlus /> : <IconLogIn />}
+              {isSignup ? 'Create Account' : 'Sign In'}
+            </span>
           )}
         </button>
 
@@ -509,7 +575,6 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="auth-screen" aria-live="polite" aria-label="Loading">
-        <AuthBackground />
         <div className="auth-loading-wrap">
           <div className="auth-loading-logo">
             <img src="/mlogo.png" alt="M Decorator logo" />
@@ -526,7 +591,6 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     const mode = getPersistenceMode();
     return (
       <div className="auth-screen" aria-label="Sign in to M Decorator">
-        <AuthBackground />
         <div className="auth-card" role="main">
           {/* Brand */}
           <div className="auth-brand">
@@ -544,8 +608,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
           {/* Extras */}
           {mode === 'memory' && (
-            <div className="auth-memory-warn" role="alert" style={{ marginTop: 14 }}>
-              ⚠️ Your browser is blocking storage — sign-in won't persist. Try normal mode.
+            <div className="auth-memory-warn" role="alert" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <IconAlertTriangle /> Your browser is blocking storage — sign-in won't persist. Try normal mode.
             </div>
           )}
           {redirecting && (
@@ -565,10 +629,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   if (showVerifyPrompt && emailVerified === false) {
     return (
       <div className="auth-screen" aria-label="Verify your email">
-        <AuthBackground />
         <div className="auth-card auth-verify-card" role="main">
           <div className="auth-verify-icon" aria-hidden>
-            📧
+            <IconMail />
           </div>
           <h2 className="auth-verify-title">Verify your email</h2>
           <p className="auth-verify-desc">

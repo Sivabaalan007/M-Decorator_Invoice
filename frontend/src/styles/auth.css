@@ -3,8 +3,6 @@
    Static · Aesthetic · Easy on eyes · Web / Android / iOS
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-
 /* ── Minimal keyframes (card entrance only) ─────────────── */
 @keyframes auth-float-in {
   from {
@@ -47,14 +45,6 @@
     transform: rotate(360deg);
   }
 }
-@keyframes auth-shimmer {
-  from {
-    background-position: -200% center;
-  }
-  to {
-    background-position: 200% center;
-  }
-}
 @keyframes auth-progress {
   from {
     width: 0%;
@@ -78,53 +68,13 @@
   place-items: center;
   padding: clamp(16px, 4vw, 40px);
   overflow: hidden;
-  font-family:
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'SF Pro Display',
-    sans-serif;
+  font-family: var(--font-ui);
 
   /* Static warm cream — like quality paper. Zero animation. */
   background-color: #fdf6f0;
 
   /* Very subtle radial warm center glow — purely static */
   background-image: radial-gradient(ellipse 70% 60% at 50% 40%, #fde8d8 0%, transparent 70%);
-}
-
-/* ── Soft decorative blobs (static, no animation) ───────── */
-.auth-orb {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
-}
-.auth-orb--1 {
-  /* Top-right warm coral blob */
-  width: clamp(280px, 40vw, 500px);
-  height: clamp(280px, 40vw, 500px);
-  background: radial-gradient(circle, rgba(255, 111, 60, 0.1) 0%, transparent 70%);
-  top: -15%;
-  right: -10%;
-  filter: blur(60px);
-}
-.auth-orb--2 {
-  /* Bottom-left peachy blob */
-  width: clamp(220px, 35vw, 420px);
-  height: clamp(220px, 35vw, 420px);
-  background: radial-gradient(circle, rgba(255, 180, 120, 0.12) 0%, transparent 70%);
-  bottom: -12%;
-  left: -8%;
-  filter: blur(55px);
-}
-.auth-orb--3 {
-  /* Mid warm accent */
-  width: clamp(160px, 22vw, 280px);
-  height: clamp(160px, 22vw, 280px);
-  background: radial-gradient(circle, rgba(230, 80, 50, 0.07) 0%, transparent 70%);
-  top: 55%;
-  right: 15%;
-  filter: blur(50px);
 }
 
 /* ── Card — solid white, premium shadow, no glass ───────── */
@@ -152,9 +102,7 @@
   right: 24px;
   height: 3px;
   border-radius: 0 0 3px 3px;
-  background: linear-gradient(90deg, #ff6f3c, #ff9a5c, #ff6f3c);
-  background-size: 200% 100%;
-  animation: auth-shimmer 3s linear infinite;
+  background: linear-gradient(90deg, #ff6f3c, #ff9a5c);
 }
 
 /* ── Brand row ───────────────────────────────────────────── */
@@ -222,7 +170,7 @@
     box-shadow 0.18s ease;
   min-height: unset;
   box-shadow: none;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   letter-spacing: 0.1px;
 }
 .auth-mode-pill:hover:not(.active) {
@@ -279,7 +227,7 @@
   width: 100%;
   padding: clamp(12px, 3vw, 13px) 14px clamp(12px, 3vw, 13px) 40px;
   font-size: clamp(14px, 3.5vw, 14.5px);
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-weight: 500;
   border-radius: 11px;
   border: 1.5px solid #e8ddd8;
@@ -345,7 +293,7 @@
   background: linear-gradient(135deg, #ff6f3c, #ff9a5c);
   color: #fff;
   font-size: clamp(14px, 3.5vw, 14.5px);
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-weight: 700;
   letter-spacing: 0.2px;
   cursor: pointer;
@@ -358,14 +306,6 @@
   min-height: unset;
   margin-top: 4px;
   -webkit-tap-highlight-color: transparent;
-}
-/* Shimmer stripe (subtle) */
-.auth-submit-btn .auth-btn-shimmer {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
-  background-size: 200% 100%;
-  animation: auth-shimmer 2.8s linear infinite;
 }
 .auth-submit-btn:hover:not(:disabled) {
   transform: translateY(-1px);
@@ -425,10 +365,10 @@
   background: #fdfaf8;
   color: #3d3530;
   font-size: clamp(13px, 3.5vw, 13.5px);
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease, opacity 0.18s ease;
   min-height: unset;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   -webkit-tap-highlight-color: transparent;
@@ -470,7 +410,7 @@
   padding: 4px 6px;
   cursor: pointer;
   font-size: 12px;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-weight: 500;
   color: #9b8e87;
   min-height: unset;
@@ -573,7 +513,7 @@
   color: #9b8e87;
   font-size: 13px;
   font-weight: 500;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
 }
 
 /* ── Verify Email ────────────────────────────────────────── */
@@ -618,10 +558,10 @@
   background: #fdfaf8;
   color: #3d3530;
   font-size: 13.5px;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
   min-height: unset;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
@@ -657,7 +597,7 @@
   color: #9b8e87;
   font-size: 12px;
   margin-top: 10px;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
 }
 .auth-redirect-spinner {
   width: 13px;
@@ -691,7 +631,7 @@
   color: #c4b5ad;
   margin-top: 18px;
   line-height: 1.5;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
 }
 
 /* ── Responsive ──────────────────────────────────────────── */
@@ -729,12 +669,6 @@
 /* ── Reduced motion ──────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .auth-card {
-    animation: none;
-  }
-  .auth-submit-btn .auth-btn-shimmer {
-    animation: none;
-  }
-  .auth-card::before {
     animation: none;
   }
 }

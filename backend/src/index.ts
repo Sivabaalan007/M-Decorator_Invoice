@@ -14,8 +14,8 @@ import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 const app = express();
-const rawPort = process.env.PORT ? Number(process.env.PORT) : 5000;
-const PORT = Number.isInteger(rawPort) && rawPort >= 0 && rawPort < 65536 ? rawPort : 5000;
+const rawPort = process.env.PORT ? Number(process.env.PORT) : 5001;
+const PORT = Number.isInteger(rawPort) && rawPort >= 0 && rawPort < 65536 ? rawPort : 5001;
 // Control whether API requires Firebase auth. Default: disabled (public API).
 // Set REQUIRE_AUTH=true to enforce token verification.
 const REQUIRE_AUTH =

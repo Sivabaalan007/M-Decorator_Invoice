@@ -8,4 +8,8 @@
   align-items: center;
 }
 
+.totals {
+  font-variant-numeric: tabular-nums;
+}
+
 

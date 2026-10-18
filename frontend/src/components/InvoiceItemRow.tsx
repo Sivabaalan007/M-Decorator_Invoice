@@ -38,6 +38,10 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
   return (
     <div className={`item-table-row${isQuote ? ' is-quote' : ''}`} key={field.id}>
       <textarea
+        lang="en-IN"
+        spellCheck={true}
+        autoCorrect="on"
+        autoCapitalize="sentences"
         className="desc"
         placeholder="Description"
         rows={1}

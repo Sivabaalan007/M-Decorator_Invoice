@@ -63,6 +63,10 @@ export default function AddCategoryModal({
             <input
               ref={inputRef}
               type="text"
+              lang="en-IN"
+              spellCheck={true}
+              autoCorrect="on"
+              autoCapitalize="words"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);

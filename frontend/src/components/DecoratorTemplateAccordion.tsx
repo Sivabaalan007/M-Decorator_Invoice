@@ -48,6 +48,10 @@ const EditableCell = React.memo(function EditableCell({
     if (type === 'text') {
       return (
         <textarea
+          lang="en-IN"
+          spellCheck={true}
+          autoCorrect="on"
+          autoCapitalize="sentences"
           value={value}
           onChange={(e) => {
             e.target.style.height = 'auto';
@@ -709,6 +713,10 @@ export default function DecoratorTemplateAccordion() {
                               {isRenaming ? (
                                 <input
                                   className="category-name-input"
+                                  lang="en-IN"
+                                  spellCheck={true}
+                                  autoCorrect="on"
+                                  autoCapitalize="words"
                                   value={categoryDraft}
                                   onChange={(e) => setCategoryDraft(e.target.value)}
                                   onBlur={() => commitRenameCategory(category)}

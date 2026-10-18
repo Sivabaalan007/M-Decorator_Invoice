@@ -42,9 +42,9 @@ const defaultValues: InvoiceForm = {
   taxRate: 0,
 };
 
-// Stable Apple-inspired app theme.
+// Stable "Brass & Ivory" luxury app theme.
 const MONTH_THEMES: Array<{ name: string; accent: string; accent2: string }> = [
-  { name: 'App Theme', accent: '#0A84FF', accent2: '#34C759' },
+  { name: 'App Theme', accent: '#C9A227', accent2: '#6E7B45' },
 ];
 
 // All PDF design styles (backend/src/pdf_parts/premium/theme.ts for the 12 premium
@@ -56,7 +56,7 @@ const THEME_OPTIONS: Array<{ id: DesignStyle; label: string; accent: string }> =
   { id: 'luxury', label: 'Premium Luxury', accent: '#C9A227' },
   { id: 'wedding', label: 'Indian Wedding', accent: '#7A234B' },
   { id: 'weddingReception', label: 'Wedding Reception', accent: '#C2185B' },
-  { id: 'weddingAndReception', label: 'Wedding & Reception ✨', accent: '#6B1A3F' },
+  { id: 'weddingAndReception', label: 'Wedding & Reception', accent: '#6B1A3F' },
   { id: 'corporate', label: 'Corporate', accent: '#1E3A5F' },
   { id: 'modernMinimal', label: 'Modern Minimal', accent: '#4B5563' },
   { id: 'elegantClassic', label: 'Elegant Classic', accent: '#2F4F3E' },
@@ -96,10 +96,10 @@ function applyMonthlyTheme() {
   const docEl = document.documentElement;
   docEl.style.setProperty('--accent', accent);
   docEl.style.setProperty('--accent-2', accent2);
-  docEl.style.setProperty('--accent-3', '#FF9F0A');
-  docEl.style.setProperty('--bg', 'linear-gradient(180deg, #f5f5f7 0%, #ffffff 100%)');
-  docEl.style.setProperty('--border', '#d2d2d7');
-  docEl.style.setProperty('--shadow', '0 18px 45px rgba(0,0,0,0.08), 0 2px 10px rgba(0,0,0,0.04)');
+  docEl.style.setProperty('--accent-3', '#C97C2B');
+  docEl.style.setProperty('--bg', 'linear-gradient(180deg, #f5efe3 0%, #fdfbf8 100%)');
+  docEl.style.setProperty('--border', '#ddd0bc');
+  docEl.style.setProperty('--shadow', '0 20px 50px rgba(43,34,26,0.12), 0 2px 10px rgba(43,34,26,0.05)');
 }
 
 // Isolated component for totals to prevent global re-renders when typing line items
@@ -178,9 +178,9 @@ export default function App() {
         try {
           popupRef.document.title = 'Preparing PDF…';
           popupRef.document.body.innerHTML = `
-            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:rgba(255,255,255,0.9);">
-              <div style="border:8px solid #f3f3f3;border-top:8px solid #3498db;border-radius:50%;width:60px;height:60px;animation:spin 1s linear infinite;"></div>
-              <div style="margin-top:20px;font-size:1.2rem;color:#333;">Generating PDF, please wait...</div>
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100dvh;background:rgba(255,255,255,0.9);">
+              <div style="border:8px solid #f3f3f3;border-top:8px solid #c9a227;border-radius:50%;width:60px;height:60px;animation:spin 1s linear infinite;"></div>
+              <div style="margin-top:20px;font-size:1.2rem;color:#333;">Generating PDF, please wait…</div>
               <style>@keyframes spin {0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}</style>
             </div>
           `;
@@ -395,9 +395,9 @@ export default function App() {
           font-size: 13.5px;
         }
         .status-banner.offline-banner {
-          background: rgba(255, 159, 10, 0.14);
-          border: 1px solid rgba(255, 159, 10, 0.4);
-          color: #92400e;
+          background: rgba(201, 124, 43, 0.14);
+          border: 1px solid rgba(201, 124, 43, 0.4);
+          color: #6b4518;
         }
         .status-banner.offline-banner .status-banner-msg {
           display: inline-flex;
@@ -405,9 +405,9 @@ export default function App() {
           gap: 8px;
         }
         .status-banner.draft-banner {
-          background: rgba(10, 132, 255, 0.1);
-          border: 1px solid rgba(10, 132, 255, 0.32);
-          color: #0b3d78;
+          background: rgba(201, 162, 39, 0.12);
+          border: 1px solid rgba(201, 162, 39, 0.35);
+          color: var(--fg);
         }
         .status-banner-actions {
           display: flex;
@@ -420,7 +420,7 @@ export default function App() {
         }
         .draft-saved-indicator {
           font-size: 12px;
-          color: var(--subtle, #86868b);
+          color: var(--subtle, #8a7d6e);
           align-self: center;
         }
       `}</style>
@@ -531,11 +531,11 @@ export default function App() {
             </label>
             <label>
               Name (optional){' '}
-              <input {...register('client.name')} />
+              <input autoComplete="name" spellCheck={false} autoCorrect="off" {...register('client.name')} />
             </label>
             <label>
               Phone (optional){' '}
-              <input {...register('client.phone')} />
+              <input type="tel" autoComplete="tel" spellCheck={false} autoCorrect="off" {...register('client.phone')} />
             </label>
           </div>
         </section>
@@ -722,7 +722,7 @@ export default function App() {
             {timelineFields.map((f, idx) => (
               <div key={f.id} style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
                 <input placeholder="e.g. 9:00 AM" style={{ width: '120px' }} {...register(`timeline.${idx}.time` as const)} />
-                <input placeholder="e.g. Entrance setup begins" style={{ flex: 1 }} {...register(`timeline.${idx}.label` as const)} />
+                <input lang="en-IN" spellCheck={true} autoCorrect="on" autoCapitalize="sentences" placeholder="e.g. Entrance setup begins" style={{ flex: 1 }} {...register(`timeline.${idx}.label` as const)} />
                 <button type="button" className="danger row-remove-btn" onClick={() => removeTimeline(idx)} aria-label="Remove timeline entry">
                   <X size={16} aria-hidden />
                 </button>
@@ -738,6 +738,10 @@ export default function App() {
           <section>
             <h2><span className="h2-icon" aria-hidden><IconList/></span> Terms &amp; Conditions (optional)</h2>
             <textarea
+              lang="en-IN"
+              spellCheck={true}
+              autoCorrect="on"
+              autoCapitalize="sentences"
               rows={3}
               placeholder="e.g. 50% advance required to confirm booking. Balance due on the day of the event."
               style={{ width: '100%', resize: 'vertical' }}
@@ -769,7 +773,7 @@ export default function App() {
   </div>
   <Snackbar open={snackOpen} message={snackMsg} variant={snackVariant} onClose={() => setSnackOpen(false)} />
   {readyShareFile && (
-    <div className="modal-overlay" style={{ zIndex: 9999 }}>
+    <div className="modal-overlay">
       <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
         <h3 style={{ marginBottom: '12px', fontSize: '18px', color: 'var(--fg)' }}>Document Ready to Share</h3>
         <p style={{ marginBottom: '20px', color: 'var(--muted)', fontSize: '14px' }}>
@@ -777,9 +781,9 @@ export default function App() {
         </p>
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
           <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
-          <button 
-            type="button" 
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--accent, #0A84FF)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+          <button
+            type="button"
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--fg)', color: 'var(--accent, #C9A227)', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
             onClick={() => {
             if (navigator.share) {
               navigator.share({
