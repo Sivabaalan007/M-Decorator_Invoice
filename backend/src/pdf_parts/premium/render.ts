@@ -24,6 +24,10 @@ type Doc = PDFKit.PDFDocument & { page: { width: number; height: number } };
 
 const MARGIN = 40;
 
+function headingBoldFont(theme: PdfTheme, fonts: Fonts): string {
+  return theme.fonts.headingBold.startsWith('Inter') ? fonts.fontBold : theme.fonts.headingBold;
+}
+
 function paintPage(doc: Doc, theme: PdfTheme) {
   const { width, height } = doc.page;
   doc.save();
@@ -330,7 +334,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
 
   const titleY = logoY + logoSize + 20;
   doc
-    .font(theme.fonts.headingBold)
+    .font(headingBoldFont(theme, fonts))
     .fontSize(42)
     .fillColor(c.ink)
     .text(getHeading(invoice.docType).toUpperCase(), 0, titleY, {
@@ -353,7 +357,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
       .text('PREPARED EXCLUSIVELY FOR', 0, subY, { width, align: 'center', characterSpacing: 2 });
     subY += 16;
     doc
-      .font(theme.fonts.headingBold)
+      .font(headingBoldFont(theme, fonts))
       .fontSize(24)
       .fillColor(c.accent)
       .text(clientName, 0, subY, { width, align: 'center' });
@@ -740,10 +744,10 @@ function drawWhatsAppQrBlock(doc: Doc, theme: PdfTheme, fonts: Fonts, qr: Buffer
 
 function getDynamicThankYou(invoice: Invoice): string {
   const type = invoice.eventType || 'event';
-  const hasName = !!invoice.client?.name;
-  
-  if (hasName) {
-    const name = invoice.client!.name.split(' ')[0];
+  const clientName = invoice.client?.name?.trim();
+
+  if (clientName) {
+    const name = clientName.split(/\s+/)[0];
     const messages = [
       `Thank you for trusting us to bring your dream ${type} to life, ${name}.`,
       `We are truly honored to be part of your special ${type}, ${name}.`,
@@ -954,7 +958,7 @@ function drawThankYouPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fo
   drawCenterpiece(doc, theme, width / 2 - 90, height / 2 - 280, 180, invoice.eventType);
 
   doc
-    .font(theme.fonts.headingBold)
+    .font(headingBoldFont(theme, fonts))
     .fontSize(30)
     .fillColor(c.ink)
     .text('THANK YOU', 0, height / 2 - 100, { width, align: 'center', characterSpacing: theme.headingLetterSpacing });
@@ -1056,7 +1060,7 @@ function renderReceiptBody(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: F
   doc.restore();
 
   doc
-    .font(theme.fonts.headingBold)
+    .font(headingBoldFont(theme, fonts))
     .fontSize(22)
     .fillColor(c.ink)
     .text(getHeading(invoice.docType).toUpperCase(), contentX + chipSize + 16, y + 6, { characterSpacing: theme.headingLetterSpacing });

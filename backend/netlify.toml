@@ -3,8 +3,9 @@
 # and proxies /api/* and /health to those functions so the frontend can call them.
 
 [build]
-  # Build just the backend workspace (this file is inside backend/ so paths are relative)
-  command = "npm install --no-audit --no-fund && npm run build"
+  # Install workspace dependencies from the monorepo root so @m-decorator/shared resolves,
+  # then build the backend workspace.
+  command = "npm --prefix .. install --no-audit --no-fund && npm run build"
   publish = "public" # serve Swagger UI at site root
   functions = "netlify/functions"
 

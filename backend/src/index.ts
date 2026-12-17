@@ -525,4 +525,17 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: 'Internal Server Error' });
 });
 
-app.listen(PORT, () => {});
+const server = app.listen(PORT, () => {
+  console.log(`Backend listening on port ${PORT}`);
+});
+
+server.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(
+      `Port ${PORT} is already in use. Stop the other backend instance, then restart this server.`,
+    );
+  } else {
+    console.error('Backend failed to start:', err);
+  }
+  process.exit(1);
+});

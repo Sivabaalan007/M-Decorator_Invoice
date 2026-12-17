@@ -1,4 +1,5 @@
 import { generateInvoicePdf } from '../src/pdf.js';
+import { generateInvoicePdfModern } from '../src/pdf_modern.js';
 import { generateInvoicePdfPremium } from '../src/pdf_premium.js';
 import { isPremiumThemeId } from '../src/pdf_parts/premium/theme.js';
 import type { Invoice } from '@m-decorator/shared';
@@ -72,6 +73,8 @@ export default async function handler(req: any, res: any) {
     // Stream PDF to response
     if (isPremiumThemeId(invoice.designStyle)) {
       await generateInvoicePdfPremium(res as any, invoice);
+    } else if (invoice.designStyle === 'modern') {
+      generateInvoicePdfModern(res as any, invoice);
     } else {
       generateInvoicePdf(res as any, invoice);
     }

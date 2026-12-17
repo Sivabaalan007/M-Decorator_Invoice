@@ -281,27 +281,34 @@ export function resolveFonts(doc: PDFKit.PDFDocument): Fonts {
 // Resolves Inter font (iOS / Apple-like clean sans-serif) for modern PDF themes.
 // Falls back gracefully to Helvetica if Inter TTF files are not found.
 export function resolveInterFonts(doc: PDFKit.PDFDocument): Fonts & { fontItalic: string; fontSemiBold: string } {
-  const fontDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/fonts');
-  const regularPath  = path.join(fontDir, 'Inter-Regular.ttf');
-  const boldPath     = path.join(fontDir, 'Inter-Bold.ttf');
-  const italicPath   = path.join(fontDir, 'Inter-Italic.ttf');
-  const semiBoldPath = path.join(fontDir, 'Inter-SemiBold.ttf');
+  const candidateDirs = Array.from(
+    new Set([
+      path.resolve(__dirnameSafe, '../../assets/fonts'),
+      ...roots.flatMap((r) => [path.join(r, 'backend/assets/fonts'), path.join(r, 'assets/fonts')]),
+    ])
+  );
 
-  const hasAll = fs.existsSync(regularPath) && fs.existsSync(boldPath);
-  if (hasAll) {
-    try {
-      doc.registerFont('Inter-Regular',  regularPath);
-      doc.registerFont('Inter-Bold',     boldPath);
-      if (fs.existsSync(italicPath))   doc.registerFont('Inter-Italic',   italicPath);
-      if (fs.existsSync(semiBoldPath)) doc.registerFont('Inter-SemiBold', semiBoldPath);
-      return {
-        fontRegular:  'Inter-Regular',
-        fontBold:     'Inter-Bold',
-        fontItalic:   fs.existsSync(italicPath)   ? 'Inter-Italic'   : 'Inter-Regular',
-        fontSemiBold: fs.existsSync(semiBoldPath) ? 'Inter-SemiBold' : 'Inter-Bold',
-      };
-    } catch {
-      // Fall through to Helvetica
+  for (const fontDir of candidateDirs) {
+    const regularPath  = path.join(fontDir, 'Inter-Regular.ttf');
+    const boldPath     = path.join(fontDir, 'Inter-Bold.ttf');
+    const italicPath   = path.join(fontDir, 'Inter-Italic.ttf');
+    const semiBoldPath = path.join(fontDir, 'Inter-SemiBold.ttf');
+
+    if (fs.existsSync(regularPath) && fs.existsSync(boldPath)) {
+      try {
+        doc.registerFont('Inter-Regular',  regularPath);
+        doc.registerFont('Inter-Bold',     boldPath);
+        if (fs.existsSync(italicPath))   doc.registerFont('Inter-Italic',   italicPath);
+        if (fs.existsSync(semiBoldPath)) doc.registerFont('Inter-SemiBold', semiBoldPath);
+        return {
+          fontRegular:  'Inter-Regular',
+          fontBold:     'Inter-Bold',
+          fontItalic:   fs.existsSync(italicPath)   ? 'Inter-Italic'   : 'Inter-Regular',
+          fontSemiBold: fs.existsSync(semiBoldPath) ? 'Inter-SemiBold' : 'Inter-Bold',
+        };
+      } catch {
+        // Try next candidate directory or fall through to Helvetica
+      }
     }
   }
   return { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold', fontItalic: 'Helvetica-Oblique', fontSemiBold: 'Helvetica-Bold' };
