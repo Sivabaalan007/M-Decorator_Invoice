@@ -3,12 +3,12 @@
   position: fixed;
   top: 12px;
   right: 12px;
-  z-index: 1000;
+  z-index: var(--z-overlay, 900);
   display: flex;
   align-items: center;
   gap: 8px;
 }
-/* Brand-styled avatar button with gradient ring */
+/* Brand-styled avatar button */
 .userbar__btn {
   width: 42px;
   height: 42px;
@@ -17,9 +17,10 @@
   cursor: pointer;
   display: grid;
   place-items: center;
-  background: #fff;
+  background: var(--surface);
+  color: var(--fg);
   border: 1px solid var(--border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px oklch(23% 0.025 50 / 0.1);
   transition:
     transform 0.08s ease,
     box-shadow 0.2s ease,
@@ -47,19 +48,19 @@
 .userbar__initials {
   font-size: 13px;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--fg);
 }
 
-/* Floating menu with subtle gradient border */
+/* Floating menu */
 .userbar__menu {
   position: absolute;
   top: 50px;
   right: 0;
   width: min(86vw, 260px);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow);
   overflow: hidden;
   backdrop-filter: saturate(1.05) blur(2px);
   opacity: 0;
@@ -74,7 +75,7 @@
   width: 14px;
   height: 14px;
   transform: rotate(45deg);
-  background: #fff;
+  background: var(--surface);
   border-left: 1px solid var(--border);
   border-top: 1px solid var(--border);
 }
@@ -85,10 +86,9 @@
 }
 .userbar__menu-header .subtitle {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--muted);
 }
 
-/* Ensure menu buttons do not inherit global gradient button styles */
 .userbar__menu .userbar__menu-item {
   display: block;
   width: 100%;
@@ -96,9 +96,9 @@
   padding: 12px 12px;
   border: none;
   border-radius: 0;
-  background: #fff !important;
-  box-shadow: none !important;
-  color: #111827;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--fg);
   font: inherit;
   cursor: pointer;
 }
@@ -110,7 +110,8 @@
   }
 }
 .userbar__menu .userbar__menu-item:hover {
-  background: #f9fafb;
+  background: var(--surface-soft);
+  transform: none;
 }
 
 /* Compact adjustments on very small devices */

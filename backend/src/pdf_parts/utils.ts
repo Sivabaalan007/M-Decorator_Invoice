@@ -72,12 +72,15 @@ export function formatDate(dateStr?: string): string {
 export function buildPdfFilename(invoice: Invoice): string {
   const comp = sanitizeCompanyName(invoice.company?.name);
   const label = docTypeLabel(invoice.docType);
-  const d = invoice.invoiceDate ? new Date(invoice.invoiceDate) : new Date();
+  const parsed = invoice.invoiceDate ? new Date(invoice.invoiceDate) : new Date();
+  const d = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   const pad = (n: number) => String(n).padStart(2, '0');
   const mm = pad(d.getMonth() + 1);
   const yy = String(d.getFullYear()).slice(-2);
-  // Example: MDecorator_Receipt_IN_0825.pdf
-  return `${comp}_${label}_IN_${mm}${yy}.pdf`;
+  const numSuffix = invoice.invoiceNumber
+    ? `_${String(invoice.invoiceNumber).replace(/[^A-Za-z0-9_-]+/g, '')}`
+    : '';
+  return `${comp}_${label}_IN_${mm}${yy}${numSuffix}.pdf`;
 }
 
 function tryRegisterFont(doc: PDFKit.PDFDocument, name: string, filePath?: string | null) {
@@ -91,17 +94,6 @@ function tryRegisterFont(doc: PDFKit.PDFDocument, name: string, filePath?: strin
   }
 }
 
-const defaultFontDirs = [
-  path.resolve(process.cwd(), 'backend/assets/fonts/business'),
-  path.resolve(process.cwd(), 'backend/assets/fonts'),
-  path.resolve(process.cwd(), 'assets/fonts'),
-  path.resolve(process.cwd(), 'fonts'),
-];
-
-// Icon resolution (PNG/JPG). Place your icons into these folders.
-// Robustly compute roots both from process.cwd() and this file location to handle monorepo layouts.
-// In Netlify functions, the bundler outputs CJS where import.meta may be undefined.
-// Guard against that so we don't call fileURLToPath with undefined.
 const __filenameMaybe = (() => {
   try {
     const m: any = import.meta as any;
@@ -121,6 +113,17 @@ const roots = [
   // Extra hops for dist to project root: backend/dist/pdf_parts -> ../../../../ -> repo root
   path.resolve(__dirnameSafe, '../../../..'),
 ];
+const defaultFontDirs = Array.from(
+  new Set(
+    roots.flatMap((r) => [
+      path.join(r, 'backend/assets/fonts/business'),
+      path.join(r, 'backend/assets/fonts'),
+      path.join(r, 'assets/fonts/business'),
+      path.join(r, 'assets/fonts'),
+      path.join(r, 'fonts'),
+    ])
+  )
+);
 // Where to look for bitmap icons (PNG/JPG/WEBP). We include both the conventional
 // icons subfolders and the plain assets roots because some repos place mlogo.png
 // directly under backend/assets or assets/.

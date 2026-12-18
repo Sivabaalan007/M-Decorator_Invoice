@@ -17,7 +17,11 @@ export async function buildWhatsAppQrBuffer(invoice: Invoice): Promise<Buffer | 
   const waNumber = toWhatsAppNumber(invoice.company?.phone);
   if (!waNumber) return null;
   const docLabel = invoice.docType === 'quote' ? 'quotation' : invoice.docType === 'receipt' ? 'receipt' : 'invoice';
-  const greeting = invoice.eventType ? EVENT_META[invoice.eventType].whatsappGreeting : `Hi! I have a question about my ${docLabel}`;
+  const eventMeta =
+    invoice.eventType && Object.prototype.hasOwnProperty.call(EVENT_META, invoice.eventType)
+      ? EVENT_META[invoice.eventType]
+      : undefined;
+  const greeting = eventMeta ? eventMeta.whatsappGreeting : `Hi! I have a question about my ${docLabel}`;
   const text = `${greeting}${invoice.invoiceNumber ? ` (${invoice.invoiceNumber})` : ''}.`;
   const link = `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
   try {

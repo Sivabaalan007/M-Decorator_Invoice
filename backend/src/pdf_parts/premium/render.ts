@@ -424,7 +424,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
       other:               'Crafting memories\nthat last a lifetime.',
     };
     const evtKey = (invoice.eventType || '').toLowerCase();
-    const quote = eventQuotes[evtKey] || 'Crafting memories\nthat last a lifetime.';
+    const quote = eventQuotes[invoice.eventType || ''] || eventQuotes[evtKey] || 'Crafting memories\nthat last a lifetime.';
     const italicFont = theme.fonts.heading.startsWith('Times') ? 'Times-Italic' : 'Helvetica-Oblique';
     doc.save();
     doc.font(italicFont).fontSize(15).fillColor(c.accent).fillOpacity(0.45);
@@ -445,7 +445,11 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
     .fontSize(11)
     .fillColor(c.accent)
     .text(invoice.company?.name || '', 0, height - 90, { width, align: 'center' });
-  const tagline = invoice.eventType ? EVENT_META[invoice.eventType].tagline : 'Crafted with care for your special day';
+  const eventMeta =
+    invoice.eventType && Object.prototype.hasOwnProperty.call(EVENT_META, invoice.eventType)
+      ? EVENT_META[invoice.eventType]
+      : undefined;
+  const tagline = eventMeta ? eventMeta.tagline : 'Crafted with care for your special day';
   doc
     .font(fonts.fontRegular)
     .fontSize(9)
@@ -1041,7 +1045,7 @@ function renderItemsBody(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fon
   y = drawTestimonials(doc, theme, fonts, contentX, y, contentW, invoice.testimonials || []);
   y = drawTerms(doc, theme, fonts, contentX, y, contentW, invoice.terms || '');
 
-  y = drawWhatsAppQrBlock(doc, theme, fonts, qr, contentX, y, contentW);
+  drawWhatsAppQrBlock(doc, theme, fonts, qr, contentX, y, contentW);
   // Footer signature is intentionally omitted here for Premium Quotes/Invoices
   // because they have a dedicated 'THANK YOU' page at the end of the document.
 }

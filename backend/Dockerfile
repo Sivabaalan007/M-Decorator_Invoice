@@ -1,19 +1,16 @@
-# Backend Dockerfile (build context: backend/)
+# Backend Dockerfile (build context: repo root)
 FROM node:20-alpine AS build
 WORKDIR /app
 
-# Install deps
 COPY package.json package-lock.json* ./
-RUN npm install --production=false
+COPY shared/package.json ./shared/package.json
+COPY backend/package.json ./backend/package.json
+COPY frontend/package.json ./frontend/package.json
+RUN npm install --workspace=shared --workspace=backend --include-workspace-root
 
-# Copy source
-COPY tsconfig.json ./tsconfig.json
-COPY src ./src
-COPY assets ./assets
-COPY .env.example ./
-
-# Build TypeScript
-RUN npm run build
+COPY shared ./shared
+COPY backend ./backend
+RUN npm run build -w backend
 
 # Runtime image
 FROM node:20-alpine
@@ -21,13 +18,14 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Copy only what's needed to run
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/assets ./assets
+COPY --from=build /app/shared ./shared
+COPY --from=build /app/backend/package.json ./backend/package.json
+COPY --from=build /app/backend/dist ./backend/dist
+COPY --from=build /app/backend/assets ./backend/assets
 
-# Render will set PORT; app already reads process.env.PORT
+WORKDIR /app/backend
 EXPOSE 5000
 
 CMD ["node", "dist/index.js"]

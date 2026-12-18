@@ -1,29 +1,34 @@
-import { generateInvoicePdf } from '../src/pdf.js';
-import { generateInvoicePdfModern } from '../src/pdf_modern.js';
-import { generateInvoicePdfPremium } from '../src/pdf_premium.js';
-import { isPremiumThemeId } from '../src/pdf_parts/premium/theme.js';
 import type { Invoice } from '@m-decorator/shared';
+import {
+  initFirebaseAdmin,
+  isAuthRequired,
+  verifyBearerHeader,
+  sanitizeInvoiceNumber,
+  parseInvoiceBody,
+  validateInvoicePayload,
+  saveInvoiceToFirestore,
+  renderPdfToBuffer,
+} from '../src/firebaseAdmin.js';
 
-function setCors(res: any) {
+interface VercelRequest {
+  method?: string;
+  headers: Record<string, string | string[] | undefined>;
+  body?: unknown;
+}
+
+interface VercelResponse {
+  setHeader(name: string, value: string): void;
+  status(code: number): { send: (body: string) => void; json: (body: unknown) => void };
+}
+
+function setCors(res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
 }
 
-function genDocNumber() {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  const mm = pad(d.getMonth() + 1);
-  const dd = pad(d.getDate());
-  const hh = pad(d.getHours());
-  const mi = pad(d.getMinutes());
-  const ss = pad(d.getSeconds());
-  return `IN-${yyyy}${mm}${dd}-${hh}${mi}${ss}-TN`;
-}
-
-export default async function handler(req: any, res: any) {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(res);
   if (req.method === 'OPTIONS') {
     return res.status(204).send('');
@@ -32,55 +37,51 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Allow', 'POST, OPTIONS');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
+
   try {
+    initFirebaseAdmin();
+    const rawAuth = req.headers.authorization;
+    const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+    const authResult = await verifyBearerHeader(authHeader, isAuthRequired());
+    if ('error' in authResult) {
+      return res.status(authResult.status).json({ error: authResult.error });
+    }
+
     let invoice: Invoice;
-    if (req.body?.encodedPayload) {
+    let skipSave = false;
+    try {
+      ({ invoice, skipSave } = parseInvoiceBody(req.body));
+    } catch {
+      return res.status(400).json({ error: 'Failed to decode payload' });
+    }
+
+    const validationError = validateInvoicePayload(invoice);
+    if (validationError) {
+      return res.status(400).json({ error: validationError });
+    }
+
+    invoice.invoiceNumber = sanitizeInvoiceNumber(invoice.invoiceNumber);
+
+    const user = authResult.user;
+    if (user && !skipSave) {
       try {
-        const decoded = decodeURIComponent(Buffer.from(req.body.encodedPayload, 'base64').toString('utf8'));
-        invoice = JSON.parse(decoded);
-      } catch (e) {
-        return res.status(400).json({ error: 'Failed to decode payload' });
-      }
-    } else {
-      invoice = (req.body || {}) as Invoice;
-    }
-
-    if (!invoice?.invoiceDate || !invoice?.company?.name) {
-      return res.status(400).json({ error: 'Invalid payload. Required: invoiceDate, company.name.' });
-    }
-
-    // Document number normalization
-    const validRe = /^IN-\d{8}-\d{6}-TN$/i;
-    if (!invoice.invoiceNumber || !validRe.test(invoice.invoiceNumber)) {
-      invoice.invoiceNumber = genDocNumber();
-    } else {
-      invoice.invoiceNumber = String(invoice.invoiceNumber).replace(/-tn$/i, '-TN');
-    }
-
-    const docType = invoice.docType || 'invoice';
-    if (docType === 'invoice' || docType === 'quote') {
-      if (!Array.isArray(invoice.items) || invoice.items.length === 0) {
-        return res.status(400).json({ error: 'Quote/Invoice require at least one line item.' });
-      }
-    } else if (docType === 'receipt') {
-      const amt = invoice.payment?.amount;
-      const pdate = invoice.payment?.date;
-      if (typeof amt !== 'number' || !pdate) {
-        return res.status(400).json({ error: 'Receipt requires payment.amount (number) and payment.date (ISO date).' });
+        await saveInvoiceToFirestore(user.uid, user.email || user.name || 'Anonymous', invoice);
+      } catch (dbErr) {
+        console.error('Vercel Firestore save failed:', (dbErr as Error).message);
       }
     }
 
-    // Stream PDF to response
-    if (isPremiumThemeId(invoice.designStyle)) {
-      await generateInvoicePdfPremium(res as any, invoice);
-    } else if (invoice.designStyle === 'modern') {
-      generateInvoicePdfModern(res as any, invoice);
-    } else {
-      generateInvoicePdf(res as any, invoice);
-    }
-  } catch (err: any) {
-    if (!res.headersSent) {
-      return res.status(500).json({ error: 'Internal Server Error' });
-    }
+    const { buffer, filename } = await renderPdfToBuffer(invoice);
+    return res.status(200).json({
+      ok: true,
+      key: invoice.invoiceNumber,
+      username: user?.email || user?.name || 'Guest',
+      time: new Date().toISOString(),
+      filename,
+      data: buffer.toString('base64'),
+    });
+  } catch (err) {
+    console.error('Vercel generate-pdf failed:', (err as Error).message);
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 }

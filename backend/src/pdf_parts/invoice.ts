@@ -154,17 +154,24 @@ export function renderInvoice(res: Response, invoice: Invoice) {
     }
   };
   for (const item of invoice.items || []) {
-    if (y + 20 > pageHeight - PAGE_BOTTOM_RESERVE) {
+    const desc = (item.description || (item.showHyphen ? '-' : '')).trim();
+    const descWidth = cols[1] - cols[0] - 12;
+    doc.font(fonts.fontRegular).fontSize(10);
+    const descH = desc ? doc.heightOfString(desc, { width: descWidth }) : 12;
+    const rowH = Math.max(20, Math.ceil(descH) + 6);
+
+    if (y + rowH > pageHeight - PAGE_BOTTOM_RESERVE) {
       flushHiddenBlock();
       doc.addPage();
+      border(doc);
       y = 50;
     }
-    const amount = (item.quantity || 0) * (item.unitPrice || 0);
+    const amount = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
     subtotal += amount;
 
     if (zebra) {
       doc.save();
-      doc.rect(contentX, y - 4, tableW, 20).fill('#fffaff');
+      doc.rect(contentX, y - 4, tableW, rowH).fill('#fffaff');
       doc.restore();
     }
     zebra = !zebra;
@@ -172,14 +179,13 @@ export function renderInvoice(res: Response, invoice: Invoice) {
     const isHidden = !!item.hideAmount;
     if (isHidden) {
       if (currentHiddenStartY === null) currentHiddenStartY = y;
-      currentHiddenEndY = y + 16;
+      currentHiddenEndY = y + rowH - 4;
     } else {
       flushHiddenBlock();
     }
 
     doc.fillColor('#111827').font(fonts.fontRegular).fontSize(10);
-    const desc = (item.description || (item.showHyphen ? '-' : '')).trim();
-    doc.text(desc, cols[0] + 8, y, { width: cols[1] - cols[0] - 12 });
+    doc.text(desc, cols[0] + 8, y, { width: descWidth });
     
     const qtyText = (item.quantity === null || item.quantity === '' || item.quantity === undefined) ? (item.showHyphen ? '-' : '') : String(item.quantity);
     doc.text(qtyText, cols[1], y, { width: cols[2] - cols[1] - 12, align: 'right' });
@@ -198,7 +204,7 @@ export function renderInvoice(res: Response, invoice: Invoice) {
       });
     }
 
-    y += 20;
+    y += rowH;
   }
 
   flushHiddenBlock();
@@ -216,7 +222,13 @@ export function renderInvoice(res: Response, invoice: Invoice) {
   const cardW = 240;
   let cardH = 40;
   if (taxRate > 0) cardH += 26;
-  
+
+  if (y + 12 + cardH > pageHeight - PAGE_BOTTOM_RESERVE) {
+    doc.addPage();
+    border(doc);
+    y = 50;
+  }
+
   const cardX = contentX + tableW - cardW;
   const cardY = y + 12;
   doc.save();

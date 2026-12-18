@@ -7,6 +7,17 @@ interface InvoiceHistoryProps {
   showSnack: (message: string, variant?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
+const IN_CURRENCY = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+function formatCurrencyIN(value: unknown): string {
+  const n = Number(value);
+  return IN_CURRENCY.format(Number.isFinite(n) ? n : 0);
+}
+function formatDateSafe(iso: unknown): string {
+  if (!iso) return '-';
+  const d = new Date(String(iso));
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-IN');
+}
+
 export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,7 +27,10 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
   useEffect(() => {
     const fetchHistory = async () => {
-      if (!auth.currentUser) return;
+      if (!auth.currentUser) {
+        setLoading(false);
+        return;
+      }
       try {
         const token = await auth.currentUser.getIdToken();
         const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/invoices`, {
@@ -52,7 +66,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
       const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ encodedPayload })
+        body: JSON.stringify({ encodedPayload, skipSave: true })
       });
       if (!res.ok) throw new Error('Download failed');
       
@@ -86,7 +100,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
       const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ encodedPayload })
+        body: JSON.stringify({ encodedPayload, skipSave: true })
       });
       if (!res.ok) throw new Error('Generation failed');
       
@@ -180,11 +194,11 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
                 <div style={{ fontWeight: 600, fontSize: 'clamp(14px, 3.5vw, 15px)', color: 'var(--fg)' }}>
                   {item.client?.name || 'Unknown Client'} <span style={{ color: 'var(--subtle)', fontWeight: 400, marginLeft: '6px' }}>({item.invoiceNumber})</span>
                 </div>
-                <div style={{ fontSize: 'clamp(12px, 3vw, 13px)', color: 'var(--muted)', marginTop: '6px' }}>
-                  {new Date(item.invoiceDate).toLocaleDateString()} &middot; {item.docType?.toUpperCase()}
+                <div style={{ fontSize: 'clamp(12px, 3vw, 13px)', color: 'var(--muted)', marginTop: '6px', fontVariantNumeric: 'tabular-nums' }}>
+                  {formatDateSafe(item.invoiceDate)} &middot; {item.docType?.toUpperCase()}
                   {item.docType !== 'receipt' && item.items && ` · ${item.items.length} items`}
-                  {item.docType !== 'receipt' && item.totalAmount !== undefined && ` · ₹${item.totalAmount}`}
-                  {item.docType === 'receipt' && item.payment && ` · ₹${item.payment.amount}`}
+                  {item.docType !== 'receipt' && item.totalAmount !== undefined && ` · ${formatCurrencyIN(item.totalAmount)}`}
+                  {item.docType === 'receipt' && item.payment && ` · ${formatCurrencyIN(item.payment.amount)}`}
                 </div>
               </div>
             </div>
@@ -212,7 +226,7 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
               <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
               <button 
                 type="button" 
-                style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--accent, #0A84FF)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--fg)', color: 'var(--accent)', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
                 onClick={() => {
                 if (navigator.share) {
                   navigator.share({

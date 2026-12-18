@@ -81,6 +81,10 @@ export function useDraftAutosave<T extends Record<string, any>>(
   }, [pendingDraft, reset]);
 
   const discardDraft = useCallback(() => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {
@@ -90,6 +94,10 @@ export function useDraftAutosave<T extends Record<string, any>>(
   }, []);
 
   const clearDraft = useCallback(() => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {

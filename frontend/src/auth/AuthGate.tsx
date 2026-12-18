@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  auth,
   onUserChanged,
   signOutUser,
   getPersistenceMode,
@@ -255,7 +256,6 @@ function ResendVerification({ email }: { email: string }) {
     setInfo(null);
     setErr(null);
     try {
-      const { auth } = await import('./firebase');
       if (auth.currentUser) {
         await sendEmailVerification(auth.currentUser);
         setInfo('Verification email resent. Please check your inbox or spam folder.');
@@ -311,7 +311,6 @@ function AuthForm() {
         await signInEmail(email, password);
       } else {
         await signUpEmail(email, password);
-        const { auth } = await import('./firebase');
         if (auth.currentUser) {
           await sendEmailVerification(auth.currentUser);
           setInfo('Account created! Verification email sent — check your inbox.');

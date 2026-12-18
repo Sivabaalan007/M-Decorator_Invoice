@@ -1,4 +1,4 @@
-import { createContext, Fragment, useEffect, useState } from 'react';
+import { createContext, Fragment, useState } from 'react';
 import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
 import { Plus, Trash2, FileClock, ChevronLeft, Share2, WifiOff, X } from 'lucide-react';
 import { auth } from './auth/firebase';
@@ -24,6 +24,11 @@ export const FieldArrayContext = createContext<{
 
 type InvoiceForm = Invoice;
 
+const toLocalISODate = (d = new Date()) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 const generateInvoiceNumber = () => {
   const d = new Date();
   return `INV-${d.getFullYear()}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
@@ -31,7 +36,7 @@ const generateInvoiceNumber = () => {
 
 const defaultValues: InvoiceForm = {
   invoiceNumber: generateInvoiceNumber(),
-  invoiceDate: new Date().toISOString().slice(0, 10),
+  invoiceDate: toLocalISODate(),
   dueDate: '',
   docType: 'quote',
   designStyle: 'legacy',
@@ -41,11 +46,6 @@ const defaultValues: InvoiceForm = {
   notes: '',
   taxRate: 0,
 };
-
-// Stable "Brass & Ivory" luxury app theme.
-const MONTH_THEMES: Array<{ name: string; accent: string; accent2: string }> = [
-  { name: 'App Theme', accent: '#C9A227', accent2: '#6E7B45' },
-];
 
 // All PDF design styles (backend/src/pdf_parts/premium/theme.ts for the 12 premium
 // ones). Accent colors here mirror the theme configs there, just for the picker's
@@ -75,38 +75,10 @@ const EVENT_TYPE_OPTIONS: Array<{ id: EventType; label: string }> = (Object.keys
   label: EVENT_META[id].label,
 }));
 
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const h = hex.replace('#', '');
-  const bigint = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
-  return { r: (bigint >> 16) & 255, g: (bigint >> 8) & 255, b: bigint & 255 };
-}
-
-function clamp(n: number, min = 0, max = 255) { return Math.max(min, Math.min(max, n)); }
-function lighten(hex: string, amount: number) {
-  // amount 0..1 -> mix with white
-  const { r, g, b } = hexToRgb(hex);
-  const R = clamp(Math.round(r + (255 - r) * amount));
-  const G = clamp(Math.round(g + (255 - g) * amount));
-  const B = clamp(Math.round(b + (255 - b) * amount));
-  return '#' + [R, G, B].map((v) => v.toString(16).padStart(2, '0')).join('');
-}
-
-function applyMonthlyTheme() {
-  const { accent, accent2 } = MONTH_THEMES[0];
-  const docEl = document.documentElement;
-  docEl.style.setProperty('--accent', accent);
-  docEl.style.setProperty('--accent-2', accent2);
-  docEl.style.setProperty('--accent-3', '#C97C2B');
-  docEl.style.setProperty('--bg', 'linear-gradient(180deg, #f5efe3 0%, #fdfbf8 100%)');
-  docEl.style.setProperty('--border', '#ddd0bc');
-  docEl.style.setProperty('--shadow', '0 20px 50px rgba(43,34,26,0.12), 0 2px 10px rgba(43,34,26,0.05)');
-}
-
 // Isolated component for totals to prevent global re-renders when typing line items
 const InvoiceTotals = ({ control, register, taxRate }: { control: any, register: any, taxRate: number }) => {
   const items = useWatch({ control, name: 'items' });
   const useCustomTotal = useWatch({ control, name: 'useCustomTotal' });
-  const customTotal = useWatch({ control, name: 'customTotal' });
   const subtotal = (items || []).reduce((sum: number, it: any) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
   const tax = subtotal * taxRate;
   const total = subtotal + tax;
@@ -135,9 +107,6 @@ const InvoiceTotals = ({ control, register, taxRate }: { control: any, register:
 };
 
 export default function App() {
-  useEffect(() => {
-    applyMonthlyTheme();
-  }, []);
   const [view, setView] = useState<'form' | 'history'>('form');
   const [showLoader, setShowLoader] = useState(false);
   const methods = useForm<InvoiceForm>({ defaultValues });
@@ -168,12 +137,33 @@ export default function App() {
   if (submitting) return;
   setSubmitting(true);
   setShowLoader(true);
+    let popupRef: Window | null = null;
+    const closePopup = () => {
+      if (popupRef && !popupRef.closed) {
+        try { popupRef.close(); } catch {}
+      }
+      popupRef = null;
+    };
     try {
+      // Guard: For receipts, Received Date is mandatory; do not open tab or call API if missing
+      if ((data.docType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
+        showSnack('Please select the Received Date before generating the receipt.', 'error');
+        try { setFocus('payment.date' as any); } catch {}
+        return;
+      }
+      if ((data.docType !== 'receipt') && (!Array.isArray(data.items) || data.items.length === 0)) {
+        showSnack('Please add at least one line item before generating the PDF.', 'error');
+        return;
+      }
+      if (!navigator.onLine) {
+        showSnack('You appear to be offline. Please check your connection and try again.', 'error');
+        return;
+      }
       // Detect platform upfront and, for iOS Safari, open a placeholder tab immediately
       // so it's created within the original user gesture. We'll navigate it later.
       const isIOS = /iP(ad|hone|od)/i.test(navigator.userAgent);
       const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
-      const popupRef = (isIOS && isSafari && action === 'download') ? window.open('', '_blank') : null;
+      popupRef = (isIOS && isSafari && action === 'download') ? window.open('', '_blank') : null;
       if (popupRef) {
         try {
           popupRef.document.title = 'Preparing PDF…';
@@ -186,18 +176,7 @@ export default function App() {
           `;
         } catch {}
       }
-      // Guard: For receipts, Received Date is mandatory; do not call API if missing
-      if ((data.docType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
-        showSnack('Please select the Received Date before generating the receipt.', 'error');
-        try { setFocus('payment.date' as any); } catch {}
-        return;
-      }
-      if (!navigator.onLine) {
-        showSnack('You appear to be offline. Please check your connection and try again.', 'error');
-        if (popupRef) { try { popupRef.close(); } catch {} }
-        return;
-      }
-  let invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
+  const invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
   const payload: InvoiceForm = {
     ...data,
     invoiceNumber: invNo,
@@ -253,6 +232,7 @@ export default function App() {
     window.clearTimeout(timeoutId);
   }
       if (!res.ok) {
+        closePopup();
         const text = await res.text();
         // Avoid native alert; show inline error
         showSnack(`Failed to generate PDF (${res.status}). ${text || 'Please try again.'}`, 'error');
@@ -288,6 +268,7 @@ export default function App() {
         showSnack('Shared successfully.', 'success');
         return;
       } catch (shareErr: any) {
+        closePopup();
         if (shareErr.name !== 'AbortError') {
           // Gesture timeout. Show immediate share button popup.
           setReadyShareFile(file);
@@ -334,6 +315,7 @@ export default function App() {
   clearDraft();
   showSnack('PDF downloaded successfully.', 'success');
     } catch (err: any) {
+      closePopup();
       if (err?.name === 'AbortError') {
         showSnack('The request timed out. Please check your connection and try again.', 'error');
       } else if (err instanceof TypeError) {
@@ -376,13 +358,6 @@ export default function App() {
   return (
     <>
       <style>{`
-        :root {
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-        }
-        body, input, button, select, textarea {
-          font-family: inherit;
-          font-size: clamp(14px, 2.5vw, 16px);
-        }
         .status-banner {
           display: flex;
           flex-wrap: wrap;
@@ -494,7 +469,7 @@ export default function App() {
                 const sub = (currentItems || []).reduce((sum: number, it) => sum + (Number(it.quantity)||0) * (Number(it.unitPrice)||0), 0);
                 const tot = useCustomTotal ? (Number(customTotal) || 0) : (sub + sub * tRate);
                 const payment = getValues('payment');
-                const today = new Date().toISOString().slice(0, 10);
+                const today = toLocalISODate();
                 if (!payment) {
                   setValue('payment', { amount: tot, date: today, method: 'Online', type: 'Advance', reference: '' });
                 } else {
@@ -570,7 +545,17 @@ export default function App() {
             {docType === 'invoice' && (
               <label>
                 Tax Rate (%){' '}
-                <input type="number" min={0} step={0.01} value={(taxRate||0)*100} onChange={e => setValue('taxRate', Number(e.target.value)/100)} />
+                <input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  value={taxRate ? Math.round(taxRate * 10000) / 100 : ''}
+                  placeholder="0"
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setValue('taxRate', raw === '' ? 0 : Math.max(0, Number(raw) / 100));
+                  }}
+                />
               </label>
             )}
             {docType !== 'receipt' && (

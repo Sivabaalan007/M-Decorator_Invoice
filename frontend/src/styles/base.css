@@ -3,11 +3,12 @@
 }
 html {
   background: oklch(96% 0.013 85);
+  overflow-x: clip;
 }
 body {
   margin: 0;
   min-width: 320px;
-  overflow-x: hidden;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-ui);

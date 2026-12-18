@@ -86,14 +86,19 @@ export default function DatePicker({
         setOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     // Use pointerdown so it also works on touch + pen, with mouse fallback
     document.addEventListener('pointerdown', onAnyDown);
     document.addEventListener('mousedown', onAnyDown);
+    document.addEventListener('keydown', onKeyDown);
     // Some older mobile UAs only dispatch touchstart; mark passive to avoid scroll blocking
     document.addEventListener('touchstart', onAnyDown, { passive: true } as any);
     return () => {
       document.removeEventListener('pointerdown', onAnyDown);
       document.removeEventListener('mousedown', onAnyDown);
+      document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('touchstart', onAnyDown as any);
     };
   }, []);

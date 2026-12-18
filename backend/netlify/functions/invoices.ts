@@ -1,48 +1,24 @@
-import { getApps, App, initializeApp, cert } from 'firebase-admin/app';
-import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import {
+  initFirebaseAdmin,
+  verifyBearerHeader,
+  listInvoicesForUser,
+} from '../../src/firebaseAdmin.js';
 
-// Initialize Firebase Admin (lazy)
-let firebaseApp: App | undefined;
-function initFirebaseAdmin() {
-  if (getApps().length) return getApps()[0];
-  const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
-  let cfg: unknown;
-  if (json) {
-    try {
-      cfg = JSON.parse(json);
-    } catch {
-      /* ignore */
-    }
-  }
-  if (!cfg && b64) {
-    try {
-      cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
-    } catch {
-      /* ignore */
-    }
-  }
-
-  if (cfg && (cfg as any).private_key) {
-    (cfg as any).private_key = (cfg as any).private_key.replace(/\\n/g, '\n');
-  }
-
-  if (cfg) {
-    try {
-      firebaseApp = initializeApp({ credential: cert(cfg) });
-    } catch (error) {}
-  }
-  return firebaseApp;
+interface NetlifyEvent {
+  httpMethod: string;
+  headers: Record<string, string | undefined>;
 }
 
-export const handler = async (event: any) => {
-  // Handle CORS preflight
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+};
+
+export const handler = async (event: NetlifyEvent) => {
   if (event.httpMethod === 'OPTIONS') {
     return {
       statusCode: 204,
       headers: {
-        'Access-Control-Allow-Origin': '*',
+        ...CORS_HEADERS,
         'Access-Control-Allow-Methods': 'GET, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',
         'Access-Control-Max-Age': '86400',
@@ -54,62 +30,37 @@ export const handler = async (event: any) => {
   if (event.httpMethod !== 'GET') {
     return {
       statusCode: 405,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        Allow: 'GET, OPTIONS',
-      },
+      headers: { ...CORS_HEADERS, Allow: 'GET, OPTIONS' },
       body: JSON.stringify({ error: 'Method Not Allowed' }),
     };
   }
 
   try {
-    const authHeader = event.headers.authorization || event.headers.Authorization || '';
-    const match = /^Bearer\s+(.+)$/i.exec(authHeader);
-
-    if (!match) {
+    initFirebaseAdmin();
+    const authHeader = event.headers.authorization || event.headers.Authorization;
+    const authResult = await verifyBearerHeader(authHeader, true);
+    if ('error' in authResult) {
       return {
-        statusCode: 401,
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: JSON.stringify({ error: 'Missing bearer token' }),
+        statusCode: authResult.status,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ error: authResult.error }),
       };
     }
 
-    initFirebaseAdmin();
-
-    const idToken = match[1];
-    const adminAuth = getAdminAuth();
-    const decoded = await adminAuth.verifyIdToken(idToken, true);
-
-    const db = getFirestore();
-    const snapshot = await db.collection('invoices').where('userId', '==', decoded.uid).get();
-
-    const invoices = snapshot.docs.map((doc) => {
-      const data = doc.data();
-      // createdAt should be a Firestore Timestamp, but guard against it having been
-      // overwritten with a plain string so one bad doc can't break the whole list.
-      const createdAt =
-        data.createdAt && typeof data.createdAt.toDate === 'function'
-          ? data.createdAt.toDate().toISOString()
-          : data.createdAt || null;
-      return {
-        id: doc.id,
-        ...data,
-        createdAt,
-      };
-    });
-
+    const invoices = await listInvoicesForUser(authResult.user!.uid);
     return {
       statusCode: 200,
       headers: {
-        'Access-Control-Allow-Origin': '*',
+        ...CORS_HEADERS,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(invoices),
     };
-  } catch (err: any) {
+  } catch (err) {
+    console.error('Netlify invoices failed:', (err as Error).message);
     return {
-      statusCode: err.code === 'auth/id-token-expired' ? 401 : 500,
-      headers: { 'Access-Control-Allow-Origin': '*' },
+      statusCode: 500,
+      headers: CORS_HEADERS,
       body: JSON.stringify({ error: 'Internal Server Error' }),
     };
   }

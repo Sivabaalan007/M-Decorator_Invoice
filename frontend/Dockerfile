@@ -1,30 +1,26 @@
-# Frontend Dockerfile (build context: frontend/)
+# Frontend Dockerfile (build context: repo root)
 FROM node:20-alpine AS build
 WORKDIR /app
 
-# Install deps
 COPY package.json package-lock.json* ./
-RUN npm install --production=false
+COPY shared/package.json ./shared/package.json
+COPY backend/package.json ./backend/package.json
+COPY frontend/package.json ./frontend/package.json
+RUN npm install --workspace=shared --workspace=frontend --include-workspace-root
 
-# Copy source and build
-COPY . .
-RUN npm run build
+COPY shared ./shared
+COPY frontend ./frontend
+RUN npm run build -w frontend
 
 # Runtime (Nginx)
 FROM nginx:1.27-alpine
 WORKDIR /usr/share/nginx/html
 
-# Copy built assets
-COPY --from=build /app/dist ./
+COPY --from=build /app/frontend/dist ./
+COPY frontend/deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 
-# Nginx config with templated backend URL for /api proxy
-COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
-
-# Default backend target (can override at runtime with BACKEND_URL env var)
-# Point to your live backend on Render by default
 ENV BACKEND_URL=https://m-decorator-invoice.onrender.com
 
-# Copy lightweight health page
 RUN echo "ok" > /usr/share/nginx/html/healthz
 
 EXPOSE 80

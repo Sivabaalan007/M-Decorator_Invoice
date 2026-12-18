@@ -22,7 +22,7 @@
   margin: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: var(--shadow);
   padding: 0.625rem;
   z-index: 1000;
@@ -73,15 +73,15 @@
   place-items: center;
   border-radius: 0.5rem;
   border: 1px solid transparent;
-  background: #fff;
-  color: #374151;
+  background: var(--surface);
+  color: var(--fg);
   padding: 0;
 }
 .dp-grid .cell:hover {
   background: var(--surface-soft);
 }
 .dp-grid .cell.out {
-  color: #9ca3af;
+  color: var(--subtle);
 }
 .dp-grid .cell.disabled {
   opacity: 0.45;
@@ -89,7 +89,7 @@
 }
 .dp-grid .cell.selected {
   background: var(--accent);
-  color: #fff;
+  color: var(--fg);
   font-weight: 700;
 }
 .dp-footer {
@@ -101,7 +101,8 @@
 .dp-footer .link {
   background: transparent;
   border: 0;
-  color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
   cursor: pointer;
   box-shadow: none;
   min-height: 32px;
