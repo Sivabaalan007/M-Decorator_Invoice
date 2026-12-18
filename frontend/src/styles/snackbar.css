@@ -5,13 +5,13 @@
   bottom: 16px;
   display: flex;
   justify-content: center;
-  pointer-events: none; /* let clicks pass except on the snackbar itself */
+  pointer-events: none;
   z-index: var(--z-toast, 1100);
   opacity: 0;
   transform: translateY(12px);
   transition:
-    opacity 150ms ease,
-    transform 150ms ease;
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out);
 }
 
 .snackbar-root.open {
@@ -20,23 +20,14 @@
 }
 
 .snackbar {
-  font:
-    14px/1.4 system-ui,
-    -apple-system,
-    Segoe UI,
-    Roboto,
-    Ubuntu,
-    Cantarell,
-    'Helvetica Neue',
-    Arial,
-    'Noto Sans',
-    'Apple Color Emoji',
-    'Segoe UI Emoji';
-  background: #111;
-  color: #fff;
-  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.4;
+  background: var(--info-bg);
+  color: var(--surface);
+  border-radius: var(--radius);
   padding: 10px 12px;
-  box-shadow: var(--shadow, 0 6px 16px rgba(0, 0, 0, 0.2));
+  box-shadow: var(--shadow);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -45,7 +36,9 @@
 }
 
 .snackbar .snackbar-icon {
-  opacity: 0.9;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.92;
 }
 .snackbar .snackbar-message {
   white-space: pre-line;
@@ -55,26 +48,31 @@
   background: transparent;
   color: inherit;
   border: 0;
-  font-size: 18px;
-  line-height: 1;
+  padding: 4px;
+  min-height: 28px;
+  min-width: 28px;
+  box-shadow: none;
   cursor: pointer;
   margin-left: 4px;
 }
+.snackbar .snackbar-close:hover {
+  transform: none;
+  opacity: 0.8;
+}
 
 .snackbar-success {
-  background: #05603a;
+  background: var(--success);
 }
 .snackbar-error {
-  background: #991b1b;
+  background: var(--danger);
 }
 .snackbar-info {
-  background: #1f2937;
+  background: var(--info-bg);
 }
 .snackbar-warning {
-  background: #8a5a00;
+  background: var(--warning);
 }
 
-/* Mobile: show snackbar at the top, not the bottom */
 @media (max-width: 720px) {
   .snackbar-root {
     top: 12px;

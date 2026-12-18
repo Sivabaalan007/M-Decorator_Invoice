@@ -23,17 +23,17 @@
 .category-toggle:hover,
 .category-toggle-btn:hover,
 .category-toggle-improved:hover {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--accent);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 6px oklch(23% 0.025 50 / 0.06);
 }
 
 .category-toggle.expanded,
 .category-toggle-btn.expanded,
 .category-toggle-improved.expanded {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--accent);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 6px oklch(23% 0.025 50 / 0.06);
 }
 
 .category-name-section {
@@ -83,9 +83,9 @@
 .category-toggle.expanded .category-count-new,
 .category-toggle-btn.expanded .category-count-new,
 .category-toggle-improved.expanded .category-count-improved {
-  background: rgba(10, 132, 255, 0.08);
-  border-color: rgba(10, 132, 255, 0.12);
-  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--fg);
 }
 
 /* Select All Buttons */
@@ -112,9 +112,9 @@
 .category-select-all:hover,
 .select-all-btn-new:hover,
 .select-all-improved:hover {
-  background: #fff;
-  border-color: var(--border);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 2px 6px oklch(23% 0.025 50 / 0.06);
 }
 
 /* Section Containers */
@@ -132,10 +132,10 @@
 .category-section-improved {
   margin-bottom: 24px;
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   overflow: hidden;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color var(--dur-short) var(--ease-out);
 }
 
 /* Responsive Design */

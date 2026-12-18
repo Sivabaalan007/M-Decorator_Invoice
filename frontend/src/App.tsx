@@ -1,6 +1,36 @@
-import { createContext, Fragment, useState } from 'react';
+import { createContext, useState } from 'react';
 import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
-import { Plus, Trash2, FileClock, ChevronLeft, Share2, WifiOff, X } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Banknote,
+  Calendar,
+  CalendarClock,
+  ChevronLeft,
+  FileClock,
+  FileDown,
+  FileText,
+  Image as ImageIcon,
+  List,
+  MessageSquareQuote,
+  Palette,
+  Percent,
+  Phone,
+  Plus,
+  Receipt,
+  RotateCcw,
+  Scale,
+  ScrollText,
+  Shapes,
+  Share2,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  User,
+  UserRound,
+  Users,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { auth } from './auth/firebase';
 import InvoiceHistory from './components/InvoiceHistory';
 import DatePicker from './components/DatePicker';
@@ -40,6 +70,7 @@ const defaultValues: InvoiceForm = {
   dueDate: '',
   docType: 'quote',
   designStyle: 'legacy',
+  iconStyle: 'abstract',
   company: { name: VENDOR.name, address: VENDOR.address, phone: VENDOR.phone, email: VENDOR.email },
   client: { title: undefined, name: '', address: '', phone: '', email: '' },
   items: [{ description: '', quantity: 1, unitPrice: 0 }],
@@ -357,48 +388,6 @@ export default function App() {
 
   return (
     <>
-      <style>{`
-        .status-banner {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          padding: 10px 14px;
-          border-radius: 10px;
-          margin-bottom: 14px;
-          font-size: 13.5px;
-        }
-        .status-banner.offline-banner {
-          background: rgba(201, 124, 43, 0.14);
-          border: 1px solid rgba(201, 124, 43, 0.4);
-          color: #6b4518;
-        }
-        .status-banner.offline-banner .status-banner-msg {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .status-banner.draft-banner {
-          background: rgba(201, 162, 39, 0.12);
-          border: 1px solid rgba(201, 162, 39, 0.35);
-          color: var(--fg);
-        }
-        .status-banner-actions {
-          display: flex;
-          gap: 8px;
-        }
-        .status-banner-actions button {
-          min-height: 32px;
-          padding: 6px 12px;
-          font-size: 12.5px;
-        }
-        .draft-saved-indicator {
-          font-size: 12px;
-          color: var(--subtle, #8a7d6e);
-          align-self: center;
-        }
-      `}</style>
   {showLoader && <Loader text="Generating PDF, please wait..." />}
     <div className="container">
       {!isOnline && (
@@ -410,8 +399,8 @@ export default function App() {
         <div className="status-banner draft-banner" role="status">
           <span>We found a saved draft from {formatRelativeTime(draftSavedAt)}. Restore it?</span>
           <div className="status-banner-actions">
-            <button type="button" className="secondary-btn" onClick={discardDraft}>Discard</button>
-            <button type="button" onClick={restoreDraft}>Restore Draft</button>
+            <button type="button" className="secondary-btn" onClick={discardDraft}><Trash2 size={14} aria-hidden /> Discard</button>
+            <button type="button" onClick={restoreDraft}><RotateCcw size={14} aria-hidden /> Restore Draft</button>
           </div>
         </div>
       )}
@@ -493,33 +482,37 @@ export default function App() {
         <input type="hidden" {...register('invoiceNumber')} />
 
         <section>
-          <h2><span className="h2-icon" aria-hidden><IconUsers/></span> Client (optional)</h2>
+          <h2><span className="h2-icon" aria-hidden><Users size={18} /></span> Client (optional)</h2>
           <div className="grid">
-            <label>
-              Title
+            <div className="field-group">
+              <span>Title</span>
               <div className="segmented segmented-wide" role="radiogroup" aria-label="Client Title">
-                <input id="ctitle-mr" className="seg-radio" type="radio" value="Mr" {...register('client.title')} />
-                <label htmlFor="ctitle-mr"><IconMr /> Mr</label>
-                <input id="ctitle-mrs" className="seg-radio" type="radio" value="Mrs" {...register('client.title')} />
-                <label htmlFor="ctitle-mrs"><IconMrs /> Mrs</label>
+                <span className="seg-option">
+                  <input id="ctitle-mr" className="seg-radio" type="radio" value="Mr" {...register('client.title')} />
+                  <label htmlFor="ctitle-mr"><User size={16} aria-hidden /> Mr</label>
+                </span>
+                <span className="seg-option">
+                  <input id="ctitle-mrs" className="seg-radio" type="radio" value="Mrs" {...register('client.title')} />
+                  <label htmlFor="ctitle-mrs"><UserRound size={16} aria-hidden /> Mrs</label>
+                </span>
               </div>
-            </label>
+            </div>
             <label>
               Name (optional){' '}
               <input autoComplete="name" spellCheck={false} autoCorrect="off" {...register('client.name')} />
             </label>
             <label>
-              Phone (optional){' '}
+              <span className="label-icon"><Phone size={15} aria-hidden /> <span>Phone (optional)</span></span>
               <input type="tel" autoComplete="tel" spellCheck={false} autoCorrect="off" {...register('client.phone')} />
             </label>
           </div>
         </section>
 
         <section>
-          <h2><span className="h2-icon" aria-hidden><IconCalendarMini/></span> Details</h2>
+          <h2><span className="h2-icon" aria-hidden><Calendar size={18} /></span> Details</h2>
           <div className="grid">
           <label>
-              <span className="label-icon"><IconCalendarMini/> <span>Date</span></span>
+              <span className="label-icon"><Calendar size={15} aria-hidden /> <span>Date</span></span>
               <Controller
                 name="invoiceDate"
                 control={control}
@@ -532,7 +525,7 @@ export default function App() {
             </label>
       {docType !== 'receipt' && (
               <label>
-                <span className="label-icon"><IconCalendarMini/> <span>{docType === 'quote' ? 'Valid Until' : 'Due Date'}</span></span>
+                <span className="label-icon"><Calendar size={15} aria-hidden /> <span>{docType === 'quote' ? 'Valid Until' : 'Due Date'}</span></span>
                 <Controller
                   name="dueDate"
                   control={control}
@@ -544,7 +537,7 @@ export default function App() {
             )}
             {docType === 'invoice' && (
               <label>
-                Tax Rate (%){' '}
+                <span className="label-icon"><Percent size={15} aria-hidden /> <span>Tax Rate (%)</span></span>
                 <input
                   type="number"
                   min={0}
@@ -560,7 +553,7 @@ export default function App() {
             )}
             {docType !== 'receipt' && (
               <label>
-                Event Type (optional)
+                <span className="label-icon"><Sparkles size={15} aria-hidden /> <span>Event Type (optional)</span></span>
                 <Controller
                   name="eventType"
                   control={control}
@@ -582,26 +575,41 @@ export default function App() {
                 />
               </label>
             )}
-            <label>
-              Design Style
+            {docType !== 'receipt' && (
+              <div className="field-group">
+                <span className="label-icon"><Shapes size={15} aria-hidden /> <span>Item Icons (Premium PDF)</span></span>
+                <div className="segmented segmented-wide" role="radiogroup" aria-label="Item Icons">
+                  <span className="seg-option">
+                    <input id="icon-abstract" className="seg-radio" type="radio" value="abstract" {...register('iconStyle')} />
+                    <label htmlFor="icon-abstract"><Shapes size={16} aria-hidden /> <span>Abstract</span></label>
+                  </span>
+                  <span className="seg-option">
+                    <input id="icon-image" className="seg-radio" type="radio" value="image" {...register('iconStyle')} />
+                    <label htmlFor="icon-image"><ImageIcon size={16} aria-hidden /> <span>Real Image</span></label>
+                  </span>
+                </div>
+              </div>
+            )}
+            <div className="field-group field-full">
+              <span className="label-icon"><Palette size={15} aria-hidden /> <span>Design Style</span></span>
               <div className="theme-grid" role="radiogroup" aria-label="Design Style">
                 {THEME_OPTIONS.map((t) => (
-                  <Fragment key={t.id}>
+                  <div className="theme-option" key={t.id}>
                     <input id={`style-${t.id}`} className="theme-radio" type="radio" value={t.id} {...register('designStyle')} />
                     <label htmlFor={`style-${t.id}`} className="theme-card">
                       <span className="theme-swatch" style={{ background: t.accent }} aria-hidden />
-                      {t.label}
+                      <span>{t.label}</span>
                     </label>
-                  </Fragment>
+                  </div>
                 ))}
               </div>
-            </label>
+            </div>
           </div>
         </section>
 
         {docType === 'receipt' && (
           <section>
-            <h2><span className="h2-icon" aria-hidden><IconPayment/></span> Payment</h2>
+            <h2><span className="h2-icon" aria-hidden><Banknote size={18} /></span> Payment</h2>
             <div className="grid">
               <label>
                 Amount Received{' '}
@@ -639,17 +647,21 @@ export default function App() {
                   }}
                 />
               </label>
-              <label>
-                <span className="label-icon"><IconAdvance/> <span>Payment Type</span></span>
+              <div className="field-group">
+                <span className="label-icon"><ArrowDownToLine size={15} aria-hidden /> <span>Payment Type</span></span>
                 <div className="segmented segmented-wide" role="radiogroup" aria-label="Payment Type">
-                  <input id="ptype-adv" className="seg-radio" type="radio" value="Advance" {...register('payment.type')} />
-                  <label htmlFor="ptype-adv"><IconAdvance /> <span>Advance</span></label>
-                  <input id="ptype-bal" className="seg-radio" type="radio" value="Balance" {...register('payment.type')} />
-                  <label htmlFor="ptype-bal"><IconBalance /> <span>Balance</span></label>
+                  <span className="seg-option">
+                    <input id="ptype-adv" className="seg-radio" type="radio" value="Advance" {...register('payment.type')} />
+                    <label htmlFor="ptype-adv"><ArrowDownToLine size={16} aria-hidden /> <span>Advance</span></label>
+                  </span>
+                  <span className="seg-option">
+                    <input id="ptype-bal" className="seg-radio" type="radio" value="Balance" {...register('payment.type')} />
+                    <label htmlFor="ptype-bal"><Scale size={16} aria-hidden /> <span>Balance</span></label>
+                  </span>
                 </div>
-              </label>
+              </div>
               <label>
-                <span className="label-icon"><IconCalendarMini/> <span>Received Date</span></span>
+                <span className="label-icon"><Calendar size={15} aria-hidden /> <span>Received Date</span></span>
                 <Controller
                   name="payment.date"
                   control={control}
@@ -660,22 +672,26 @@ export default function App() {
                 />
                 {errors.payment?.date && <small>{String(errors.payment.date.message || 'Required')}</small>}
               </label>
-              <label>
-                <span className="label-icon"><IconCash/> <span>Method</span></span>
+              <div className="field-group">
+                <span className="label-icon"><Banknote size={15} aria-hidden /> <span>Method</span></span>
                 <div className="segmented segmented-wide" role="radiogroup" aria-label="Payment Method">
-                  <input id="method-upi" className="seg-radio" type="radio" value="Online" {...register('payment.method')} />
-                  <label htmlFor="method-upi"><IconUPI /> <span>Online</span></label>
-                  <input id="method-cash" className="seg-radio" type="radio" value="Cash" {...register('payment.method')} />
-                  <label htmlFor="method-cash"><IconCash /> <span>Cash</span></label>
+                  <span className="seg-option">
+                    <input id="method-upi" className="seg-radio" type="radio" value="Online" {...register('payment.method')} />
+                    <label htmlFor="method-upi"><Smartphone size={16} aria-hidden /> <span>Online</span></label>
+                  </span>
+                  <span className="seg-option">
+                    <input id="method-cash" className="seg-radio" type="radio" value="Cash" {...register('payment.method')} />
+                    <label htmlFor="method-cash"><Banknote size={16} aria-hidden /> <span>Cash</span></label>
+                  </span>
                 </div>
-              </label>
+              </div>
             </div>
           </section>
         )}
 
         {docType !== 'receipt' && (
           <section>
-            <h2><span className="h2-icon" aria-hidden><IconList/></span> Line Items</h2>
+            <h2><span className="h2-icon" aria-hidden><List size={18} /></span> Line Items</h2>
             
             {docType === 'quote' && (
               <DecoratorTemplateAccordion />
@@ -703,7 +719,7 @@ export default function App() {
 
         {docType !== 'receipt' && (
           <section>
-            <h2><span className="h2-icon" aria-hidden><IconCalendarMini/></span> Event Timeline (optional)</h2>
+            <h2><span className="h2-icon" aria-hidden><CalendarClock size={18} /></span> Event Timeline (optional)</h2>
             {timelineFields.map((f, idx) => (
               <div key={f.id} style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
                 <input placeholder="e.g. 9:00 AM" style={{ width: '120px' }} {...register(`timeline.${idx}.time` as const)} />
@@ -721,7 +737,7 @@ export default function App() {
 
         {docType !== 'receipt' && (
           <section>
-            <h2><span className="h2-icon" aria-hidden><IconList/></span> Terms &amp; Conditions (optional)</h2>
+            <h2><span className="h2-icon" aria-hidden><ScrollText size={18} /></span> Terms &amp; Conditions (optional)</h2>
             <textarea
               lang="en-IN"
               spellCheck={true}
@@ -743,11 +759,11 @@ export default function App() {
           </div>
         )}
         <div className="actions" style={{ display: 'flex', gap: '12px' }}>
-          <button type="button" onClick={handleSubmit((d) => onSubmit(d, 'share'), onInvalid)} disabled={isSubmitting || submitting} className="secondary-btn" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            <Share2 size={18} /> Share Directly
+          <button type="button" onClick={handleSubmit((d) => onSubmit(d, 'share'), onInvalid)} disabled={isSubmitting || submitting} className="secondary-btn" style={{ flex: 1 }}>
+            <Share2 size={18} aria-hidden /> Share Directly
           </button>
           <button type="submit" disabled={isSubmitting || submitting} style={{ flex: 1 }}>
-            Generate PDF
+            <FileDown size={18} aria-hidden /> Generate PDF
           </button>
         </div>
     </form>
@@ -768,7 +784,8 @@ export default function App() {
           <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
           <button
             type="button"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--fg)', color: 'var(--accent, #C9A227)', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+            className="btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
             onClick={() => {
             if (navigator.share) {
               navigator.share({
@@ -831,112 +848,13 @@ function getDocPrefix(docType?: DocType) {
   }
 }
 
-function getTabIcon(type: DocType){
-  switch(type){
-    case 'quote': return <IconQuote/>;
-    case 'invoice': return <IconInvoice/>;
-    case 'receipt': return <IconReceipt/>;
+function getTabIcon(type: DocType) {
+  switch (type) {
+    case 'quote':
+      return <MessageSquareQuote size={16} aria-hidden />;
+    case 'invoice':
+      return <FileText size={16} aria-hidden />;
+    case 'receipt':
+      return <Receipt size={16} aria-hidden />;
   }
-}
-
-// --- Inline SVG icons ---
-function IconUsers(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/>
-      <circle cx="9" cy="7" r="4"/>
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-      <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-    </svg>
-  );
-}
-function IconCalendarMini(){
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="18" rx="2"/>
-      <path d="M16 2v4M8 2v4M3 10h18"/>
-    </svg>
-  );
-}
-function IconPayment(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="6" width="20" height="12" rx="2"/>
-      <circle cx="12" cy="12" r="2"/>
-    </svg>
-  );
-}
-function IconList(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 6h13M8 12h13M8 18h13"/>
-      <circle cx="3" cy="6" r="1"/>
-      <circle cx="3" cy="12" r="1"/>
-      <circle cx="3" cy="18" r="1"/>
-    </svg>
-  );
-}
-function IconQuote(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 3h18v14a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2z"/>
-    </svg>
-  );
-}
-function IconInvoice(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="2" width="16" height="20" rx="2"/>
-      <path d="M8 7h8M8 11h8M8 15h5"/>
-    </svg>
-  );
-}
-function IconReceipt(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 15V3l-3 2-3-2-3 2-3-2-3 2v14l3-2 3 2 3-2 3 2 3-2"/>
-    </svg>
-  );
-}
-function IconMr(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
-    </svg>
-  );
-}
-function IconMrs(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="7" r="3"/><path d="M6 21a6 6 0 1 1 12 0"/><path d="M12 14v7"/>
-    </svg>
-  );
-}
-function IconAdvance(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M12 16v5m-3-3 3 3 3-3"/>
-    </svg>
-  );
-}
-function IconBalance(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3v18"/><path d="M5 7h14"/><path d="M7 7 4 14h6L7 7z"/><path d="M17 7l-3 7h6l-3-7z"/>
-    </svg>
-  );
-}
-function IconUPI(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/>
-    </svg>
-  );
-}
-function IconCash(){
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>
-    </svg>
-  );
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Eye, EyeOff, Lock, LogIn, LogOut, Mail, Send, UserPlus } from 'lucide-react';
 import {
   auth,
   onUserChanged,
@@ -13,144 +14,7 @@ import {
 import { sendEmailVerification } from 'firebase/auth';
 import '../styles/auth.css';
 
-/* ─────────────────────────── Icons ─────────────────────── */
-const IconMail = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <rect x="2" y="4" width="20" height="16" rx="2" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-  </svg>
-);
-const IconLock = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-  </svg>
-);
-const IconEye = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-    <circle cx="12" cy="12" r="3" />
-  </svg>
-);
-const IconEyeOff = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-    <line x1="1" y1="1" x2="23" y2="23" />
-  </svg>
-);
-const IconCheck = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-);
-const IconUserPlus = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M19 8v6M22 11h-6" />
-  </svg>
-);
-const IconLogIn = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-    <polyline points="10 17 15 12 10 7" />
-    <line x1="15" y1="12" x2="3" y2="12" />
-  </svg>
-);
-const IconSend = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="22" y1="2" x2="11" y2="13" />
-    <polygon points="22 2 15 22 11 13 2 9 22 2" />
-  </svg>
-);
-const IconAlertTriangle = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-    <line x1="12" y1="9" x2="12" y2="13" />
-    <line x1="12" y1="17" x2="12.01" y2="17" />
-  </svg>
-);
+/* ─────────────────────────── Brand Icon ────────────────── */
 
 const GoogleSVG = () => (
   <svg className="auth-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -234,10 +98,10 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
         <div id={menuId} className="userbar__menu" role="menu" aria-label="Account" aria-labelledby={btnId}>
           <div className="userbar__menu-header">
             <div style={{ fontWeight: 600 }}>{name || 'Signed in'}</div>
-            {email && <div style={{ fontSize: 12, color: '#6b7280' }}>{email}</div>}
+            {email && <div className="subtitle">{email}</div>}
           </div>
           <button onClick={() => signOutUser()} className="userbar__menu-item" role="menuitem">
-            Sign out
+            <LogOut size={15} aria-hidden /> Sign out
           </button>
         </div>
       )}
@@ -279,7 +143,7 @@ function ResendVerification({ email }: { email: string }) {
           </>
         ) : (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <IconSend /> Resend verification email
+            <Send size={15} aria-hidden /> Resend verification email
           </span>
         )}
       </button>
@@ -406,7 +270,7 @@ function AuthForm() {
           </label>
           <div className="auth-input-wrap">
             <span className="auth-input-icon" aria-hidden>
-              <IconMail />
+              <Mail size={16} />
             </span>
             <input
               id="auth-email"
@@ -431,7 +295,7 @@ function AuthForm() {
           </label>
           <div className="auth-input-wrap">
             <span className="auth-input-icon" aria-hidden>
-              <IconLock />
+              <Lock size={16} />
             </span>
             <input
               id="auth-password"
@@ -451,7 +315,7 @@ function AuthForm() {
               onClick={() => setShowPw((v) => !v)}
               aria-label={showPw ? 'Hide password' : 'Show password'}
             >
-              {showPw ? <IconEyeOff /> : <IconEye />}
+              {showPw ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
             </button>
           </div>
         </div>
@@ -471,7 +335,7 @@ function AuthForm() {
             </>
           ) : (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              {isSignup ? <IconUserPlus /> : <IconLogIn />}
+              {isSignup ? <UserPlus size={16} aria-hidden /> : <LogIn size={16} aria-hidden />}
               {isSignup ? 'Create Account' : 'Sign In'}
             </span>
           )}
@@ -608,7 +472,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           {/* Extras */}
           {mode === 'memory' && (
             <div className="auth-memory-warn" role="alert" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <IconAlertTriangle /> Your browser is blocking storage — sign-in won't persist. Try normal mode.
+              <AlertTriangle size={16} aria-hidden /> Your browser is blocking storage — sign-in won't persist. Try normal mode.
             </div>
           )}
           {redirecting && (
@@ -630,7 +494,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       <div className="auth-screen" aria-label="Verify your email">
         <div className="auth-card auth-verify-card" role="main">
           <div className="auth-verify-icon" aria-hidden>
-            <IconMail />
+            <Mail size={28} />
           </div>
           <h2 className="auth-verify-title">Verify your email</h2>
           <p className="auth-verify-desc">

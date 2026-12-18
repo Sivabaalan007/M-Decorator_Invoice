@@ -1,18 +1,16 @@
 /* Decorator Template Compact Styles */
 .decorator-template-compact {
-  background: rgba(255, 255, 255, 0.84);
-  border: 1px solid rgba(210, 210, 215, 0.72);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   margin-bottom: 16px;
-  box-shadow:
-    0 18px 45px rgba(0, 0, 0, 0.08),
-    0 2px 10px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 
 .template-stats {
   padding: 9px 18px;
-  background: rgba(247, 247, 250, 0.95);
+  background: var(--surface-soft);
   border-bottom: 1px solid var(--border);
   display: flex;
   gap: 16px;
@@ -24,10 +22,10 @@
 .category-stat {
   font-size: 12px;
   background: var(--accent);
-  color: white;
+  color: var(--accent-ink);
   padding: 2px 8px;
   border-radius: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .template-table-container {
@@ -42,12 +40,12 @@
   font-size: 13px;
 }
 .decorator-table th {
-  background: #f8fafc;
+  background: var(--surface-soft);
   border-bottom: 2px solid var(--border);
   padding: 8px 6px;
   text-align: left;
   font-weight: 600;
-  color: #374151;
+  color: var(--fg);
   font-size: 12px;
   position: sticky;
   top: 0;
@@ -55,17 +53,17 @@
 }
 .decorator-table td {
   padding: 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 .decorator-table tr:hover {
-  background: #f9fafb;
+  background: var(--surface-soft);
 }
 .decorator-table tr.selected {
-  background: rgba(59, 130, 246, 0.05);
+  background: var(--accent-soft);
 }
 .decorator-table tr.selected:hover {
-  background: rgba(59, 130, 246, 0.1);
+  background: var(--accent-soft);
 }
 
 .compact-checkbox {
@@ -101,13 +99,13 @@
   width: 100%;
 }
 .editable-cell:hover {
-  background: rgba(10, 132, 255, 0.07);
-  border-color: rgba(10, 132, 255, 0.14);
-  color: var(--accent);
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--fg);
 }
 .editable-cell:empty::before {
   content: '--';
-  color: #9ca3af;
+  color: var(--subtle);
 }
 
 .editable-input,
@@ -117,7 +115,7 @@
   border-radius: 6px;
   padding: 2px 4px;
   font-size: 12px;
-  background: #fff;
+  background: var(--surface);
   color: var(--fg);
   min-height: 24px !important;
   margin: 0 !important;

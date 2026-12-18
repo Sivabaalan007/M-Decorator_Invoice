@@ -158,8 +158,8 @@
     background 0.2s;
 }
 .modern-decorator-template .drag-handle:hover {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--surface-soft);
+  color: var(--muted);
 }
 .modern-decorator-template .drag-handle:active {
   cursor: grabbing;
@@ -170,7 +170,7 @@
 .modern-decorator-template .row-check input[type='checkbox'] {
   width: 16px;
   height: 16px;
-  accent-color: #0a84ff;
+  accent-color: var(--accent);
   cursor: pointer;
   margin: 0;
 }
@@ -182,24 +182,29 @@
   font-size: 14px;
   font-weight: 600;
   border-radius: 6px;
-  border: 1px solid #3b82f6;
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-  color: #0f172a;
+  border: 1px solid var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: var(--focus-ring);
+  background: var(--surface);
+  color: var(--fg);
 }
 .modern-decorator-template .rename-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--subtle);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
   display: inline-flex;
-  transition: color 0.2s;
+  box-shadow: none;
+  min-height: 28px;
+  transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
 }
 .modern-decorator-template .rename-btn:hover {
-  color: #3b82f6;
-  background: #eff6ff;
+  color: var(--fg);
+  background: var(--surface-soft);
+  transform: none;
 }
 
 /* Category Actions inside Header */
@@ -215,33 +220,38 @@
   font-size: 13px;
   font-weight: 500;
   border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #475569;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  box-shadow: none;
+  min-height: 32px;
+  white-space: nowrap;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 .modern-decorator-template .item-btn:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--surface-soft);
+  border-color: var(--accent);
+  color: var(--fg);
+  transform: none;
 }
 .modern-decorator-template .item-btn.selected {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #2563eb;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--fg);
 }
 .modern-decorator-template .item-btn.danger {
-  color: #ef4444;
+  color: var(--danger);
 }
 .modern-decorator-template .item-btn.danger:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
 }
 
 /* Accordion Content Animations */
 .modern-decorator-template .accordion-content {
   overflow: hidden;
-  background: #fafaf9;
+  background: var(--surface-soft);
 }
 .modern-decorator-template .accordion-content[data-state='open']:not(.no-anim) {
   animation: slideDown 0.3s cubic-bezier(0.87, 0, 0.13, 1);
@@ -275,8 +285,8 @@
   display: flex;
   gap: 12px;
   padding: 12px 20px;
-  background: #fff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 .modern-decorator-template .wedding-mode-btn {
   display: inline-flex;
@@ -285,67 +295,71 @@
   padding: 8px 16px;
   border-radius: 8px;
   font-size: 13px;
-  font-weight: 500;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #475569;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: none;
+  white-space: nowrap;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 .modern-decorator-template .wedding-mode-btn:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--surface-soft);
+  border-color: var(--accent);
+  color: var(--fg);
+  transform: none;
 }
 .modern-decorator-template .wedding-mode-btn.active {
-  background: #f0fdf4;
-  border-color: #86efac;
-  color: #166534;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+  box-shadow: 0 1px 2px oklch(23% 0.025 50 / 0.06);
 }
 
 /* Virtual Table */
 .modern-decorator-template .category-table-container {
-  background: white;
+  background: var(--surface);
 }
 .modern-decorator-template .virtual-header {
   display: flex;
   align-items: center;
   padding: 10px 20px;
-  background: #f8fafc;
+  background: var(--surface-soft);
   font-size: 12px;
   font-weight: 600;
-  color: #64748b;
+  color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  letter-spacing: 0.05em;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 .modern-decorator-template .virtual-row {
   display: flex;
   align-items: center;
   padding: 8px 20px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--border);
   font-size: 14px;
-  background: white;
-  min-height: 44px; /* Better touch target height */
+  background: var(--surface);
+  color: var(--fg);
+  min-height: 44px;
   transition:
-    background 0.15s,
-    opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color var(--dur-short) var(--ease-out),
+    opacity 0.25s var(--ease-out),
+    transform 0.25s var(--ease-out);
   transform-origin: top center;
 }
 .modern-decorator-template .virtual-row:hover {
-  background: #f8fafc;
+  background: var(--surface-soft);
 }
 .modern-decorator-template .virtual-row.selected {
-  background: #f0f9ff;
+  background: var(--accent-soft);
 }
-/* Deletion Animation State */
 .modern-decorator-template .virtual-row.deleting {
   opacity: 0;
   transform: scale(0.98) translateY(-4px);
   pointer-events: none;
-  background: #fef2f2;
+  background: var(--danger-bg);
 }
 
 /* Table Cells */
@@ -402,51 +416,56 @@
 .modern-decorator-template .editable-cell {
   background: transparent;
   border: 1px solid transparent;
-  padding: 6px 8px; /* Taller area for touch */
+  padding: 6px 8px;
   border-radius: 6px;
   font-size: inherit;
   color: inherit;
   width: 100%;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  box-shadow: none;
+  min-height: 32px;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
 }
 .modern-decorator-template .editable-cell:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--surface-hover);
+  border-color: var(--border);
+  transform: none;
 }
-.modern-decorator-template .editable-cell:focus {
-  outline: none;
-  background: #f1f5f9;
+.modern-decorator-template .editable-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  background: var(--surface-soft);
 }
 .modern-decorator-template .editable-input {
   width: 100%;
   padding: 6px 8px;
   border-radius: 6px;
-  border: 1px solid #3b82f6;
+  border: 1px solid var(--accent);
   font-size: inherit;
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-  background: white;
-  color: #0f172a;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: var(--focus-ring);
+  background: var(--surface);
+  color: var(--fg);
 }
 
 /* Row Actions */
 .modern-decorator-template .row-delete-btn {
-  color: #94a3b8;
+  color: var(--subtle);
   background: transparent;
   border: none;
   cursor: pointer;
   padding: 6px;
   border-radius: 6px;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .modern-decorator-template .row-delete-btn:hover {
-  background: #fef2f2;
-  color: #ef4444;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 /* Footer */
@@ -455,12 +474,12 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+  background: var(--surface-soft);
+  border-top: 1px solid var(--border);
 }
 .modern-decorator-template .selected-count {
   font-size: 14px;
-  color: #475569;
+  color: var(--muted);
   font-weight: 500;
 }
 .modern-decorator-template .template-footer-actions {
@@ -476,29 +495,29 @@
   font-weight: 600;
   border-radius: 8px;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
   border: none;
-  background: #0a84ff;
-  color: white;
-  box-shadow: 0 2px 4px rgba(10, 132, 255, 0.2);
+  background: var(--fg);
+  color: var(--accent);
+  box-shadow: 0 2px 6px oklch(23% 0.025 50 / 0.14);
 }
 .modern-decorator-template .apply-template-btn:hover:not(:disabled) {
-  background: #0070e0;
-  box-shadow: 0 4px 6px rgba(10, 132, 255, 0.25);
+  opacity: 0.94;
 }
 .modern-decorator-template .apply-template-btn.danger {
-  background: white;
-  color: #ef4444;
-  border: 1px solid #fecaca;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  background: var(--surface);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+  box-shadow: none;
 }
 .modern-decorator-template .apply-template-btn.danger:hover:not(:disabled) {
-  background: #fef2f2;
-  border-color: #fca5a5;
+  background: var(--danger-bg);
+  border-color: var(--danger);
 }
 .modern-decorator-template .apply-template-btn:disabled {
-  background: #e2e8f0;
-  color: #94a3b8;
+  background: var(--border);
+  color: var(--subtle);
   cursor: not-allowed;
   box-shadow: none;
   border-color: transparent;
@@ -512,30 +531,25 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
+  padding: 10px 18px;
   background: var(--accent);
-  color: white;
+  color: var(--accent-ink);
   font-size: 14px;
   font-weight: 600;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius);
   cursor: pointer;
-  box-shadow:
-    0 2px 5px rgba(10, 132, 255, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  white-space: nowrap;
+  box-shadow: 0 2px 6px oklch(23% 0.025 50 / 0.14);
   transition:
-    transform 0.1s,
-    box-shadow 0.2s;
+    transform var(--dur-short) var(--ease-out),
+    background-color var(--dur-short) var(--ease-out);
 }
 .modern-template-btn:hover {
   transform: translateY(-1px);
-  box-shadow:
-    0 4px 8px rgba(10, 132, 255, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .modern-template-btn:active {
   transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(10, 132, 255, 0.4);
 }
 
 /* Media Queries for Mobile Responsiveness */

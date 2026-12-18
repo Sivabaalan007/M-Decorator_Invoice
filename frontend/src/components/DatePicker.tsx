@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export type DatePickerProps = {
   value?: string | null; // ISO yyyy-mm-dd
@@ -45,6 +46,11 @@ function startOfMonth(d: Date) {
 function addMonths(d: Date, n: number) {
   return new Date(d.getFullYear(), d.getMonth() + n, 1);
 }
+function addDays(d: Date, n: number) {
+  const next = new Date(d);
+  next.setDate(next.getDate() + n);
+  return next;
+}
 
 // Build a 6x7 matrix (weeks x days), week starts Monday
 function buildMatrix(view: Date) {
@@ -76,7 +82,10 @@ export default function DatePicker({
   const selected = fromISO(value);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<Date>(() => clampToBounds(selected || new Date(), min, max));
+  const [focusedISO, setFocusedISO] = useState<string>(() => toISO(clampToBounds(selected || new Date(), min, max)));
   const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerBtnRef = useRef<HTMLButtonElement>(null);
+  const cellRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   useEffect(() => {
     const onAnyDown = (e: Event) => {
@@ -87,36 +96,40 @@ export default function DatePicker({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape' && open) {
+        setOpen(false);
+        triggerBtnRef.current?.focus();
+      }
     };
-    // Use pointerdown so it also works on touch + pen, with mouse fallback
     document.addEventListener('pointerdown', onAnyDown);
     document.addEventListener('mousedown', onAnyDown);
     document.addEventListener('keydown', onKeyDown);
-    // Some older mobile UAs only dispatch touchstart; mark passive to avoid scroll blocking
-    document.addEventListener('touchstart', onAnyDown, { passive: true } as any);
+    document.addEventListener('touchstart', onAnyDown, { passive: true });
     return () => {
       document.removeEventListener('pointerdown', onAnyDown);
       document.removeEventListener('mousedown', onAnyDown);
       document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('touchstart', onAnyDown as any);
+      document.removeEventListener('touchstart', onAnyDown);
     };
-  }, []);
+  }, [open]);
 
   useEffect(() => {
-    if (selected) setView(clampToBounds(selected, min, max));
+    if (selected) {
+      const clamped = clampToBounds(selected, min, max);
+      setView(clamped);
+      setFocusedISO(toISO(clamped));
+    }
   }, [value, min, max]);
 
   const weeks = useMemo(() => buildMatrix(view), [view]);
   const monthLabel = view.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
-
   const displayText = selected ? fmtDisplay(selected) : '';
 
   const selectDay = (d: Date) => {
-    // Constrain by min/max
     const dd = clampToBounds(d, min, max);
     onChange(toISO(dd));
     setOpen(false);
+    triggerBtnRef.current?.focus();
   };
 
   const isOutside = (d: Date) => d.getMonth() !== view.getMonth();
@@ -134,6 +147,58 @@ export default function DatePicker({
   const isSame = (a?: Date | null, b?: Date | null) =>
     !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
+  const moveFocusTo = (target: Date) => {
+    const clamped = clampToBounds(target, min, max);
+    const iso = toISO(clamped);
+    setFocusedISO(iso);
+    if (clamped.getMonth() !== view.getMonth() || clamped.getFullYear() !== view.getFullYear()) {
+      setView(startOfMonth(clamped));
+    }
+    requestAnimationFrame(() => {
+      cellRefs.current.get(iso)?.focus();
+    });
+  };
+
+  const handleGridKeyDown = (e: React.KeyboardEvent, d: Date) => {
+    let next: Date | null = null;
+    switch (e.key) {
+      case 'ArrowLeft':
+        next = addDays(d, -1);
+        break;
+      case 'ArrowRight':
+        next = addDays(d, 1);
+        break;
+      case 'ArrowUp':
+        next = addDays(d, -7);
+        break;
+      case 'ArrowDown':
+        next = addDays(d, 7);
+        break;
+      case 'Home': {
+        const dow = (d.getDay() + 6) % 7;
+        next = addDays(d, -dow);
+        break;
+      }
+      case 'End': {
+        const dow = (d.getDay() + 6) % 7;
+        next = addDays(d, 6 - dow);
+        break;
+      }
+      case 'PageUp':
+        next = new Date(d.getFullYear(), d.getMonth() - 1, d.getDate());
+        break;
+      case 'PageDown':
+        next = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+        break;
+      default:
+        break;
+    }
+    if (next) {
+      e.preventDefault();
+      moveFocusTo(next);
+    }
+  };
+
   return (
     <div className={open ? 'date-field open' : 'date-field'} ref={wrapRef}>
       <input
@@ -141,31 +206,30 @@ export default function DatePicker({
         value={displayText}
         onChange={() => {}}
         onClick={() => !disabled && setOpen(true)}
-        onFocus={() => !disabled && setOpen(true)}
+        onKeyDown={(e) => {
+          if (!disabled && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
+            e.preventDefault();
+            setOpen(true);
+            requestAnimationFrame(() => {
+              cellRefs.current.get(focusedISO)?.focus();
+            });
+          }
+        }}
         placeholder={placeholder}
         readOnly
         disabled={disabled}
       />
       <button
+        ref={triggerBtnRef}
         type="button"
         className="date-button"
         aria-label="Choose date"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        disabled={disabled}
         onClick={() => !disabled && setOpen((v) => !v)}
       >
-        {/* calendar icon (kept generic) */}
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="3" y="4" width="18" height="16" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-        </svg>
+        <Calendar size={18} aria-hidden />
       </button>
       {open && (
         <dialog open className="datepicker-popover" aria-label="Calendar">
@@ -176,36 +240,49 @@ export default function DatePicker({
               onClick={() => setView((v) => addMonths(v, -1))}
               aria-label="Previous month"
             >
-              ‹
+              <ChevronLeft size={16} aria-hidden />
             </button>
-            <div className="title">{monthLabel}</div>
+            <div className="title" aria-live="polite">
+              {monthLabel}
+            </div>
             <button
               type="button"
               className="nav"
               onClick={() => setView((v) => addMonths(v, 1))}
               aria-label="Next month"
             >
-              ›
+              <ChevronRight size={16} aria-hidden />
             </button>
           </div>
-          <div className="dp-grid">
+          <div className="dp-grid" role="grid" aria-label={monthLabel}>
             {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => (
-              <div key={d} className="dow">
+              <div key={d} className="dow" role="columnheader">
                 {d}
               </div>
             ))}
             {weeks.flat().map((d) => {
+              const iso = toISO(d);
               const out = isOutside(d);
               const dis = isDisabled(d);
               const sel = isSame(d, selected);
+              const isFocused = iso === focusedISO;
               return (
                 <button
                   type="button"
-                  key={toISO(d)}
+                  key={iso}
+                  role="gridcell"
+                  aria-selected={sel}
+                  aria-label={d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                  tabIndex={isFocused ? 0 : -1}
+                  ref={(el) => {
+                    if (el) cellRefs.current.set(iso, el);
+                    else cellRefs.current.delete(iso);
+                  }}
                   className={['cell', out ? 'out' : '', dis ? 'disabled' : '', sel ? 'selected' : '']
                     .filter(Boolean)
                     .join(' ')}
                   onClick={() => !dis && selectDay(d)}
+                  onKeyDown={(e) => handleGridKeyDown(e, d)}
                   disabled={dis}
                 >
                   {d.getDate()}
@@ -220,6 +297,7 @@ export default function DatePicker({
               onClick={() => {
                 onChange(null);
                 setOpen(false);
+                triggerBtnRef.current?.focus();
               }}
             >
               Clear
@@ -229,11 +307,13 @@ export default function DatePicker({
               type="button"
               className="link"
               onClick={() => {
-                const t = new Date();
+                const t = clampToBounds(new Date(), min, max);
                 const iso = toISO(t);
                 onChange(iso);
                 setView(t);
+                setFocusedISO(iso);
                 setOpen(false);
+                triggerBtnRef.current?.focus();
               }}
             >
               Today

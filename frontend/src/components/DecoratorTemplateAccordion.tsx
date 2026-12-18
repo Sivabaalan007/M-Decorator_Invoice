@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Edit3, GripVertical, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Edit3, GripVertical, LayoutTemplate, Plus, Trash2, X } from 'lucide-react';
 const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 480px)').matches;
 import AddCategoryModal from './AddCategoryModal';
 import ConfirmDialog from './ConfirmDialog';
@@ -621,7 +621,7 @@ export default function DecoratorTemplateAccordion() {
     return (
       <div className="template-toggle">
         <button type="button" className="modern-template-btn" onClick={() => setShowTemplate(true)}>
-          <IconTemplate /> Use Decorator Template
+          <LayoutTemplate size={16} aria-hidden /> Use Decorator Template
         </button>
       </div>
     );
@@ -854,7 +854,7 @@ export default function DecoratorTemplateAccordion() {
         <div className="selected-count">
           Selected: {selectedRows.size} items
           {!isQuote && selectedRows.size > 0 && (
-            <span style={{ marginLeft: '16px', color: 'var(--accent, #0A84FF)', fontWeight: 'bold' }}>
+            <span style={{ marginLeft: '16px', color: 'var(--fg)', fontWeight: 'bold', fontVariantNumeric: 'tabular-nums' }}>
               Total:{' '}
               {tableData
                 .filter((r) => selectedRows.has(r.id))
@@ -921,24 +921,6 @@ export default function DecoratorTemplateAccordion() {
 // Render Add Category modal at the end to avoid overflow clipping
 // It is controlled by showAddCategory state
 // existingNames are in categories
-
-function IconTemplate() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M7 7h10M7 12h6M7 17h8" />
-    </svg>
-  );
-}
 
 // Vishnu icon for Perumal Thayar
 function IconVishnu() {

@@ -28,6 +28,7 @@
   font-size: var(--tab-font);
   font-weight: 600;
   line-height: 1;
+  white-space: nowrap;
   box-shadow: none;
 }
 .tab .tab-inner {

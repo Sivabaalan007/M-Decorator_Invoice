@@ -216,14 +216,14 @@
   background: #fef3c7;
 }
 .editable-segment.dimension {
-  background: #dbeafe;
-  border-color: #3b82f6;
-  color: #1e40af;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--fg);
 }
 .editable-segment.dimension:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-  background: #bfdbfe;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+  background: var(--surface);
 }
 .editable-segment.type {
   background: #dcfce7;
@@ -361,19 +361,20 @@
 .edit-input {
   width: 100%;
   padding: 6px 8px;
-  border: 2px solid #3b82f6;
+  border: 1px solid var(--accent);
   border-radius: 4px;
   font-size: clamp(12px, 3vw, 14px);
-  background: #fff;
-  color: #374151;
+  background: var(--surface);
+  color: var(--fg);
   line-height: 1.4;
   min-height: auto;
   margin: 0;
 }
 .edit-input:focus {
-  outline: none;
-  border-color: #1d4ed8;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 .edit-actions {
   display: flex;
@@ -431,20 +432,20 @@
   font-weight: 500;
 }
 .apply-template-btn {
-  background: linear-gradient(180deg, #2f9bff, #0878ec);
-  color: #fff;
+  background: var(--fg);
+  color: var(--accent);
   border: none;
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
-  box-shadow: 0 8px 18px rgba(10, 132, 255, 0.22);
+  box-shadow: 0 2px 8px oklch(23% 0.025 50 / 0.14);
 }
 .apply-template-btn.danger {
-  background: rgba(255, 59, 48, 0.1);
+  background: var(--danger-bg);
   color: var(--danger);
-  border: 1px solid rgba(255, 59, 48, 0.2);
+  border: 1px solid var(--danger-border);
   box-shadow: none;
 }
 .apply-template-btn:disabled {
@@ -490,21 +491,20 @@
   justify-content: center;
   gap: 8px;
   background: var(--accent);
-  color: white;
+  color: var(--accent-ink);
   border: none;
   padding: 12px 20px;
   border-radius: 25px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
-  box-shadow: 0 4px 15px rgba(10, 132, 255, 0.3);
+  transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+  box-shadow: 0 2px 8px oklch(23% 0.025 50 / 0.14);
   min-width: 120px;
 }
 .category-select-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(10, 132, 255, 0.4);
-  background: #0876e0;
+  background: var(--accent-3);
 }
 .category-table-wrapper {
   padding: 0;
@@ -550,17 +550,17 @@
   display: inline-block;
   height: 18px;
   width: 18px;
-  background-color: #fff;
-  border: 2px solid #d1d5db;
+  background-color: var(--surface);
+  border: 1.5px solid var(--border);
   border-radius: 4px;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
 }
 .checkbox-wrapper:hover .checkmark {
-  border-color: #3b82f6;
+  border-color: var(--accent);
 }
 .checkbox-wrapper .item-checkbox:checked + .checkmark {
-  background-color: #3b82f6;
-  border-color: #3b82f6;
+  background-color: var(--accent);
+  border-color: var(--accent);
 }
 .checkmark:after {
   content: '';

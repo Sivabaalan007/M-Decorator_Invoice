@@ -586,8 +586,8 @@ function drawLineItemsTable(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: 
       doc.rect(x, y - 2, w, rowH).fill(c.accentSoft);
       doc.restore();
     }
-    const icon = matchServiceIcon(iconText);
-    icon(doc, x + 3, y + 1, 14, c.accent);
+    const icon = matchServiceIcon(iconText, invoice.iconStyle || 'abstract');
+    icon(doc, x + 3, y, 16, c.accent, c.accent2);
     doc.font(fonts.fontRegular).fontSize(9.5).fillColor(c.ink);
     doc.text(name, x + iconColW + 6, y, { width: descColW - 6 });
     doc.fillColor(c.muted).text(qtyText, x + iconColW + descColW, y, { width: qtyColW, align: 'center' });
@@ -627,7 +627,7 @@ function drawLineItemsTable(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: 
       let zebra = false;
       for (const raw of uniqueItems) {
         const { name, type, qty } = parseQuoteItemText(raw.text);
-        drawRow(`${cat} ${name} ${type}`, type ? `${name} — ${type}` : name, String(qty), '', '', zebra);
+        drawRow(`${cat} - ${name} ${type}`, type ? `${name} — ${type}` : name, String(qty), '', '', zebra);
         zebra = !zebra;
       }
       y += 8;

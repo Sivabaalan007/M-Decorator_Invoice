@@ -9,6 +9,8 @@ export interface LineItem {
 
 export type DocType = 'invoice' | 'quote' | 'receipt';
 
+export type IconStyle = 'abstract' | 'image';
+
 export type DesignStyle =
   | 'legacy'
   | 'modern'
@@ -117,6 +119,7 @@ export interface Invoice {
   dueDate?: string; // ISO date string
   docType?: DocType; // 'invoice' | 'quote' | 'receipt'
   designStyle?: DesignStyle;
+  iconStyle?: IconStyle;
   eventType?: EventType;
   company: {
     name: string;

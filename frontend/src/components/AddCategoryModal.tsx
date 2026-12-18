@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 
 export interface AddCategoryModalProps {
   open: boolean;
@@ -22,13 +23,19 @@ export default function AddCategoryModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setName(defaultName);
-      setError(null);
-      // Slight delay to ensure element is in DOM before focusing
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
-  }, [open, defaultName]);
+    if (!open) return;
+    setName(defaultName);
+    setError(null);
+    const t = setTimeout(() => inputRef.current?.focus(), 0);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, defaultName, onCancel]);
 
   const validate = (raw: string) => {
     const val = raw.trim();
@@ -49,12 +56,17 @@ export default function AddCategoryModal({
   if (!open) return null;
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+    >
       <dialog open className="modal-dialog" aria-labelledby="add-category-title">
         <div className="modal-header">
           <h4 id="add-category-title">{title}</h4>
           <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">
-            ×
+            <X size={18} aria-hidden />
           </button>
         </div>
         <div className="modal-body">
@@ -74,7 +86,6 @@ export default function AddCategoryModal({
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSubmit();
-                if (e.key === 'Escape') onCancel();
               }}
               placeholder="e.g., Entrance, Reception"
               className="modal-input"

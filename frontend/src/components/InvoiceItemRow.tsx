@@ -98,21 +98,21 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
           />
           <button
             type="button"
-            className="icon-btn"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: hideAmount ? '#888' : '#000' }}
+            className={`icon-btn${hideAmount ? ' is-muted' : ''}`}
             title={hideAmount ? "Show Amount" : "Hide Amount on PDF"}
+            aria-label={hideAmount ? "Show Amount" : "Hide Amount on PDF"}
             onClick={() => setValue(`items.${idx}.hideAmount`, !hideAmount, { shouldDirty: true })}
           >
-            {hideAmount ? <EyeOff size={16} /> : <Eye size={16} />}
+            {hideAmount ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
           </button>
           <button
             type="button"
-            className="icon-btn"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: showHyphen ? '#000' : '#888' }}
+            className={`icon-btn${showHyphen ? '' : ' is-muted'}`}
             title={showHyphen ? "Don't show hyphen for empty" : "Show hyphen for empty values"}
+            aria-label={showHyphen ? "Don't show hyphen for empty" : "Show hyphen for empty values"}
             onClick={() => setValue(`items.${idx}.showHyphen`, !showHyphen, { shouldDirty: true })}
           >
-            <Minus size={16} />
+            <Minus size={16} aria-hidden />
           </button>
         </div>
       )}

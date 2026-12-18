@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -26,20 +27,31 @@ export default function ConfirmDialog({
 
   useEffect(() => {
     if (!open) return;
-    // Focus the confirm button by default for quick Enter confirmation
     const t = setTimeout(() => confirmBtnRef.current?.focus(), 0);
-    return () => clearTimeout(t);
-  }, [open]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onCancel]);
 
   if (!open) return null;
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+    >
       <dialog open className="modal-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
         <div className="modal-header">
           <h4 id="confirm-title">{title}</h4>
           <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">
-            ×
+            <X size={18} aria-hidden />
           </button>
         </div>
         <div className="modal-body">
@@ -49,18 +61,13 @@ export default function ConfirmDialog({
         </div>
         <div className="modal-actions">
           <button ref={cancelBtnRef} type="button" className="btn-secondary" onClick={onCancel}>
-            {' '}
-            {cancelText}{' '}
+            {cancelText}
           </button>
           <button
             ref={confirmBtnRef}
             type="button"
             className={destructive ? 'btn-danger' : 'btn-primary'}
             onClick={onConfirm}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') onConfirm();
-              if (e.key === 'Escape') onCancel();
-            }}
           >
             {confirmText}
           </button>

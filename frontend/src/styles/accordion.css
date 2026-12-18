@@ -83,8 +83,8 @@
 .accordion-count {
   font: 600 11px/1 var(--font-ui);
   color: var(--muted);
-  background: rgba(10, 132, 255, 0.08);
-  border: 1px solid rgba(10, 132, 255, 0.12);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px 7px;
 }
@@ -191,10 +191,10 @@
   padding: 0 0; /* keep tight to match table look */
 }
 .virtual-row.selected {
-  background: rgba(10, 132, 255, 0.1);
+  background: var(--accent-soft);
 }
 .virtual-row:hover {
-  background: #f7fbff;
+  background: var(--surface-soft);
 }
 .virtual-row .cell {
   padding: 5px 8px;
@@ -226,8 +226,8 @@
   border-radius: 6px;
   display: grid;
   place-items: center;
-  background: rgba(10, 132, 255, 0.1);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
   font-size: 12px;
 }
 .item-actions {
@@ -250,9 +250,9 @@
   background: var(--surface-soft);
 }
 .item-btn.selected {
-  color: var(--accent);
-  border-color: rgba(10, 132, 255, 0.28);
-  background: rgba(10, 132, 255, 0.09);
+  color: var(--fg);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .item-btn.danger {
   color: var(--danger);
@@ -274,7 +274,7 @@ td:first-child {
   width: 16px;
   height: 16px;
   vertical-align: middle;
-  accent-color: var(--accent, #0a84ff);
+  accent-color: var(--accent);
 }
 
 /* Header control group area */

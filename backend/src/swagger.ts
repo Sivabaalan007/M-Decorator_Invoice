@@ -61,6 +61,11 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
               ],
               nullable: true,
             },
+            iconStyle: {
+              type: 'string',
+              enum: ['abstract', 'image'],
+              nullable: true,
+            },
             eventType: {
               type: 'string',
               enum: [

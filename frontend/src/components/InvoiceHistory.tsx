@@ -182,13 +182,13 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {history.map(item => (
           <div key={item.id} style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '16px', background: 'var(--card)', border: '1px solid var(--border)',
-            borderRadius: '12px', boxShadow: 'var(--shadow)'
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+            padding: '16px', background: 'var(--surface)', border: '1px solid var(--border)',
+            borderRadius: '12px', boxShadow: '0 2px 10px oklch(23% 0.025 50 / 0.06)'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ padding: '12px', background: 'var(--focus-ring)', borderRadius: '10px', color: 'var(--accent)' }}>
-                {item.docType === 'quote' ? <FileText size={24} /> : item.docType === 'receipt' ? <FileCheck size={24} /> : <FileOutput size={24} />}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 220px' }}>
+              <div style={{ padding: '12px', background: 'var(--accent-soft)', border: '1px solid var(--border)', borderRadius: '10px', color: 'var(--fg)', flexShrink: 0 }}>
+                {item.docType === 'quote' ? <FileText size={24} aria-hidden /> : item.docType === 'receipt' ? <FileCheck size={24} aria-hidden /> : <FileOutput size={24} aria-hidden />}
               </div>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 'clamp(14px, 3.5vw, 15px)', color: 'var(--fg)' }}>

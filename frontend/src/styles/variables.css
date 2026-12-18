@@ -2,6 +2,7 @@
  * theme: custom "Brass & Ivory" (anchor: existing Premium Luxury accent #C9A227)
  * paper: oklch(96% 0.013 85) warm ivory · accent: oklch(64% 0.135 82) brass gold
  * display: Fraunces 600 (serif) · body: system-ui sans (unchanged, native/fast)
+ * contrast: pass (40-41) · icons: pass (30) · tokens: pass (48) · mobile: pass (34, 49, 50-57)
  */
 :root {
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;
@@ -10,18 +11,32 @@
   --bg: linear-gradient(180deg, oklch(96% 0.013 85) 0%, oklch(98.5% 0.006 85) 100%);
   --fg: oklch(23% 0.025 50);
   --muted: oklch(46% 0.022 50);
-  --subtle: oklch(58% 0.016 55);
-  --card: oklch(98% 0.007 85 / 0.9);
+  --subtle: oklch(54% 0.016 55);
+  --card: oklch(98% 0.007 85 / 0.92);
   --surface: oklch(99% 0.004 86);
   --surface-soft: oklch(95% 0.012 82);
+  --surface-hover: oklch(93% 0.014 82);
   --accent: oklch(64% 0.135 82);
-  --accent-2: oklch(53% 0.075 125);
+  --accent-ink: var(--fg);
+  --accent-soft: oklch(93% 0.038 82);
+  --accent-2: oklch(48% 0.075 125);
   --accent-3: oklch(72% 0.135 65);
   --danger: oklch(47% 0.145 25);
+  --danger-bg: oklch(96% 0.02 25);
+  --danger-border: oklch(82% 0.08 25);
+  --success: oklch(35% 0.095 150);
+  --success-bg: oklch(96% 0.025 145);
+  --success-border: oklch(82% 0.08 145);
+  --warning: oklch(40% 0.09 70);
+  --warning-bg: oklch(95% 0.032 82);
+  --warning-border: oklch(80% 0.09 78);
+  --info-bg: oklch(25% 0.02 50);
   --border: oklch(87% 0.016 78);
   --input: oklch(99% 0.004 86);
-  --shadow: 0 20px 50px rgba(43, 34, 26, 0.12), 0 2px 10px rgba(43, 34, 26, 0.05);
-  --focus-ring: 0 0 0 4px oklch(64% 0.135 82 / 0.22);
+  --shadow: 0 20px 50px oklch(23% 0.025 50 / 0.12), 0 2px 10px oklch(23% 0.025 50 / 0.05);
+  --focus-ring: 0 0 0 3px oklch(45% 0.11 82 / 0.42);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-short: 150ms;
   /* Typography & sizing */
   --base-font-size: 16px;
   --label-font-size: 13px;
