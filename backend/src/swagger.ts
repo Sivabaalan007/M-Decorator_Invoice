@@ -4,14 +4,14 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
     info: {
       title: 'M-Decorator Invoice API',
       version: '1.0.0',
-      description: 'API for generating invoice PDFs and managing invoice history',
+      description: 'Generate quote, invoice, receipt, and package PDFs and manage saved history.',
     },
-    servers: [{ url: '/' }],
+    servers: [{ url: '/', description: 'Current host' }],
     security: requireAuth ? [{ bearerAuth: [] as string[] }] : [],
     tags: [
-      { name: 'Health', description: 'Service health' },
-      { name: 'PDF', description: 'PDF generation' },
-      { name: 'Invoices', description: 'Saved invoice history' },
+      { name: 'Health', description: 'Service availability and uptime' },
+      { name: 'PDF', description: 'Render invoice, quote, receipt, and package PDFs' },
+      { name: 'Invoices', description: 'Read and persist saved invoice history' },
     ],
     components: {
       securitySchemes: {
@@ -28,13 +28,48 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
           required: ['description', 'quantity', 'unitPrice'],
           properties: {
             description: { type: 'string' },
-            quantity: { type: 'number' },
-            unitPrice: { type: 'number' },
+            quantity: { type: 'number', nullable: true },
+            unitPrice: { type: 'number', nullable: true },
+            amount: { type: 'number', nullable: true },
+            hideAmount: { type: 'boolean' },
+            showHyphen: { type: 'boolean' },
+          },
+        },
+        EncodedInvoiceRequest: {
+          type: 'object',
+          required: ['encodedPayload'],
+          description: 'Optional wrapper accepting a base64-encoded UTF-8 URI-encoded Invoice JSON payload.',
+          properties: {
+            encodedPayload: { type: 'string' },
+            skipSave: { type: 'boolean', description: 'When true on /api/generate-pdf, skips background Firestore save.' },
           },
         },
         Invoice: {
           type: 'object',
           required: ['invoiceDate', 'company'],
+          example: {
+            invoiceNumber: 'INV-2026-0042',
+            invoiceDate: '2026-12-19',
+            dueDate: '2026-12-26',
+            docType: 'invoice',
+            designStyle: 'luxury',
+            iconStyle: 'image',
+            eventType: 'wedding',
+            company: {
+              name: 'M-Decorator',
+              address: 'Chennai, Tamil Nadu',
+              phone: '+91 98765 43210',
+              email: 'hello@mdecorator.example',
+            },
+            client: {
+              title: 'Mr',
+              name: 'Arun Kumar',
+              address: 'Adyar, Chennai',
+            },
+            items: [{ description: 'Stage Floral Backdrop', quantity: 1, unitPrice: 45000 }],
+            taxRate: 0,
+            notes: 'Setup begins 4 hours prior to event.',
+          },
           properties: {
             invoiceNumber: { type: 'string' },
             invoiceDate: { type: 'string', format: 'date' },
@@ -58,6 +93,8 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
                 'royalHeritage',
                 'festiveCelebration',
                 'contemporaryEvent',
+                'elitePackage',
+                'premiumPackage',
               ],
               nullable: true,
             },
@@ -83,7 +120,29 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
               nullable: true,
             },
             taxRate: { type: 'number', nullable: true },
+            useCustomTotal: { type: 'boolean', nullable: true },
+            customTotal: { type: 'number', nullable: true },
             notes: { type: 'string', nullable: true },
+            terms: { type: 'string', nullable: true },
+            timeline: {
+              type: 'array',
+              nullable: true,
+              items: {
+                type: 'object',
+                properties: {
+                  time: { type: 'string' },
+                  label: { type: 'string' },
+                },
+              },
+            },
+            isPackageDoc: { type: 'boolean', nullable: true },
+            packageTier: { type: 'string', enum: ['elite', 'premium'], nullable: true },
+            packageBadge: { type: 'string', nullable: true },
+            packageSets: {
+              type: 'array',
+              nullable: true,
+              items: { type: 'object' },
+            },
             company: {
               type: 'object',
               required: ['name'],
@@ -161,11 +220,17 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
         post: {
           tags: ['Invoices'],
           summary: 'Save or update an invoice in Firestore',
+          description: 'Accepts a raw Invoice JSON body or an EncodedInvoiceRequest wrapper.',
           requestBody: {
             required: true,
             content: {
               'application/json': {
-                schema: { $ref: '#/components/schemas/Invoice' },
+                schema: {
+                  oneOf: [
+                    { $ref: '#/components/schemas/Invoice' },
+                    { $ref: '#/components/schemas/EncodedInvoiceRequest' },
+                  ],
+                },
               },
             },
           },
@@ -181,11 +246,17 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
         post: {
           tags: ['PDF'],
           summary: 'Generate a PDF from invoice data',
+          description: 'Accepts a raw Invoice JSON body or an EncodedInvoiceRequest wrapper (with optional skipSave).',
           requestBody: {
             required: true,
             content: {
               'application/json': {
-                schema: { $ref: '#/components/schemas/Invoice' },
+                schema: {
+                  oneOf: [
+                    { $ref: '#/components/schemas/Invoice' },
+                    { $ref: '#/components/schemas/EncodedInvoiceRequest' },
+                  ],
+                },
               },
             },
           },

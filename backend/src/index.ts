@@ -18,6 +18,7 @@ import {
   renderPdfToBuffer,
 } from './firebaseAdmin.js';
 import { buildSwaggerDefinition } from './swagger.js';
+import { renderSwaggerPage } from './swaggerTheme.js';
 
 interface AuthenticatedRequest extends Request {
   user?: DecodedIdToken | null;
@@ -60,8 +61,20 @@ if (enableSwagger) {
   const swaggerSpec = swaggerJSDoc({
     definition: buildSwaggerDefinition(REQUIRE_AUTH) as swaggerJSDoc.OAS3Definition,
     apis: [],
+  }) as Record<string, unknown>;
+  const swaggerHtml = renderSwaggerPage({
+    specUrl: '/api-docs.json',
+    healthUrl: '/health',
+    spec: swaggerSpec,
+    swaggerCssHref: '/api-docs/swagger-ui.css',
+    swaggerBundleSrc: '/api-docs/swagger-ui-bundle.js',
+    requireAuth: REQUIRE_AUTH,
+    version: '1.0.0',
   });
-  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.use('/api-docs', swaggerUi.serve);
+  app.get(['/api-docs', '/api-docs/'], (_req: Request, res: Response) => {
+    res.type('html').send(swaggerHtml);
+  });
   app.get('/api-docs.json', (_req: Request, res: Response) => {
     res.json(swaggerSpec);
   });
