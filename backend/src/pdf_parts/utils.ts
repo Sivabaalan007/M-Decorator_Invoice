@@ -6,8 +6,46 @@ import type { Invoice } from '@m-decorator/shared';
 
 export type Fonts = { fontRegular: string; fontBold: string };
 
-export function startDoc(res: any, filename: string) {
-  const doc = new PDFDocument({ margin: 50, size: 'A4' });
+function encodeMDecoratorKeywords(invoice?: Invoice): string {
+  const marker = 'M DECORATOR';
+  if (!invoice) return marker;
+  try {
+    const compact = {
+      v: 1,
+      docType: invoice.docType || 'invoice',
+      designStyle: invoice.designStyle || 'legacy',
+      items: (invoice.items || []).map((it) => ({
+        d: it.description || '',
+        q: it.quantity ?? null,
+        p: it.unitPrice ?? null,
+      })),
+    };
+    const encoded = Buffer.from(JSON.stringify(compact), 'utf8').toString('base64');
+    return `${marker}; MDECORATOR_V1:${encoded}`;
+  } catch {
+    return marker;
+  }
+}
+
+export function startDoc(
+  res: any,
+  filename: string,
+  invoice?: Invoice,
+  options?: { bufferPages?: boolean }
+) {
+  const doc = new PDFDocument({
+    margin: 50,
+    size: 'A4',
+    bufferPages: Boolean(options?.bufferPages),
+    info: {
+      Creator: 'M DECORATOR Invoice Generator',
+      Producer: 'M DECORATOR PDFKit',
+      Author: invoice?.company?.name || 'M DECORATER',
+      Title: invoice ? `${getHeading(invoice.docType)} ${invoice.invoiceNumber || ''}`.trim() : 'M DECORATOR Document',
+      Subject: invoice ? `M_DECORATOR_PDF:${invoice.docType || 'invoice'}` : 'M_DECORATOR_PDF',
+      Keywords: encodeMDecoratorKeywords(invoice),
+    },
+  });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
   doc.pipe(res);
@@ -83,11 +121,25 @@ export function buildPdfFilename(invoice: Invoice): string {
   return `${comp}_${label}_IN_${mm}${yy}${numSuffix}.pdf`;
 }
 
+function readCachedBuffer(filePath: string, cache: Map<string, Buffer>): Buffer | null {
+  const existing = cache.get(filePath);
+  if (existing) return existing;
+  try {
+    const buf = fs.readFileSync(filePath);
+    cache.set(filePath, buf);
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
 function tryRegisterFont(doc: PDFKit.PDFDocument, name: string, filePath?: string | null) {
   try {
     if (!filePath) return false;
-    if (!fs.existsSync(filePath)) return false;
-    doc.registerFont(name, filePath);
+    if (!fontBufferCache.has(filePath) && !fs.existsSync(filePath)) return false;
+    const buf = readCachedBuffer(filePath, fontBufferCache);
+    if (!buf) return false;
+    doc.registerFont(name, buf);
     return true;
   } catch {
     return false;
@@ -144,6 +196,9 @@ const defaultIconDirs = Array.from(
   )
 );
 const iconCache = new Map<string, string>();
+const iconBufferCache = new Map<string, Buffer>();
+const fontBufferCache = new Map<string, Buffer>();
+let cachedInterPaths: { regular: string; bold: string; italic?: string; semiBold?: string } | null = null;
 const iconExts = ['.png', '.jpg', '.jpeg', '.webp'];
 
 const defaultPairs = [
@@ -284,36 +339,46 @@ export function resolveFonts(doc: PDFKit.PDFDocument): Fonts {
 // Resolves Inter font (iOS / Apple-like clean sans-serif) for modern PDF themes.
 // Falls back gracefully to Helvetica if Inter TTF files are not found.
 export function resolveInterFonts(doc: PDFKit.PDFDocument): Fonts & { fontItalic: string; fontSemiBold: string } {
-  const candidateDirs = Array.from(
-    new Set([
-      path.resolve(__dirnameSafe, '../../assets/fonts'),
-      ...roots.flatMap((r) => [path.join(r, 'backend/assets/fonts'), path.join(r, 'assets/fonts')]),
-    ])
-  );
+  if (!cachedInterPaths) {
+    const candidateDirs = Array.from(
+      new Set([
+        path.resolve(__dirnameSafe, '../../assets/fonts'),
+        ...roots.flatMap((r) => [path.join(r, 'backend/assets/fonts'), path.join(r, 'assets/fonts')]),
+      ])
+    );
 
-  for (const fontDir of candidateDirs) {
-    const regularPath  = path.join(fontDir, 'Inter-Regular.ttf');
-    const boldPath     = path.join(fontDir, 'Inter-Bold.ttf');
-    const italicPath   = path.join(fontDir, 'Inter-Italic.ttf');
-    const semiBoldPath = path.join(fontDir, 'Inter-SemiBold.ttf');
-
-    if (fs.existsSync(regularPath) && fs.existsSync(boldPath)) {
-      try {
-        doc.registerFont('Inter-Regular',  regularPath);
-        doc.registerFont('Inter-Bold',     boldPath);
-        if (fs.existsSync(italicPath))   doc.registerFont('Inter-Italic',   italicPath);
-        if (fs.existsSync(semiBoldPath)) doc.registerFont('Inter-SemiBold', semiBoldPath);
-        return {
-          fontRegular:  'Inter-Regular',
-          fontBold:     'Inter-Bold',
-          fontItalic:   fs.existsSync(italicPath)   ? 'Inter-Italic'   : 'Inter-Regular',
-          fontSemiBold: fs.existsSync(semiBoldPath) ? 'Inter-SemiBold' : 'Inter-Bold',
+    for (const fontDir of candidateDirs) {
+      const regularPath = path.join(fontDir, 'Inter-Regular.ttf');
+      const boldPath = path.join(fontDir, 'Inter-Bold.ttf');
+      const italicPath = path.join(fontDir, 'Inter-Italic.ttf');
+      const semiBoldPath = path.join(fontDir, 'Inter-SemiBold.ttf');
+      if (fs.existsSync(regularPath) && fs.existsSync(boldPath)) {
+        cachedInterPaths = {
+          regular: regularPath,
+          bold: boldPath,
+          italic: fs.existsSync(italicPath) ? italicPath : undefined,
+          semiBold: fs.existsSync(semiBoldPath) ? semiBoldPath : undefined,
         };
-      } catch {
-        // Try next candidate directory or fall through to Helvetica
+        break;
       }
     }
   }
+
+  if (cachedInterPaths) {
+    const okReg = tryRegisterFont(doc, 'Inter-Regular', cachedInterPaths.regular);
+    const okBold = tryRegisterFont(doc, 'Inter-Bold', cachedInterPaths.bold);
+    if (okReg && okBold) {
+      const okItalic = cachedInterPaths.italic ? tryRegisterFont(doc, 'Inter-Italic', cachedInterPaths.italic) : false;
+      const okSemi = cachedInterPaths.semiBold ? tryRegisterFont(doc, 'Inter-SemiBold', cachedInterPaths.semiBold) : false;
+      return {
+        fontRegular: 'Inter-Regular',
+        fontBold: 'Inter-Bold',
+        fontItalic: okItalic ? 'Inter-Italic' : 'Inter-Regular',
+        fontSemiBold: okSemi ? 'Inter-SemiBold' : 'Inter-Bold',
+      };
+    }
+  }
+
   return { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold', fontItalic: 'Helvetica-Oblique', fontSemiBold: 'Helvetica-Bold' };
 }
 
@@ -782,7 +847,8 @@ export function drawIcon(doc: PDFKit.PDFDocument, name: string, x: number, y: nu
   const p = resolveIcon(name);
   try {
     if (p) {
-      doc.image(p, x, y, { width: size, height: size });
+      const buf = readCachedBuffer(p, iconBufferCache);
+      doc.image(buf || p, x, y, { width: size, height: size });
       return;
     }
   } catch {
@@ -889,7 +955,8 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
         const defaultBias = -Math.max(3, Math.floor(chipSize * 0.1));
         const upwardBias = Number.isFinite(biasFromEnv) ? biasFromEnv : defaultBias;
         const imgY = chipY + (chipSize - imgW) / 1 - upwardBias; // clip ensures no overflow bleed
-        doc.image(p, imgX, imgY, { width: imgW }); // preserve aspect ratio by specifying width only
+        const logoBuf = readCachedBuffer(p, iconBufferCache);
+        doc.image(logoBuf || p, imgX, imgY, { width: imgW }); // preserve aspect ratio by specifying width only
         doc.restore();
         // Border for definition
         doc.save();

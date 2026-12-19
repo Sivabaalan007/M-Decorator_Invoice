@@ -7,6 +7,7 @@ import type { Invoice } from '@m-decorator/shared';
 import { generateInvoicePdf } from './pdf.js';
 import { generateInvoicePdfModern } from './pdf_modern.js';
 import { generateInvoicePdfPremium } from './pdf_premium.js';
+import { generatePackagePdf } from './pdf_parts/package.js';
 import { isPremiumThemeId } from './pdf_parts/premium/theme.js';
 
 let cachedApp: App | undefined;
@@ -244,7 +245,13 @@ export async function renderPdfToBuffer(invoice: Invoice): Promise<{ buffer: Buf
 
   const fakeRes = stream as unknown as Response;
   try {
-    if (isPremiumThemeId(invoice.designStyle)) {
+    if (
+      invoice.isPackageDoc ||
+      invoice.designStyle === 'elitePackage' ||
+      invoice.designStyle === 'premiumPackage'
+    ) {
+      await generatePackagePdf(fakeRes, invoice);
+    } else if (isPremiumThemeId(invoice.designStyle)) {
       await generateInvoicePdfPremium(fakeRes, invoice);
     } else if (invoice.designStyle === 'modern') {
       generateInvoicePdfModern(fakeRes, invoice);

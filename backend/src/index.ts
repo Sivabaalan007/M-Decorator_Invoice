@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import swaggerUi from 'swagger-ui-express';
@@ -33,6 +34,7 @@ const allowedOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',').map((s) => s.trim()).filter(Boolean)
   : '*';
 
+app.use(compression());
 app.use(
   cors({
     origin: allowedOrigins,

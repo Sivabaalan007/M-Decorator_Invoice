@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { X, EyeOff, Eye, Minus } from 'lucide-react';
 
@@ -20,16 +20,9 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
   const price = useWatch({ control, name: `items.${idx}.unitPrice` });
   const hideAmount = useWatch({ control, name: `items.${idx}.hideAmount` });
 
-  const amount = (qty === '' || price === '') ? '' : ((Number(qty) || 0) * (Number(price) || 0));
-
-  // Sync calculated amount back to the form state
-  useEffect(() => {
-    if (amount !== '') {
-      setValue(`items.${idx}.amount`, amount);
-    } else {
-      setValue(`items.${idx}.amount`, '');
-    }
-  }, [amount, setValue, idx]);
+  const amount = qty === '' || price === '' || qty === null || price === null || qty === undefined || price === undefined
+    ? ''
+    : (Number(qty) || 0) * (Number(price) || 0);
 
   const showHyphen = useWatch({ control, name: `items.${idx}.showHyphen` });
 
@@ -93,8 +86,8 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
             step={0.01}
             readOnly
             aria-label="Amount"
+            value={amount}
             style={{ width: '100%', opacity: hideAmount ? 0.5 : 1, textDecoration: hideAmount ? 'line-through' : 'none' }}
-            {...register(`items.${idx}.amount`, { min: { value: 0, message: '>= 0' } })}
           />
           <button
             type="button"

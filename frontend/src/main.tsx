@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider, useNavigate } from 'react-router-dom';
-import App from './App.tsx';
-import AuthGate from './auth/AuthGate';
 import { auth, onUserChanged } from './auth/firebase';
 import ErrorBoundary from './components/ErrorBoundary';
 import Loader from './components/Loader';
 import './styles/modern-accordion.css';
 import './styles/index.css';
+
+const App = lazy(() => import('./App.tsx'));
+const AuthGate = lazy(() => import('./auth/AuthGate'));
 
 interface ProtectedRouteProps {
   readonly children: React.ReactNode;
@@ -46,18 +47,22 @@ const router = createBrowserRouter([
   {
     path: '/login',
     element: (
-      <AuthGate>
-        <div />
-      </AuthGate>
+      <Suspense fallback={<Loader text="Loading, please wait..." />}>
+        <AuthGate>
+          <div />
+        </AuthGate>
+      </Suspense>
     ),
   },
   {
     path: '/home',
     element: (
       <ProtectedRoute>
-        <AuthGate>
-          <App />
-        </AuthGate>
+        <Suspense fallback={<Loader text="Loading, please wait..." />}>
+          <AuthGate>
+            <App />
+          </AuthGate>
+        </Suspense>
       </ProtectedRoute>
     ),
   },

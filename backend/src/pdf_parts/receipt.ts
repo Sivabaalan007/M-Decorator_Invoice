@@ -46,7 +46,7 @@ function drawInfoCard(
 
 export function renderReceipt(res: Response, invoice: Invoice): void {
   const filename = buildPdfFilename(invoice);
-  const doc = startDoc(res, filename);
+  const doc = startDoc(res, filename, invoice);
   const { page } = doc as any;
   const pageWidth = page.width;
   const pageHeight = page.height;

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-12-19
+
+### Added
+- **Packages Tab & Tiered Package Builder**: Added a top-level **Packages** tab supporting **Elite** (`elitePackage`) and **Premium** (`premiumPackage`) set-based Quote, Invoice, and Receipt PDFs (`generatePackagePdf`) with customizable badges, combined or itemized package entries, tax and custom total overrides, and a catalog picker modal (`PackageCatalogModal`).
+- **Upload & Edit M Decorator PDF Templates**: Added strict M Decorator PDF upload and parsing (`pdfjs-dist`) in `DecoratorTemplateAccordion` using embedded `MDECORATOR_V1` document metadata with text-layout fallback across Legacy, Modern, and Premium templates, plus row origin badges (`Edited`, `Added`) and `Add to Existing` / `Replace Items` controls.
+- **Draft Autosave for Packages**: Extended `useDraftAutosave` to persist and restore Packages tab state alongside standard form fields.
+- **Service Icons & Caching**: Expanded service icon assets (`iconLibrary66.ts`), added Express `compression` middleware, and added in-memory font and icon buffer caching for faster PDF rendering.
+
+### Changed
+- **Frontend Performance & Code Splitting**: Added route- and component-level lazy loading (`App`, `AuthGate`, `InvoiceHistory`, `DecoratorTemplateAccordion`, `PackagesBuilder`), Vite `manualChunks` splitting, and deferred `firebase/analytics` initialization.
+- **Logo Optimization & Line Item Calculation**: Optimized `mlogo.png` assets and computed line item amounts directly in `InvoiceItemRow` without redundant effect-based state synchronization.
+- **UI Consistency & Accessibility**: Unified design tokens, refined authentication, accordion, and form styles, and improved input accessibility attributes across components.
+
+### Removed
+- **Legacy Client-Side PDF & Unused Template Components**: Removed unused `@react-pdf/renderer`, `@tanstack/react-table`, and `@dnd-kit/modifiers` dependencies along with obsolete components (`DecoratorTemplate`, `DecoratorTemplateCompact`, `InvoiceDocument`, `LegacyDocument`, `App.ts`, `useTemplates.ts`).
+
 ## [0.4.0] - 2026-07-19
 
 ### Added

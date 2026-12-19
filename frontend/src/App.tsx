@@ -1,4 +1,4 @@
-import { createContext, useState } from 'react';
+import { Suspense, createContext, lazy, useCallback, useMemo, useState } from 'react';
 import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
 import {
   ArrowDownToLine,
@@ -10,6 +10,7 @@ import {
   FileDown,
   FileText,
   Image as ImageIcon,
+  Layers,
   List,
   MessageSquareQuote,
   Palette,
@@ -32,17 +33,19 @@ import {
   X,
 } from 'lucide-react';
 import { auth } from './auth/firebase';
-import InvoiceHistory from './components/InvoiceHistory';
 import DatePicker from './components/DatePicker';
-import DecoratorTemplateAccordion from './components/DecoratorTemplateAccordion';
 import InvoiceItemsTable from './components/InvoiceItemsTable';
 import Loader from './components/Loader';
 import Snackbar from './components/Snackbar';
+const InvoiceHistory = lazy(() => import('./components/InvoiceHistory'));
+const DecoratorTemplateAccordion = lazy(() => import('./components/DecoratorTemplateAccordion'));
+const PackagesBuilder = lazy(() => import('./components/PackagesBuilder'));
 import { API_BASE, VENDOR } from './config';
+import { computePackageSetSubtotal, createElitePresetSets, normalizeSetEntries } from './data/packagePresets';
 import { useDraftAutosave } from './hooks/useDraftAutosave';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { EVENT_META } from '@m-decorator/shared';
-import type { DocType, Invoice, DesignStyle, EventType } from '@m-decorator/shared';
+import type { DocType, Invoice, DesignStyle, EventType, PackageSet, PackageTier } from '@m-decorator/shared';
 const logo = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL + 'mlogo.png' : '/mlogo.png';
 import './styles/mystyle.css';
 export const FieldArrayContext = createContext<{
@@ -146,7 +149,63 @@ export default function App() {
   const { fields: timelineFields, append: appendTimeline, remove: removeTimeline } = useFieldArray({ control, name: 'timeline' });
 
   const isOnline = useOnlineStatus();
-  const { draftAvailable, draftSavedAt, restoreDraft, discardDraft, clearDraft, lastSavedAt } = useDraftAutosave(watch, reset);
+
+  // Top-level tab state: keeps Quote, Invoice, Receipt unchanged and adds the new Packages tab
+  const [activeTab, setActiveTab] = useState<'quote' | 'invoice' | 'receipt' | 'packages'>('quote');
+  const [pkgOutputDocType, setPkgOutputDocType] = useState<DocType>('quote');
+  const [pkgTier, setPkgTier] = useState<PackageTier>('elite');
+  const [pkgBadge, setPkgBadge] = useState<string>('ELITE PACKAGE');
+  const [pkgSets, setPkgSets] = useState<PackageSet[]>(() => createElitePresetSets());
+  const [pkgTaxRate, setPkgTaxRate] = useState<number>(0);
+  const [pkgUseCustomTotal, setPkgUseCustomTotal] = useState<boolean>(false);
+  const [pkgCustomTotal, setPkgCustomTotal] = useState<number | undefined>(undefined);
+  const [pkgTouched, setPkgTouched] = useState<boolean>(false);
+
+  const pkgDraftSnapshot = useMemo(
+    () =>
+      activeTab === 'packages' || pkgTouched
+        ? {
+            activeTab,
+            pkgTouched,
+            pkgOutputDocType,
+            pkgTier,
+            pkgBadge,
+            pkgSets,
+            pkgTaxRate,
+            pkgUseCustomTotal,
+            pkgCustomTotal,
+          }
+        : undefined,
+    [activeTab, pkgTouched, pkgOutputDocType, pkgTier, pkgBadge, pkgSets, pkgTaxRate, pkgUseCustomTotal, pkgCustomTotal]
+  );
+
+  const restorePkgDraft = useCallback(
+    (pkg: NonNullable<typeof pkgDraftSnapshot> | undefined, data: InvoiceForm) => {
+      if (pkg) {
+        setActiveTab(pkg.activeTab || 'packages');
+        if (pkg.pkgOutputDocType) setPkgOutputDocType(pkg.pkgOutputDocType);
+        if (pkg.pkgTier) setPkgTier(pkg.pkgTier);
+        if (typeof pkg.pkgBadge === 'string') setPkgBadge(pkg.pkgBadge);
+        if (Array.isArray(pkg.pkgSets)) setPkgSets(pkg.pkgSets);
+        if (typeof pkg.pkgTaxRate === 'number') setPkgTaxRate(pkg.pkgTaxRate);
+        if (typeof pkg.pkgUseCustomTotal === 'boolean') setPkgUseCustomTotal(pkg.pkgUseCustomTotal);
+        setPkgCustomTotal(pkg.pkgCustomTotal);
+        setPkgTouched(true);
+      } else {
+        setActiveTab(data.docType || 'quote');
+        setPkgTouched(false);
+      }
+    },
+    []
+  );
+
+  const { draftAvailable, draftSavedAt, restoreDraft, discardDraft, clearDraft, lastSavedAt } = useDraftAutosave(
+    watch,
+    reset,
+    getValues,
+    pkgDraftSnapshot,
+    restorePkgDraft
+  );
 
   // Snackbar state
   const [snackOpen, setSnackOpen] = useState(false);
@@ -159,8 +218,10 @@ export default function App() {
     setSnackOpen(true);
   };
 
-  const docType = watch('docType') as DocType | undefined;
-  const taxRate = watch('taxRate') || 0;
+  const docType = useWatch({ control, name: 'docType' }) as DocType | undefined;
+  const taxRate = useWatch({ control, name: 'taxRate' }) || 0;
+  const isPackagesTab = activeTab === 'packages';
+  const effectiveDocType: DocType = isPackagesTab ? pkgOutputDocType : (docType || 'quote');
 
   // Reentrancy guard for very fast double-taps on mobile
   const [submitting, setSubmitting] = useState(false);
@@ -176,13 +237,75 @@ export default function App() {
       popupRef = null;
     };
     try {
+      const effectiveType: DocType = isPackagesTab ? pkgOutputDocType : (data.docType || 'invoice');
+
       // Guard: For receipts, Received Date is mandatory; do not open tab or call API if missing
-      if ((data.docType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
+      if ((effectiveType === 'receipt') && (!data.payment?.date || String(data.payment.date).trim() === '')) {
         showSnack('Please select the Received Date before generating the receipt.', 'error');
         try { setFocus('payment.date' as any); } catch {}
         return;
       }
-      if ((data.docType !== 'receipt') && (!Array.isArray(data.items) || data.items.length === 0)) {
+
+      let cleanedPkgSets: PackageSet[] = [];
+      let pkgFlattenedItems: InvoiceForm['items'] = [];
+      let pkgSubtotalVal = 0;
+
+      if (isPackagesTab) {
+        cleanedPkgSets = pkgSets
+          .map((s) => {
+            const entries = normalizeSetEntries(s)
+              .map((entry) => {
+                if (entry.kind === 'single') {
+                  return entry.name.trim() !== '' ? entry : null;
+                }
+                const validItems = (entry.items || []).filter((it) => it.name.trim() !== '');
+                return validItems.length > 0 ? { ...entry, items: validItems } : null;
+              })
+              .filter((e): e is NonNullable<typeof e> => e !== null);
+            return {
+              ...s,
+              title: s.title.trim() || 'Set',
+              entries,
+            };
+          })
+          .filter((s) => (s.entries?.length || 0) > 0);
+
+        if (effectiveType !== 'receipt' && cleanedPkgSets.length === 0) {
+          showSnack('Please add at least one service inside a package set before generating the PDF.', 'error');
+          return;
+        }
+
+        pkgSubtotalVal = cleanedPkgSets.reduce((sum, s) => sum + computePackageSetSubtotal(s), 0);
+        pkgFlattenedItems = cleanedPkgSets.flatMap((s) =>
+          (s.entries || []).flatMap((entry) => {
+            if (entry.kind === 'single') {
+              const parsedQty = Number.parseInt(entry.quantityText || '1', 10);
+              const numericQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+              const desc = `${s.title} - ${entry.name}${entry.subtitle ? ` (${entry.subtitle})` : ''}`;
+              const itemAmt = Number(entry.amount) || 0;
+              return [
+                {
+                  description: desc,
+                  quantity: numericQty,
+                  unitPrice: numericQty > 0 ? itemAmt / numericQty : itemAmt,
+                  amount: itemAmt,
+                },
+              ];
+            }
+            return entry.items.map((it, idx) => {
+              const parsedQty = Number.parseInt(it.quantityText || '1', 10);
+              const numericQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+              const desc = `${s.title} - ${it.name}${it.subtitle ? ` (${it.subtitle})` : ''}`;
+              return {
+                description: desc,
+                quantity: numericQty,
+                unitPrice: idx === 0 ? Number(entry.amount) || 0 : 0,
+                amount: idx === 0 ? Number(entry.amount) || 0 : 0,
+              };
+            });
+          })
+        );
+      } else if ((effectiveType !== 'receipt') && (!Array.isArray(data.items) || data.items.length === 0)) {
         showSnack('Please add at least one line item before generating the PDF.', 'error');
         return;
       }
@@ -208,25 +331,50 @@ export default function App() {
         } catch {}
       }
   const invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
-  const payload: InvoiceForm = {
-    ...data,
-    invoiceNumber: invNo,
-    company: {
-      name: VENDOR.name,
-      address: VENDOR.address,
-      phone: VENDOR.phone,
-      email: VENDOR.email
-    },
-    whyChooseUs: VENDOR.whyChooseUs.length ? VENDOR.whyChooseUs : undefined,
-    badges: VENDOR.badges.length ? VENDOR.badges : undefined,
-    testimonials: VENDOR.testimonials.length ? VENDOR.testimonials : undefined,
-  };
+  const payload: InvoiceForm = isPackagesTab
+    ? {
+        ...data,
+        docType: pkgOutputDocType,
+        designStyle: pkgTier === 'elite' ? 'elitePackage' : 'premiumPackage',
+        isPackageDoc: true,
+        packageTier: pkgTier,
+        packageBadge: pkgBadge.trim() || (pkgTier === 'elite' ? 'ELITE PACKAGE' : 'PREMIUM PACKAGE'),
+        packageSets: cleanedPkgSets,
+        items: pkgFlattenedItems,
+        taxRate: pkgOutputDocType === 'invoice' ? pkgTaxRate : 0,
+        useCustomTotal: pkgUseCustomTotal,
+        customTotal: pkgCustomTotal,
+        invoiceNumber: invNo,
+        company: {
+          name: VENDOR.name,
+          address: VENDOR.address,
+          phone: VENDOR.phone,
+          email: VENDOR.email,
+        },
+        whyChooseUs: VENDOR.whyChooseUs.length ? VENDOR.whyChooseUs : undefined,
+        badges: VENDOR.badges.length ? VENDOR.badges : undefined,
+        testimonials: VENDOR.testimonials.length ? VENDOR.testimonials : undefined,
+      }
+    : {
+        ...data,
+        isPackageDoc: false,
+        invoiceNumber: invNo,
+        company: {
+          name: VENDOR.name,
+          address: VENDOR.address,
+          phone: VENDOR.phone,
+          email: VENDOR.email,
+        },
+        whyChooseUs: VENDOR.whyChooseUs.length ? VENDOR.whyChooseUs : undefined,
+        badges: VENDOR.badges.length ? VENDOR.badges : undefined,
+        testimonials: VENDOR.testimonials.length ? VENDOR.testimonials : undefined,
+      };
       if (payload.payment && typeof payload.payment.amount !== 'number') {
         payload.payment.amount = Number(payload.payment.amount || 0);
       }
-      
+
       // Compute line-item amounts and invoice totals to ensure they are saved to the database
-      if (payload.items) {
+      if (!isPackagesTab && payload.items) {
         payload.items = payload.items.map((item) => {
           const rawQty = item.quantity;
           const rawPrice = item.unitPrice;
@@ -241,7 +389,9 @@ export default function App() {
           };
         });
       }
-      payload.subtotal = (payload.items || []).reduce((sum, it) => sum + (it.amount || 0), 0) || 0;
+      payload.subtotal = isPackagesTab
+        ? pkgSubtotalVal
+        : (payload.items || []).reduce((sum, it) => sum + (it.amount || 0), 0) || 0;
       payload.taxAmount = payload.subtotal * (Number(payload.taxRate) || 0) || 0;
       payload.totalAmount = payload.useCustomTotal ? (Number(payload.customTotal) || 0) : (payload.subtotal + payload.taxAmount || 0);
       
@@ -296,6 +446,7 @@ export default function App() {
           text: `Please find attached your ${payload.docType || 'document'} from M DECORATOR. Kindly review and let us know if you have any questions.`
         });
         clearDraft();
+        setPkgTouched(false);
         showSnack('Shared successfully.', 'success');
         return;
       } catch (shareErr: any) {
@@ -344,6 +495,7 @@ export default function App() {
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
   clearDraft();
+  setPkgTouched(false);
   showSnack('PDF downloaded successfully.', 'success');
     } catch (err: any) {
       closePopup();
@@ -430,7 +582,9 @@ export default function App() {
   {/* Theme toolbar removed: theme is auto-set based on month */}
       
       {view === 'history' ? (
-        <InvoiceHistory showSnack={showSnack} />
+        <Suspense fallback={<div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)' }}>Loading history...</div>}>
+          <InvoiceHistory showSnack={showSnack} />
+        </Suspense>
       ) : (
         <>
           <div className="tabs" role="tablist" aria-label="Document Type">
@@ -439,17 +593,19 @@ export default function App() {
             key={type}
             type="button"
             role="tab"
-            aria-selected={docType === type}
-            className={docType === type ? 'tab active' : 'tab'}
+            aria-selected={activeTab === type}
+            className={activeTab === type ? 'tab active' : 'tab'}
             onClick={() => {
               // Invoice numbers are only unique per doc type on the backend, so switching
               // types must get a fresh number — otherwise generating an Invoice right after
               // a Quote (same session, same auto-generated number) can overwrite the Quote's
               // saved record. The number field is hidden/auto-generated, never user-edited.
-              if (type !== docType) {
+              if (type !== docType || activeTab !== type) {
                 setValue('invoiceNumber', generateInvoiceNumber());
               }
+              setActiveTab(type);
               setValue('docType', type);
+              setValue('isPackageDoc', false);
               if (type === 'receipt') {
                 const currentItems = getValues('items');
                 const tRate = getValues('taxRate') || 0;
@@ -474,6 +630,25 @@ export default function App() {
             </span>
           </button>
         ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'packages'}
+            className={activeTab === 'packages' ? 'tab active' : 'tab'}
+            onClick={() => {
+              if (activeTab !== 'packages') {
+                setValue('invoiceNumber', generateInvoiceNumber());
+              }
+              setActiveTab('packages');
+              setValue('docType', pkgOutputDocType);
+              setValue('isPackageDoc', true);
+            }}
+          >
+            <span className="tab-inner">
+              <span className="tab-icon" aria-hidden><Layers size={16} aria-hidden /></span>
+              Packages
+            </span>
+          </button>
       </div>
   <FieldArrayContext.Provider value={{ fields, append, remove, replace }}>
     <FormProvider {...methods}>
@@ -523,9 +698,9 @@ export default function App() {
               />
               {errors.invoiceDate && <small>{errors.invoiceDate.message}</small>}
             </label>
-      {docType !== 'receipt' && (
+      {effectiveDocType !== 'receipt' && (
               <label>
-                <span className="label-icon"><Calendar size={15} aria-hidden /> <span>{docType === 'quote' ? 'Valid Until' : 'Due Date'}</span></span>
+                <span className="label-icon"><Calendar size={15} aria-hidden /> <span>{effectiveDocType === 'quote' ? 'Valid Until' : 'Due Date'}</span></span>
                 <Controller
                   name="dueDate"
                   control={control}
@@ -535,7 +710,7 @@ export default function App() {
                 />
               </label>
             )}
-            {docType === 'invoice' && (
+            {!isPackagesTab && docType === 'invoice' && (
               <label>
                 <span className="label-icon"><Percent size={15} aria-hidden /> <span>Tax Rate (%)</span></span>
                 <input
@@ -551,7 +726,7 @@ export default function App() {
                 />
               </label>
             )}
-            {docType !== 'receipt' && (
+            {effectiveDocType !== 'receipt' && (
               <label>
                 <span className="label-icon"><Sparkles size={15} aria-hidden /> <span>Event Type (optional)</span></span>
                 <Controller
@@ -563,7 +738,7 @@ export default function App() {
                       onChange={(e) => {
                         const val = (e.target.value || undefined) as EventType | undefined;
                         field.onChange(val);
-                        if (val) setValue('designStyle', EVENT_META[val].suggestedTheme);
+                        if (val && !isPackagesTab) setValue('designStyle', EVENT_META[val].suggestedTheme);
                       }}
                     >
                       <option value="">Select an occasion&hellip;</option>
@@ -575,7 +750,7 @@ export default function App() {
                 />
               </label>
             )}
-            {docType !== 'receipt' && (
+            {!isPackagesTab && docType !== 'receipt' && (
               <div className="field-group">
                 <span className="label-icon"><Shapes size={15} aria-hidden /> <span>Item Icons (Premium PDF)</span></span>
                 <div className="segmented segmented-wide" role="radiogroup" aria-label="Item Icons">
@@ -590,24 +765,69 @@ export default function App() {
                 </div>
               </div>
             )}
-            <div className="field-group field-full">
-              <span className="label-icon"><Palette size={15} aria-hidden /> <span>Design Style</span></span>
-              <div className="theme-grid" role="radiogroup" aria-label="Design Style">
-                {THEME_OPTIONS.map((t) => (
-                  <div className="theme-option" key={t.id}>
-                    <input id={`style-${t.id}`} className="theme-radio" type="radio" value={t.id} {...register('designStyle')} />
-                    <label htmlFor={`style-${t.id}`} className="theme-card">
-                      <span className="theme-swatch" style={{ background: t.accent }} aria-hidden />
-                      <span>{t.label}</span>
-                    </label>
-                  </div>
-                ))}
+            {!isPackagesTab && (
+              <div className="field-group field-full">
+                <span className="label-icon"><Palette size={15} aria-hidden /> <span>Design Style</span></span>
+                <div className="theme-grid" role="radiogroup" aria-label="Design Style">
+                  {THEME_OPTIONS.map((t) => (
+                    <div className="theme-option" key={t.id}>
+                      <input id={`style-${t.id}`} className="theme-radio" type="radio" value={t.id} {...register('designStyle')} />
+                      <label htmlFor={`style-${t.id}`} className="theme-card">
+                        <span className="theme-swatch" style={{ background: t.accent }} aria-hidden />
+                        <span>{t.label}</span>
+                      </label>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
-        {docType === 'receipt' && (
+        {isPackagesTab && (
+          <Suspense fallback={<div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--muted)' }}>Loading Packages builder...</div>}>
+            <PackagesBuilder
+              outputDocType={pkgOutputDocType}
+              onChangeOutputDocType={(nextType) => {
+                setPkgTouched(true);
+                if (nextType !== pkgOutputDocType) {
+                  setValue('invoiceNumber', generateInvoiceNumber());
+                }
+                setPkgOutputDocType(nextType);
+                setValue('docType', nextType);
+                if (nextType === 'receipt') {
+                  const sub = pkgSets.reduce((sum, s) => sum + computePackageSetSubtotal(s), 0);
+                  const tax = !pkgUseCustomTotal ? sub * (pkgTaxRate || 0) : 0;
+                  const tot = pkgUseCustomTotal ? Number(pkgCustomTotal) || 0 : sub + tax;
+                  const payment = getValues('payment');
+                  const today = toLocalISODate();
+                  if (!payment) {
+                    setValue('payment', { amount: tot, date: today, method: 'Online', type: 'Advance', reference: '' });
+                  } else {
+                    if (!payment.amount) setValue('payment.amount', tot);
+                    if (!payment.method) setValue('payment.method', 'Online');
+                    if (!payment.type) setValue('payment.type', 'Advance');
+                  }
+                }
+              }}
+              packageTier={pkgTier}
+              onChangePackageTier={(t) => { setPkgTouched(true); setPkgTier(t); }}
+              packageBadge={pkgBadge}
+              onChangePackageBadge={(b) => { setPkgTouched(true); setPkgBadge(b); }}
+              sets={pkgSets}
+              onChangeSets={(s) => { setPkgTouched(true); setPkgSets(s); }}
+              taxRate={pkgTaxRate}
+              onChangeTaxRate={(r) => { setPkgTouched(true); setPkgTaxRate(r); }}
+              useCustomTotal={pkgUseCustomTotal}
+              onChangeUseCustomTotal={(u) => { setPkgTouched(true); setPkgUseCustomTotal(u); }}
+              customTotal={pkgCustomTotal}
+              onChangeCustomTotal={(c) => { setPkgTouched(true); setPkgCustomTotal(c); }}
+              showSnack={showSnack}
+            />
+          </Suspense>
+        )}
+
+        {effectiveDocType === 'receipt' && (
           <section>
             <h2><span className="h2-icon" aria-hidden><Banknote size={18} /></span> Payment</h2>
             <div className="grid">
@@ -689,12 +909,14 @@ export default function App() {
           </section>
         )}
 
-        {docType !== 'receipt' && (
+        {!isPackagesTab && docType !== 'receipt' && (
           <section>
             <h2><span className="h2-icon" aria-hidden><List size={18} /></span> Line Items</h2>
             
-            {docType === 'quote' && (
-              <DecoratorTemplateAccordion />
+            {(docType === 'quote' || docType === 'invoice') && (
+              <Suspense fallback={<div style={{ padding: '12px 0', color: 'var(--muted)', fontSize: '13px' }}>Loading templates...</div>}>
+                <DecoratorTemplateAccordion showSnack={showSnack} />
+              </Suspense>
             )}
             
             <InvoiceItemsTable
@@ -713,11 +935,11 @@ export default function App() {
           </section>
         )}
 
-        {docType === 'invoice' && (
+        {!isPackagesTab && docType === 'invoice' && (
           <InvoiceTotals control={control} register={register} taxRate={taxRate} />
         )}
 
-        {docType !== 'receipt' && (
+        {!isPackagesTab && docType !== 'receipt' && (
           <section>
             <h2><span className="h2-icon" aria-hidden><CalendarClock size={18} /></span> Event Timeline (optional)</h2>
             {timelineFields.map((f, idx) => (
@@ -735,7 +957,7 @@ export default function App() {
           </section>
         )}
 
-        {docType !== 'receipt' && (
+        {effectiveDocType !== 'receipt' && (
           <section>
             <h2><span className="h2-icon" aria-hidden><ScrollText size={18} /></span> Terms &amp; Conditions (optional)</h2>
             <textarea

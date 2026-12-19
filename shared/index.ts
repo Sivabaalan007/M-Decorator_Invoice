@@ -26,7 +26,52 @@ export type DesignStyle =
   | 'floral'
   | 'royalHeritage'
   | 'festiveCelebration'
-  | 'contemporaryEvent';
+  | 'contemporaryEvent'
+  | 'elitePackage'
+  | 'premiumPackage';
+
+export type PackageTier = 'elite' | 'premium';
+
+export interface PackageSetItem {
+  name: string;
+  subtitle?: string;
+  quantityText?: string;
+  amount?: number | null;
+}
+
+export interface PackageBundleItem {
+  name: string;
+  subtitle?: string;
+  quantityText?: string;
+}
+
+export type PackageEntry =
+  | {
+      id: string;
+      kind: 'single';
+      name: string;
+      subtitle?: string;
+      quantityText?: string;
+      amount?: number | null;
+    }
+  | {
+      id: string;
+      kind: 'combined';
+      label: string;
+      amount?: number | null;
+      items: PackageBundleItem[];
+    };
+
+export interface PackageSet {
+  id: string;
+  title: string;
+  entries?: PackageEntry[];
+  // Legacy fields retained for backward compatibility with previously saved documents
+  pricingMode?: 'itemized' | 'combined';
+  packageLabel?: string;
+  packageAmount?: number | null;
+  items?: PackageSetItem[];
+}
 
 export type EventType =
   | 'wedding'
@@ -156,4 +201,9 @@ export interface Invoice {
   whyChooseUs?: string[];
   badges?: string[];
   testimonials?: Array<{ name: string; quote: string }>;
+  // Package-format documents (Elite / Premium set-based Quote, Invoice, Receipt)
+  isPackageDoc?: boolean;
+  packageTier?: PackageTier;
+  packageBadge?: string;
+  packageSets?: PackageSet[];
 }

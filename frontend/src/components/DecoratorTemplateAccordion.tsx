@@ -1,5 +1,20 @@
 import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Edit3, GripVertical, LayoutTemplate, Plus, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  Edit3,
+  FileCheck2,
+  FileText,
+  FileUp,
+  GripVertical,
+  LayoutTemplate,
+  Plus,
+  RefreshCw,
+  Trash2,
+  UploadCloud,
+  X,
+} from 'lucide-react';
 const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 480px)').matches;
 import AddCategoryModal from './AddCategoryModal';
 import ConfirmDialog from './ConfirmDialog';
@@ -21,6 +36,7 @@ type TableRow = {
   type?: string;
   quantity?: string;
   unitPrice?: string;
+  origin?: 'pdf' | 'edited' | 'added';
 };
 
 type EditableCellProps = {
@@ -158,15 +174,19 @@ const VirtualRow = React.memo(
           </div>
         </div>
         <div className="cell">
-          <EditableCell
-            value={row.name || ''}
-            rowId={row.id}
-            field={'name'}
-            placeholder="Item name"
-            isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'}
-            setEditingCell={setEditingCell}
-            updateCellValue={updateCellValue}
-          />
+          <div className="item-cell-wrap">
+            <EditableCell
+              value={row.name || ''}
+              rowId={row.id}
+              field={'name'}
+              placeholder="Item name"
+              isEditing={editingCell?.rowId === row.id && editingCell?.field === 'name'}
+              setEditingCell={setEditingCell}
+              updateCellValue={updateCellValue}
+            />
+            {row.origin === 'edited' && <span className="row-origin-badge edited">Edited</span>}
+            {row.origin === 'added' && <span className="row-origin-badge added">Added</span>}
+          </div>
         </div>
         <div className="cell">
           <EditableCell
@@ -331,7 +351,23 @@ function DragSortable({
   return <>{children({ attributes, listeners, setNodeRef, style })}</>;
 }
 
-export default function DecoratorTemplateAccordion() {
+type DecoratorTemplateAccordionProps = {
+  showSnack?: (message: string, variant?: 'success' | 'error' | 'info' | 'warning') => void;
+};
+
+type TemplateSnapshot = {
+  tableData: TableRow[];
+  categories: string[];
+  expandedCategories: Set<string>;
+  selectedRows: Set<string>;
+};
+
+type UploadedSnapshot = TemplateSnapshot & {
+  fileName: string;
+  docType: 'quote' | 'invoice';
+};
+
+export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTemplateAccordionProps = {}) {
   const { getValues, watch } = useFormContext();
   const docType = watch('docType');
   const isQuote = docType === 'quote';
@@ -414,6 +450,165 @@ export default function DecoratorTemplateAccordion() {
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [categoryDraft, setCategoryDraft] = useState('');
   const [deletingRows, setDeletingRows] = useState<Set<string>>(new Set());
+  const [templateMode, setTemplateMode] = useState<'catalog' | 'upload'>('catalog');
+  const [uploadedFileName, setUploadedFileName] = useState<string>('');
+  const [uploadedDocType, setUploadedDocType] = useState<'quote' | 'invoice'>('quote');
+  const [uploadParsing, setUploadParsing] = useState<boolean>(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const catalogSnapshotRef = useRef<TemplateSnapshot | null>(null);
+  const uploadSnapshotRef = useRef<UploadedSnapshot | null>(null);
+
+  const watchedFormItems = watch('items') as Array<{ description?: string; unitPrice?: number | string | null }> | undefined;
+  const hasExistingFormItems = useMemo(() => {
+    if (!Array.isArray(watchedFormItems) || watchedFormItems.length === 0) return false;
+    return watchedFormItems.some(
+      (it) => (it?.description || '').trim() !== '' || (Number(it?.unitPrice) || 0) > 0
+    );
+  }, [watchedFormItems]);
+
+  const openCatalogTemplate = () => {
+    setUploadError(null);
+    if (templateMode === 'upload') {
+      uploadSnapshotRef.current = {
+        fileName: uploadedFileName,
+        docType: uploadedDocType,
+        tableData,
+        categories,
+        expandedCategories: new Set(expandedCategories),
+        selectedRows: new Set(selectedRows),
+      };
+      if (catalogSnapshotRef.current) {
+        setTableData(catalogSnapshotRef.current.tableData);
+        setCategories(catalogSnapshotRef.current.categories);
+        setExpandedCategories(new Set(catalogSnapshotRef.current.expandedCategories));
+        setSelectedRows(new Set(catalogSnapshotRef.current.selectedRows));
+      } else {
+        const initCats = Array.from(new Set(initialRows.map((r) => r.category).filter(Boolean)));
+        setTableData(initialRows);
+        setCategories(initCats);
+        setExpandedCategories(new Set(initCats));
+        setSelectedRows(new Set());
+      }
+      setTemplateMode('catalog');
+    }
+    setShowTemplate(true);
+  };
+
+  const triggerUploadPicker = () => {
+    setUploadError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+      fileInputRef.current.click();
+    }
+  };
+
+  const reopenUploadedTemplate = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!uploadSnapshotRef.current) return;
+    setUploadError(null);
+    if (templateMode === 'catalog') {
+      catalogSnapshotRef.current = {
+        tableData,
+        categories,
+        expandedCategories: new Set(expandedCategories),
+        selectedRows: new Set(selectedRows),
+      };
+    }
+    setTableData(uploadSnapshotRef.current.tableData);
+    setCategories(uploadSnapshotRef.current.categories);
+    setExpandedCategories(new Set(uploadSnapshotRef.current.expandedCategories));
+    setSelectedRows(new Set(uploadSnapshotRef.current.selectedRows));
+    setUploadedFileName(uploadSnapshotRef.current.fileName);
+    setUploadedDocType(uploadSnapshotRef.current.docType);
+    setTemplateMode('upload');
+    setShowTemplate(true);
+  };
+
+  const processUploadedFile = async (file: File) => {
+    setUploadParsing(true);
+    setUploadError(null);
+    try {
+      const { parseMDecoratorPdf } = await import('../utils/mDecoratorPdfParser');
+      const parsed = await parseMDecoratorPdf(file);
+      if (templateMode === 'catalog') {
+        catalogSnapshotRef.current = {
+          tableData,
+          categories,
+          expandedCategories: new Set(expandedCategories),
+          selectedRows: new Set(selectedRows),
+        };
+      }
+      const nextRows: TableRow[] = parsed.rows.map((r) => ({
+        id: r.id,
+        category: r.category,
+        name: r.name,
+        dimensions: r.dimensions,
+        type: r.type,
+        quantity: r.quantity,
+        unitPrice: r.unitPrice,
+        origin: 'pdf',
+      }));
+      const nextCategories = parsed.categories;
+      const nextExpanded = new Set(nextCategories);
+      const nextSelected = new Set(nextRows.map((r) => r.id));
+
+      uploadSnapshotRef.current = {
+        fileName: parsed.fileName,
+        docType: parsed.docType,
+        tableData: nextRows,
+        categories: nextCategories,
+        expandedCategories: new Set(nextExpanded),
+        selectedRows: new Set(nextSelected),
+      };
+
+      setTableData(nextRows);
+      setCategories(nextCategories);
+      setExpandedCategories(nextExpanded);
+      setSelectedRows(nextSelected);
+      setUploadedFileName(parsed.fileName);
+      setUploadedDocType(parsed.docType);
+      setTemplateMode('upload');
+      setShowTemplate(true);
+      showSnack?.(`Loaded ${nextRows.length} item(s) from ${parsed.fileName}.`, 'success');
+    } catch (err: any) {
+      const message = err?.message || 'Only M Decorator PDF files are accepted.';
+      setUploadError(message);
+      showSnack?.(message, 'error');
+    } finally {
+      setUploadParsing(false);
+    }
+  };
+
+  const handleUploadFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await processUploadedFile(file);
+  };
+
+  const handleDropZoneDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!uploadParsing) setIsDragOver(true);
+  };
+
+  const handleDropZoneDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+  };
+
+  const handleDropZoneDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+    if (uploadParsing) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processUploadedFile(file);
+  };
 
   // dnd-kit sensors
   const sensors = useSensors(
@@ -461,13 +656,31 @@ export default function DecoratorTemplateAccordion() {
 
   // Editing helpers
   const updateCellValue = useCallback((rowId: string, field: string, value: string) => {
-    setTableData((prev) => prev.map((r) => (r.id === rowId ? { ...r, [field]: value } : r)));
+    setTableData((prev) =>
+      prev.map((r) => {
+        if (r.id !== rowId) return r;
+        const nextOrigin = r.origin === 'pdf' ? 'edited' : r.origin;
+        return { ...r, [field]: value, origin: nextOrigin };
+      })
+    );
   }, []);
   const addItemToCategory = (category: string) => {
     const newId = `${category}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const newRow: TableRow = { id: newId, category, name: '', dimensions: '', type: '', quantity: '1', unitPrice: '0' };
+    const newRow: TableRow = {
+      id: newId,
+      category,
+      name: '',
+      dimensions: '',
+      type: '',
+      quantity: '1',
+      unitPrice: '0',
+      origin: templateMode === 'upload' ? 'added' : undefined,
+    };
     setTableData((prev) => [newRow, ...prev]);
     setExpandedCategories((prev) => new Set([...prev, category]));
+    if (templateMode === 'upload') {
+      setSelectedRows((prev) => new Set([...prev, newId]));
+    }
     setEditingCell({ rowId: newId, field: 'name' });
   };
   const deleteRow = (rowId: string) => {
@@ -578,7 +791,7 @@ export default function DecoratorTemplateAccordion() {
   };
 
   // Apply selected
-  const applySelected = () => {
+  const applySelected = (mode: 'auto' | 'replace' | 'append' = 'auto') => {
     // Build selected rows ordered by the categories array so the applied template
     // preserves the user-visible category order (e.g. Entrance, Reception, Wedding).
     const orderedSelected: TableRow[] = [];
@@ -604,31 +817,132 @@ export default function DecoratorTemplateAccordion() {
     });
 
     const currentItems = getValues('items') || [];
+    const isBlankForm =
+      currentItems.length === 0 ||
+      (currentItems.length === 1 && !currentItems[0].description && !currentItems[0].unitPrice);
 
-    if (currentItems.length === 1 && !currentItems[0].description && !currentItems[0].unitPrice) {
+    if (mode === 'replace' || (mode === 'auto' && isBlankForm)) {
       replace(lineItems);
     } else {
       append(lineItems);
     }
 
-    // Clear all selections after apply
-    setSelectedRows(new Set());
+    if (templateMode === 'upload') {
+      uploadSnapshotRef.current = {
+        fileName: uploadedFileName,
+        docType: uploadedDocType,
+        tableData,
+        categories,
+        expandedCategories: new Set(expandedCategories),
+        selectedRows: new Set(selectedRows),
+      };
+    } else {
+      setSelectedRows(new Set());
+    }
+    showSnack?.(
+      mode === 'replace' || isBlankForm
+        ? `Applied ${lineItems.length} item(s) to the form.`
+        : `Added ${lineItems.length} item(s) to existing line items.`,
+      'success'
+    );
     // Close the template panel after apply for a cleaner UX
     setShowTemplate(false);
   };
 
+  const hiddenFileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept=".pdf,application/pdf"
+      onChange={handleUploadFileChange}
+      style={{ display: 'none' }}
+      aria-label="Upload M Decorator PDF template"
+    />
+  );
+
   if (!showTemplate) {
     return (
       <div className="template-toggle">
-        <button type="button" className="modern-template-btn" onClick={() => setShowTemplate(true)}>
-          <LayoutTemplate size={16} aria-hidden /> Use Decorator Template
-        </button>
+        {hiddenFileInput}
+        <div className={`template-entry-grid${isQuote ? '' : ' single-card'}`}>
+          {isQuote && (
+            <button type="button" className="template-entry-card catalog-card" onClick={openCatalogTemplate}>
+              <div className="entry-card-top">
+                <span className="entry-card-icon catalog">
+                  <LayoutTemplate size={20} aria-hidden />
+                </span>
+                <span className="entry-card-badge">Built-in Catalog</span>
+              </div>
+              <div className="entry-card-title">Use Decorator Template</div>
+              <div className="entry-card-desc">
+                Browse Entrance, Reception &amp; Wedding items and pick what you need.
+              </div>
+              <span className="entry-card-cta">Open Catalog &rarr;</span>
+            </button>
+          )}
+
+          <div
+            role="button"
+            tabIndex={0}
+            aria-disabled={uploadParsing}
+            className={`template-entry-card upload-card${isDragOver ? ' drag-over' : ''}${uploadParsing ? ' is-loading' : ''}`}
+            onClick={() => {
+              if (!uploadParsing) triggerUploadPicker();
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !uploadParsing) {
+                e.preventDefault();
+                triggerUploadPicker();
+              }
+            }}
+            onDragOver={handleDropZoneDragOver}
+            onDragLeave={handleDropZoneDragLeave}
+            onDrop={handleDropZoneDrop}
+          >
+            <div className="entry-card-top">
+              <span className="entry-card-icon upload">
+                <UploadCloud size={20} aria-hidden />
+              </span>
+              <span className="entry-card-badge strict">M Decorator PDF Only</span>
+            </div>
+            <div className="entry-card-title">
+              {uploadParsing ? 'Reading M Decorator PDF…' : 'Upload & Edit Template'}
+            </div>
+            <div className="entry-card-desc">
+              {isQuote
+                ? 'Drop or upload a saved M Decorator Quote/Invoice PDF to edit its items.'
+                : 'Upload a saved M Decorator Quote or Invoice PDF to load & price items.'}
+            </div>
+            <div className="entry-card-footer">
+              <span className="entry-card-cta">
+                <FileUp size={14} aria-hidden /> {uploadParsing ? 'Parsing…' : 'Drop PDF or Browse'}
+              </span>
+              {uploadedFileName && (
+                <button
+                  type="button"
+                  className="resume-upload-btn"
+                  onClick={reopenUploadedTemplate}
+                  title={`Re-open ${uploadedFileName}`}
+                >
+                  <FileText size={13} aria-hidden /> Resume "{uploadedFileName}"
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        {uploadError && (
+          <div className="template-upload-error" role="alert">
+            <AlertCircle size={15} aria-hidden />
+            <span>{uploadError}</span>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     <div className="modern-decorator-template">
+      {hiddenFileInput}
       <style>{`
         .category-table-container {
           overflow-x: auto;
@@ -650,7 +964,9 @@ export default function DecoratorTemplateAccordion() {
         }
       `}</style>
       <div className="template-header">
-        <h3>Decorator Items Template</h3>
+        <div className="template-title-wrap">
+          <h3>{templateMode === 'upload' ? 'Upload & Edit Template' : 'Decorator Items Template'}</h3>
+        </div>
         <div className="template-actions">
           <button type="button" onClick={openAddCategory} className="toggle-all-btn" title="Add a new category">
             <Plus size={16} aria-hidden /> Add Category
@@ -669,7 +985,53 @@ export default function DecoratorTemplateAccordion() {
           </button>
         </div>
       </div>
-      <div className="template-stats">Total Selected: {selectedRows.size} items</div>
+      {templateMode === 'upload' && uploadedFileName && (
+        <div
+          className={`template-source-banner${isDragOver ? ' drag-over' : ''}`}
+          onDragOver={handleDropZoneDragOver}
+          onDragLeave={handleDropZoneDragLeave}
+          onDrop={handleDropZoneDrop}
+        >
+          <div className="source-banner-info">
+            <FileCheck2 size={18} className="source-banner-icon" aria-hidden />
+            <div className="source-banner-text">
+              <div className="source-banner-title-row">
+                <span className="source-banner-filename" title={uploadedFileName}>
+                  {uploadedFileName}
+                </span>
+                <span className="source-banner-doctype">
+                  {uploadedDocType === 'invoice' ? 'Invoice PDF' : 'Quote PDF'}
+                </span>
+              </div>
+              <div className="source-banner-meta">
+                {tableData.length} item(s) across {categories.length} category(s) · Pre-selected from PDF
+              </div>
+            </div>
+          </div>
+          <div className="source-banner-actions">
+            <button
+              type="button"
+              onClick={triggerUploadPicker}
+              disabled={uploadParsing}
+              className="toggle-all-btn"
+              title="Upload a different M Decorator PDF"
+            >
+              <RefreshCw size={14} aria-hidden /> {uploadParsing ? 'Reading…' : 'Replace PDF'}
+            </button>
+          </div>
+        </div>
+      )}
+      {uploadError && (
+        <div className="template-upload-error template-upload-error-inline" role="alert">
+          <AlertCircle size={15} aria-hidden />
+          <span>{uploadError}</span>
+        </div>
+      )}
+      <div className="template-stats">
+        {templateMode === 'upload'
+          ? `Selected: ${selectedRows.size} of ${tableData.length} item(s) — click any field to edit`
+          : `Total Selected: ${selectedRows.size} items`}
+      </div>
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <SortableContext items={categories} strategy={verticalListSortingStrategy}>
@@ -875,14 +1237,35 @@ export default function DecoratorTemplateAccordion() {
           >
             Clear All
           </button>
-          <button
-            type="button"
-            onClick={applySelected}
-            disabled={selectedRows.size === 0}
-            className="apply-template-btn"
-          >
-            Apply Selected Items ({selectedRows.size})
-          </button>
+          {hasExistingFormItems ? (
+            <>
+              <button
+                type="button"
+                onClick={() => applySelected('append')}
+                disabled={selectedRows.size === 0}
+                className="apply-template-btn secondary-apply"
+              >
+                Add to Existing ({selectedRows.size})
+              </button>
+              <button
+                type="button"
+                onClick={() => applySelected('replace')}
+                disabled={selectedRows.size === 0}
+                className="apply-template-btn"
+              >
+                Replace Items ({selectedRows.size})
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => applySelected('auto')}
+              disabled={selectedRows.size === 0}
+              className="apply-template-btn"
+            >
+              Apply Selected Items ({selectedRows.size})
+            </button>
+          )}
         </div>
       </div>
 

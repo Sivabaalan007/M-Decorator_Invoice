@@ -15,7 +15,7 @@ import {
 
 export function renderInvoice(res: Response, invoice: Invoice) {
   const filename = buildPdfFilename(invoice);
-  const doc = startDoc(res, filename);
+  const doc = startDoc(res, filename, invoice);
   const pageWidth = (doc as any).page.width as number;
   const pageHeight = (doc as any).page.height as number;
   const fonts = resolveFonts(doc);

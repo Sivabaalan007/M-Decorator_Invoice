@@ -515,6 +515,16 @@
   background: var(--danger-bg);
   border-color: var(--danger);
 }
+.modern-decorator-template .apply-template-btn.secondary-apply {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.modern-decorator-template .apply-template-btn.secondary-apply:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
 .modern-decorator-template .apply-template-btn:disabled {
   background: var(--border);
   color: var(--subtle);
@@ -523,36 +533,283 @@
   border-color: transparent;
 }
 
-/* Open Template Button */
+/* Item origin badges (Upload & Edit mode) */
+.modern-decorator-template .item-cell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.modern-decorator-template .item-cell-wrap .editable-cell {
+  flex: 1;
+  min-width: 0;
+}
+.modern-decorator-template .row-origin-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.modern-decorator-template .row-origin-badge.edited {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid var(--warning-border);
+}
+.modern-decorator-template .row-origin-badge.added {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
+}
+
+/* Source Banner inside Upload & Edit Template */
+.modern-decorator-template .template-source-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 20px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+.modern-decorator-template .template-source-banner.drag-over {
+  background: oklch(90% 0.06 82);
+}
+.modern-decorator-template .source-banner-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.modern-decorator-template .source-banner-icon {
+  color: var(--accent-2);
+  flex-shrink: 0;
+}
+.modern-decorator-template .source-banner-text {
+  min-width: 0;
+}
+.modern-decorator-template .source-banner-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modern-decorator-template .source-banner-filename {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 340px;
+}
+.modern-decorator-template .source-banner-doctype {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.modern-decorator-template .source-banner-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.modern-decorator-template .source-banner-actions {
+  flex-shrink: 0;
+}
+
+/* Template Entry Cards (Closed State) */
 .template-toggle {
   margin-bottom: 24px;
 }
-.modern-template-btn {
-  display: inline-flex;
-  align-items: center;
+.template-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.template-entry-grid.single-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+.template-entry-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
   gap: 8px;
-  padding: 10px 18px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 14px;
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius);
+  padding: 16px 18px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 2px 6px oklch(23% 0.025 50 / 0.14);
+  font-family: inherit;
+  box-shadow: 0 2px 8px oklch(23% 0.025 50 / 0.05);
   transition:
     transform var(--dur-short) var(--ease-out),
-    background-color var(--dur-short) var(--ease-out);
+    border-color var(--dur-short) var(--ease-out),
+    background-color var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out);
 }
-.modern-template-btn:hover {
+.template-entry-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: 0 6px 16px oklch(23% 0.025 50 / 0.09);
+}
+.template-entry-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+.template-entry-card.catalog-card {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--accent-soft) 100%);
+}
+.template-entry-card.upload-card {
+  border-style: dashed;
+  border-width: 1.5px;
+  background: var(--surface);
+}
+.template-entry-card.upload-card.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
   transform: translateY(-1px);
 }
-.modern-template-btn:active {
-  transform: translateY(0);
+.template-entry-card.upload-card.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+}
+.entry-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+.entry-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.entry-card-icon.catalog {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.entry-card-icon.upload {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+.entry-card-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.entry-card-badge.strict {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.entry-card-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg);
+  line-height: 1.25;
+}
+.entry-card-desc {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.entry-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.entry-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.resume-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resume-upload-btn:hover {
+  border-color: var(--accent);
+}
+.template-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.template-upload-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+.template-upload-error-inline {
+  margin: 0;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  padding: 10px 20px;
 }
 
 /* Media Queries for Mobile Responsiveness */
+@media (max-width: 680px) {
+  .template-entry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 600px) {
   .modern-decorator-template .accordion-trigger {
     flex-wrap: wrap;
@@ -575,23 +832,22 @@
   .modern-decorator-template .template-actions {
     width: 100%;
     justify-content: flex-end;
+    flex-wrap: wrap;
   }
-  .modern-decorator-template .virtual-header .cell:nth-child(3),
-  .modern-decorator-template .virtual-row .cell:nth-child(3),
-  .modern-decorator-template .virtual-header .cell:nth-child(4),
-  .modern-decorator-template .virtual-row .cell:nth-child(4) {
-    display: none;
+  .modern-decorator-template .template-source-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 16px;
+  }
+  .modern-decorator-template .source-banner-filename {
+    max-width: 240px;
   }
   .modern-decorator-template .virtual-header,
   .modern-decorator-template .virtual-row {
-    padding: 8px 12px; /* Tighter padding to fit screen */
-  }
-  .modern-decorator-template .virtual-header .cell:nth-child(5),
-  .modern-decorator-template .virtual-row .cell:nth-child(5) {
-    flex: 0 0 45px; /* Adjust Qty width */
+    padding: 8px 12px;
   }
   .modern-decorator-template .virtual-row {
-    min-height: 48px; /* Even taller on strict mobile */
+    min-height: 48px;
   }
   .modern-decorator-template .template-footer {
     flex-direction: column;
@@ -599,6 +855,7 @@
     align-items: stretch;
   }
   .modern-decorator-template .template-footer-actions {
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }

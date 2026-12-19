@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAnalytics } from 'firebase/analytics';
+import type { Analytics } from 'firebase/analytics';
 import {
   getAuth,
   signOut,
@@ -36,7 +36,7 @@ const isFirebaseConfigured =
 let app: any;
 let auth: any;
 let _persistence: 'local' | 'session' | 'memory' = 'local';
-let _analytics: ReturnType<typeof getAnalytics> | undefined;
+let _analytics: Analytics | undefined;
 
 if (isFirebaseConfigured) {
   try {
@@ -46,11 +46,18 @@ if (isFirebaseConfigured) {
       .catch(() => { _persistence = 'session'; return setPersistence(auth, browserSessionPersistence); })
       .catch(() => { _persistence = 'memory'; return setPersistence(auth, inMemoryPersistence); })
       .catch(() => undefined);
-    
-    if (typeof window !== 'undefined') {
-      try {
-        _analytics = getAnalytics(app);
-      } catch {}
+
+    // Defer analytics loading until after initial UI hydration so it does not bloat first paint
+    if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
+      window.setTimeout(() => {
+        import('firebase/analytics')
+          .then(({ getAnalytics }) => {
+            try {
+              _analytics = getAnalytics(app);
+            } catch {}
+          })
+          .catch(() => {});
+      }, 1000);
     }
   } catch (err) {
     console.error('⚠️ Firebase Initialization failed:', err);

@@ -13,7 +13,7 @@ import {
 
 export function generateInvoicePdfModern(res: any, invoice: Invoice) {
   const filename = buildPdfFilename(invoice);
-  const doc = startDoc(res, filename);
+  const doc = startDoc(res, filename, invoice);
   const pageWidth = (doc as any).page.width as number;
   const pageHeight = (doc as any).page.height as number;
   // Use standard Apple-like Helvetica font for the modern editorial look

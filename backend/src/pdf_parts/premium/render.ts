@@ -1118,7 +1118,7 @@ function renderReceiptBody(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: F
 
 export async function renderPremiumDocument(res: Response, invoice: Invoice, theme: PdfTheme): Promise<void> {
   const filename = buildPdfFilename(invoice);
-  const doc = startDoc(res, filename) as Doc;
+  const doc = startDoc(res, filename, invoice) as Doc;
   // Use Inter (iOS / Apple-like) for modern themes; keep serif fonts for traditional/wedding themes
   const INTER_THEMES = new Set(['corporate', 'modernMinimal', 'contemporaryEvent']);
   const fonts: Fonts = INTER_THEMES.has(theme.id)
