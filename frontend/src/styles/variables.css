@@ -40,12 +40,12 @@
   /* Typography & sizing */
   --base-font-size: 16px;
   --label-font-size: 13px;
-  --input-font-size: 15px;
+  --input-font-size: 16px;
   --h2-font-size: 18px;
   --control-h: 48px;
   --radius: 10px;
   /* Responsive sizing variables */
-  --dp-cell: clamp(1.75rem, 8vw, 2rem);
+  --dp-cell: clamp(2rem, 8.5vw, 2.35rem);
   --tab-font: 14px;
   --tab-pad-y: 9px;
   --tab-pad-x: 14px;

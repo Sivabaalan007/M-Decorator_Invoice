@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 import type { PackageSetItem } from '@m-decorator/shared';
 import { DECORATOR_ITEMS, type RawItem } from './decoratorData';
@@ -45,6 +45,20 @@ export default function PackageCatalogModal({
   const [activeCat, setActiveCat] = useState<string>('All');
   const [weddingVariant, setWeddingVariant] = useState<'perumal' | 'meenakshi'>('perumal');
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
 
   const catalogEntries = useMemo(
     () => DECORATOR_ITEMS.map((raw) => formatCatalogItem(raw, weddingVariant)),
@@ -106,7 +120,15 @@ export default function PackageCatalogModal({
   };
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="M Decorator Catalog Picker">
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="M Decorator Catalog Picker"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-dialog pkg-catalog-modal">
         <div className="pkg-catalog-head">
           <div>

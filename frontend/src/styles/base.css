@@ -7,7 +7,7 @@ html {
 }
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
   overflow-x: clip;
   background: var(--bg);
   color: var(--fg);
@@ -39,7 +39,8 @@ body {
   }
 }
 #root {
-  padding: 28px 18px;
+  padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
 }
 
 .container,
@@ -55,7 +56,11 @@ body {
   padding: 28px;
   border-radius: 18px;
   box-shadow: var(--shadow);
-  backdrop-filter: saturate(1.08) blur(14px);
+}
+@media (min-width: 721px) {
+  .container {
+    backdrop-filter: saturate(1.08) blur(14px);
+  }
 }
 
 h1 + .subtitle {
@@ -195,6 +200,14 @@ textarea {
   width: 100%;
 }
 
+input[type='checkbox'],
+input[type='radio'] {
+  width: auto;
+  min-height: auto;
+  padding: 0;
+  margin: 0;
+}
+
 input[type='number'],
 input[inputmode='decimal'] {
   font-variant-numeric: tabular-nums;
@@ -228,6 +241,8 @@ textarea:focus {
 }
 textarea {
   resize: vertical;
+  padding: 10px 14px;
+  line-height: 1.45;
 }
 small {
   color: var(--danger);
@@ -265,7 +280,7 @@ input[type='date'] {
 .invoice-items-header,
 .item-table-row {
   display: grid;
-  grid-template-columns: minmax(220px, 2.4fr) minmax(76px, 0.75fr) minmax(110px, 1fr) minmax(110px, 1fr) 42px;
+  grid-template-columns: minmax(220px, 2.2fr) minmax(72px, 0.65fr) minmax(106px, 0.95fr) minmax(168px, 1.3fr) 42px;
   gap: 10px;
   align-items: center;
 }
@@ -288,11 +303,31 @@ input[type='date'] {
   border-radius: 8px;
   box-shadow: 0 1px 2px rgba(43, 34, 26, 0.04);
 }
-.item-table-row input {
+.item-table-row input,
+.item-table-row textarea {
   margin-top: 0;
   min-width: 0;
   min-height: 44px;
   background: var(--input);
+}
+.item-table-row .price-cell,
+.item-table-row .amount-cell {
+  min-width: 0;
+}
+.item-table-row .price-cell-inner,
+.item-table-row .amount-cell-inner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.item-table-row .mobile-col-label {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
 }
 .item-table-row .qty,
 .item-table-row .price,
@@ -302,6 +337,33 @@ input[type='date'] {
 }
 .item-table-row .row-remove-btn {
   justify-self: end;
+}
+
+.timeline-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+.timeline-row input {
+  margin-top: 0;
+}
+.timeline-row .timeline-time {
+  width: 130px;
+  flex-shrink: 0;
+}
+.timeline-row .timeline-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.actions button {
+  flex: 1 1 180px;
 }
 
 button {
@@ -319,16 +381,19 @@ button {
   font-family: var(--font-ui);
   font-weight: 600;
   letter-spacing: 0.01em;
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
   transition:
     transform var(--dur-short) var(--ease-out),
     background-color var(--dur-short) var(--ease-out),
     opacity var(--dur-short) var(--ease-out);
   box-shadow: 0 1px 2px oklch(23% 0.025 50 / 0.14);
 }
-button:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    transform: translateY(-1px);
+  }
 }
 button:active {
   transform: translateY(0);
@@ -440,7 +505,8 @@ button.danger {
 }
 @media (max-width: 720px) {
   #root {
-    padding: 12px 8px;
+    padding: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
   .container {
     padding: 16px;
@@ -473,30 +539,55 @@ button.danger {
     display: none;
   }
   .item-table-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 42px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 44px;
     grid-template-areas:
-      'desc desc desc remove'
-      'qty price amount amount';
-    gap: 8px;
+      'desc desc remove'
+      'qty price price'
+      'amount amount amount';
+    gap: 10px;
+    align-items: end;
   }
   .item-table-row.is-quote {
-    grid-template-columns: 1fr minmax(76px, 0.4fr) 42px;
+    grid-template-columns: 1fr minmax(76px, 0.45fr) 44px;
     grid-template-areas: 'desc qty remove';
+    align-items: start;
   }
-  .item-table-row .desc {
+  .item-table-row .mobile-col-label {
+    display: block;
+  }
+  .item-table-row .desc-cell {
     grid-area: desc;
+    min-width: 0;
   }
-  .item-table-row .qty {
+  .item-table-row .qty-cell {
     grid-area: qty;
+    min-width: 0;
   }
-  .item-table-row .price {
+  .item-table-row .price-cell {
     grid-area: price;
+    min-width: 0;
   }
-  .item-table-row .amount {
+  .item-table-row .amount-cell {
     grid-area: amount;
+    min-width: 0;
+  }
+  .item-table-row .amount-cell-inner .amount {
+    flex: 1;
+    min-width: 0;
+  }
+  .item-table-row .amount-cell-inner .icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+    flex-shrink: 0;
   }
   .item-table-row .row-remove-btn {
     grid-area: remove;
+    width: 42px;
+    height: 42px;
+    align-self: end;
+  }
+  .item-table-row.is-quote .row-remove-btn {
+    align-self: center;
   }
   input,
   select,
@@ -564,21 +655,54 @@ button.danger {
     gap: 6px;
   }
   .row .row-remove-btn {
-    width: 28px;
-    height: 28px;
-    font-size: 15px;
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+  .item-table-row.is-quote {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-areas:
+      'desc remove'
+      'qty qty';
+  }
+  .timeline-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .timeline-row .timeline-time {
+    width: 100%;
+    grid-column: 1;
+  }
+  .timeline-row .timeline-remove {
+    grid-column: 2;
+    grid-row: 1;
+    width: 42px;
+    height: 42px;
+    justify-self: end;
+  }
+  .timeline-row .timeline-label {
+    grid-column: 1 / -1;
   }
   .actions {
+    flex-direction: column-reverse;
     justify-content: stretch;
   }
   .actions button {
+    flex: none;
     width: 100%;
+    min-height: 46px;
   }
   .item-actions-row button {
     flex: 1 1 100%;
   }
   #root {
-    padding: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
   .container {
     padding: 14px;
@@ -593,6 +717,6 @@ button.danger {
     --control-h: 44px;
     --tab-font: 13px;
     --tab-pad-x: 10px;
-    --dp-cell: clamp(1.45rem, 7vw, 1.7rem);
+    --dp-cell: clamp(1.95rem, 8.5vw, 2.2rem);
   }
 }

@@ -194,7 +194,7 @@ export function renderQuote(res: Response, invoice: Invoice) {
   // Thank you message (use same method as receipt.ts)
   const thankText = 'Thank you for the business!';
   doc.save();
-  doc.fontSize(16).fillColor('#ff7fb5');
+  doc.fontSize(16).fillColor('#7a234b');
   const tW = doc.widthOfString(thankText);
   const lineH = (doc as any).currentLineHeight ? (doc as any).currentLineHeight() : 18;
   // Place a bit below the last content block

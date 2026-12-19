@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -15,7 +15,6 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-const isMobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 480px)').matches;
 import AddCategoryModal from './AddCategoryModal';
 import ConfirmDialog from './ConfirmDialog';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -156,11 +155,12 @@ const VirtualRow = React.memo(
       <div
         ref={rowVirtualizer.measureElement}
         data-index={vi.index}
-        className={`virtual-row ${isSelected ? 'selected' : ''}${isDeleting ? ' deleting' : ''}`}
+        data-row-id={row.id}
+        className={`virtual-row ${isSelected ? 'selected' : ''}${isDeleting ? ' deleting' : ''}${isQuote ? ' is-quote' : ''}`}
         style={{
           '--grid-columns': isQuote
-            ? '40px minmax(220px, 1fr) 120px 140px 80px 210px'
-            : '40px minmax(220px, 1fr) 120px 140px 80px 100px 120px 210px',
+            ? '40px minmax(200px, 1fr) 110px 130px 76px 164px'
+            : '40px minmax(200px, 1fr) 100px 120px 72px 96px 110px 164px',
           position: 'absolute',
           top: 0,
           left: 0,
@@ -170,10 +170,16 @@ const VirtualRow = React.memo(
       >
         <div className="cell checkbox">
           <div className="row-check">
-            <input type="checkbox" className="compact-checkbox" checked={isSelected} onChange={onToggleRow(row.id)} />
+            <input
+              type="checkbox"
+              className="compact-checkbox"
+              checked={isSelected}
+              onChange={onToggleRow(row.id)}
+              aria-label={`Select ${row.name || 'item'}`}
+            />
           </div>
         </div>
-        <div className="cell">
+        <div className="cell cell-item" data-label="Item">
           <div className="item-cell-wrap">
             <EditableCell
               value={row.name || ''}
@@ -188,7 +194,7 @@ const VirtualRow = React.memo(
             {row.origin === 'added' && <span className="row-origin-badge added">Added</span>}
           </div>
         </div>
-        <div className="cell">
+        <div className="cell cell-size" data-label="Size">
           <EditableCell
             value={row.dimensions || ''}
             rowId={row.id}
@@ -199,7 +205,7 @@ const VirtualRow = React.memo(
             updateCellValue={updateCellValue}
           />
         </div>
-        <div className="cell">
+        <div className="cell cell-type" data-label="Type">
           <EditableCell
             value={row.type || ''}
             rowId={row.id}
@@ -210,7 +216,7 @@ const VirtualRow = React.memo(
             updateCellValue={updateCellValue}
           />
         </div>
-        <div className="cell">
+        <div className="cell cell-qty" data-label="Qty">
           <EditableCell
             value={row.quantity || ''}
             rowId={row.id}
@@ -222,7 +228,7 @@ const VirtualRow = React.memo(
             updateCellValue={updateCellValue}
           />
         </div>
-        <div className="cell" style={isQuote ? { display: 'none' } : undefined}>
+        <div className="cell cell-price" data-label="Price" style={isQuote ? { display: 'none' } : undefined}>
           <EditableCell
             value={row.unitPrice || ''}
             rowId={row.id}
@@ -234,16 +240,17 @@ const VirtualRow = React.memo(
             updateCellValue={updateCellValue}
           />
         </div>
-        <div className="cell" style={isQuote ? { display: 'none' } : { fontWeight: '600' }}>
+        <div
+          className="cell cell-amount"
+          data-label="Amount"
+          style={isQuote ? { display: 'none' } : { fontWeight: '600' }}
+        >
           {((parseInt(row.quantity || '1', 10) || 0) * (parseFloat(row.unitPrice || '0') || 0)).toLocaleString(
             'en-IN',
             { style: 'currency', currency: 'INR' }
           )}
         </div>
-        <div
-          className="cell row-actions"
-          style={{ display: 'flex', gap: '8px', justifyContent: 'center', width: '100%' }}
-        >
+        <div className="cell row-actions">
           <button
             type="button"
             className="item-btn"
@@ -289,6 +296,8 @@ type VirtualizedBodyProps = {
   updateCellValue: (rowId: string, field: string, value: string) => void;
   deletingRows: Set<string>;
   isQuote?: boolean;
+  scrollToRowId?: string | null;
+  onScrolledToRow?: () => void;
 };
 
 function VirtualizedBody({
@@ -301,15 +310,48 @@ function VirtualizedBody({
   updateCellValue,
   deletingRows,
   isQuote,
+  scrollToRowId,
+  onScrolledToRow,
 }: VirtualizedBodyProps) {
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => (anchorRef.current?.closest('.category-table-container') as HTMLElement | null) ?? null,
-    estimateSize: () => 44,
+    estimateSize: () => (typeof window !== 'undefined' && window.innerWidth <= 760 ? 184 : 48),
     overscan: 8,
   });
+
+  useEffect(() => {
+    const onResize = () => rowVirtualizer.measure();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [rowVirtualizer]);
+
+  useEffect(() => {
+    if (!scrollToRowId) return;
+    const idx = rows.findIndex((r) => r.id === scrollToRowId);
+    if (idx === -1) return;
+    rowVirtualizer.scrollToIndex(idx, { align: 'end' });
+    let raf = 0;
+    let attempts = 0;
+    const tryScrollAndFocus = () => {
+      const candidates = anchorRef.current?.querySelectorAll<HTMLElement>('[data-row-id]');
+      const rowEl = candidates ? Array.from(candidates).find((el) => el.dataset.rowId === scrollToRowId) : undefined;
+      if (rowEl) {
+        rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const inputEl = rowEl.querySelector<HTMLElement>('textarea, input.editable-input');
+        inputEl?.focus({ preventScroll: true });
+        onScrolledToRow?.();
+      } else if (++attempts < 6) {
+        raf = requestAnimationFrame(tryScrollAndFocus);
+      } else {
+        onScrolledToRow?.();
+      }
+    };
+    raf = requestAnimationFrame(tryScrollAndFocus);
+    return () => cancelAnimationFrame(raf);
+  }, [scrollToRowId, rows, rowVirtualizer, onScrolledToRow]);
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
@@ -353,6 +395,7 @@ function DragSortable({
 
 type DecoratorTemplateAccordionProps = {
   showSnack?: (message: string, variant?: 'success' | 'error' | 'info' | 'warning') => void;
+  onApplyComplete?: () => void;
 };
 
 type TemplateSnapshot = {
@@ -367,7 +410,10 @@ type UploadedSnapshot = TemplateSnapshot & {
   docType: 'quote' | 'invoice';
 };
 
-export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTemplateAccordionProps = {}) {
+export default function DecoratorTemplateAccordion({
+  showSnack,
+  onApplyComplete,
+}: DecoratorTemplateAccordionProps = {}) {
   const { getValues, watch } = useFormContext();
   const docType = watch('docType');
   const isQuote = docType === 'quote';
@@ -450,6 +496,8 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [categoryDraft, setCategoryDraft] = useState('');
   const [deletingRows, setDeletingRows] = useState<Set<string>>(new Set());
+  const [pendingScrollRowId, setPendingScrollRowId] = useState<string | null>(null);
+  const clearPendingScrollRow = useCallback(() => setPendingScrollRowId(null), []);
   const [templateMode, setTemplateMode] = useState<'catalog' | 'upload'>('catalog');
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [uploadedDocType, setUploadedDocType] = useState<'quote' | 'invoice'>('quote');
@@ -676,12 +724,13 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
       unitPrice: '0',
       origin: templateMode === 'upload' ? 'added' : undefined,
     };
-    setTableData((prev) => [newRow, ...prev]);
+    setTableData((prev) => [...prev, newRow]);
     setExpandedCategories((prev) => new Set([...prev, category]));
     if (templateMode === 'upload') {
       setSelectedRows((prev) => new Set([...prev, newId]));
     }
     setEditingCell({ rowId: newId, field: 'name' });
+    setPendingScrollRowId(newId);
   };
   const deleteRow = (rowId: string) => {
     setDeletingRows((prev) => new Set(prev).add(rowId));
@@ -845,8 +894,11 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
         : `Added ${lineItems.length} item(s) to existing line items.`,
       'success'
     );
-    // Close the template panel after apply for a cleaner UX
+    // Close the template panel after apply for a cleaner UX and scroll to Generate PDF
     setShowTemplate(false);
+    if (lineItems.length > 0) {
+      onApplyComplete?.();
+    }
   };
 
   const hiddenFileInput = (
@@ -881,53 +933,55 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
             </button>
           )}
 
-          <div
-            role="button"
-            tabIndex={0}
-            aria-disabled={uploadParsing}
-            className={`template-entry-card upload-card${isDragOver ? ' drag-over' : ''}${uploadParsing ? ' is-loading' : ''}`}
-            onClick={() => {
-              if (!uploadParsing) triggerUploadPicker();
-            }}
-            onKeyDown={(e) => {
-              if ((e.key === 'Enter' || e.key === ' ') && !uploadParsing) {
-                e.preventDefault();
-                triggerUploadPicker();
-              }
-            }}
-            onDragOver={handleDropZoneDragOver}
-            onDragLeave={handleDropZoneDragLeave}
-            onDrop={handleDropZoneDrop}
-          >
-            <div className="entry-card-top">
-              <span className="entry-card-icon upload">
-                <UploadCloud size={20} aria-hidden />
-              </span>
-              <span className="entry-card-badge strict">M Decorator PDF Only</span>
+          <div className="upload-card-stack">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-disabled={uploadParsing}
+              className={`template-entry-card upload-card${isDragOver ? ' drag-over' : ''}${uploadParsing ? ' is-loading' : ''}`}
+              onClick={() => {
+                if (!uploadParsing) triggerUploadPicker();
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !uploadParsing) {
+                  e.preventDefault();
+                  triggerUploadPicker();
+                }
+              }}
+              onDragOver={handleDropZoneDragOver}
+              onDragLeave={handleDropZoneDragLeave}
+              onDrop={handleDropZoneDrop}
+            >
+              <div className="entry-card-top">
+                <span className="entry-card-icon upload">
+                  <UploadCloud size={20} aria-hidden />
+                </span>
+                <span className="entry-card-badge strict">M Decorator PDF Only</span>
+              </div>
+              <div className="entry-card-title">
+                {uploadParsing ? 'Reading M Decorator PDF…' : 'Upload & Edit Template'}
+              </div>
+              <div className="entry-card-desc">
+                {isQuote
+                  ? 'Drop or upload a saved M Decorator Quote/Invoice PDF to edit its items.'
+                  : 'Upload a saved M Decorator Quote or Invoice PDF to load & price items.'}
+              </div>
+              <div className="entry-card-footer">
+                <span className="entry-card-cta">
+                  <FileUp size={14} aria-hidden /> {uploadParsing ? 'Parsing…' : 'Drop PDF or Browse'}
+                </span>
+              </div>
             </div>
-            <div className="entry-card-title">
-              {uploadParsing ? 'Reading M Decorator PDF…' : 'Upload & Edit Template'}
-            </div>
-            <div className="entry-card-desc">
-              {isQuote
-                ? 'Drop or upload a saved M Decorator Quote/Invoice PDF to edit its items.'
-                : 'Upload a saved M Decorator Quote or Invoice PDF to load & price items.'}
-            </div>
-            <div className="entry-card-footer">
-              <span className="entry-card-cta">
-                <FileUp size={14} aria-hidden /> {uploadParsing ? 'Parsing…' : 'Drop PDF or Browse'}
-              </span>
-              {uploadedFileName && (
-                <button
-                  type="button"
-                  className="resume-upload-btn"
-                  onClick={reopenUploadedTemplate}
-                  title={`Re-open ${uploadedFileName}`}
-                >
-                  <FileText size={13} aria-hidden /> Resume "{uploadedFileName}"
-                </button>
-              )}
-            </div>
+            {uploadedFileName && (
+              <button
+                type="button"
+                className="resume-upload-btn"
+                onClick={reopenUploadedTemplate}
+                title={`Re-open ${uploadedFileName}`}
+              >
+                <FileText size={13} aria-hidden /> Resume "{uploadedFileName}"
+              </button>
+            )}
           </div>
         </div>
         {uploadError && (
@@ -943,26 +997,6 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
   return (
     <div className="modern-decorator-template">
       {hiddenFileInput}
-      <style>{`
-        .category-table-container {
-          overflow-x: auto;
-          -webkit-overflow-scrolling: touch;
-          width: 100%;
-        }
-        .modern-decorator-template .virtual-header, 
-        .modern-decorator-template .virtual-row {
-          display: grid !important;
-          grid-template-columns: var(--grid-columns) !important;
-          min-width: max-content !important;
-        }
-        .modern-decorator-template .virtual-header > .cell:not([style*="none"]), 
-        .modern-decorator-template .virtual-row > .cell:not([style*="none"]) {
-          display: flex !important;
-        }
-        .modern-decorator-template .virtual-row > .cell::before {
-          display: none !important;
-        }
-      `}</style>
       <div className="template-header">
         <div className="template-title-wrap">
           <h3>{templateMode === 'upload' ? 'Upload & Edit Template' : 'Decorator Items Template'}</h3>
@@ -1160,8 +1194,8 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
                                 className="virtual-header"
                                 style={{
                                   '--grid-columns': isQuote
-                                    ? '40px minmax(220px, 1fr) 120px 140px 80px 210px'
-                                    : '40px minmax(220px, 1fr) 120px 140px 80px 100px 120px 210px',
+                                    ? '40px minmax(200px, 1fr) 110px 130px 76px 164px'
+                                    : '40px minmax(200px, 1fr) 100px 120px 72px 96px 110px 164px',
                                 } as React.CSSProperties}
                               >
                                 <div className="cell checkbox">
@@ -1198,6 +1232,8 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
                                 updateCellValue={updateCellValue}
                                 deletingRows={deletingRows}
                                 isQuote={isQuote}
+                                scrollToRowId={pendingScrollRowId}
+                                onScrolledToRow={clearPendingScrollRow}
                               />
                             </div>
                           ) : null}
@@ -1308,13 +1344,21 @@ export default function DecoratorTemplateAccordion({ showSnack }: DecoratorTempl
 // Vishnu icon for Perumal Thayar
 function IconVishnu() {
   return (
-    <img src="/lord-vishnu.svg" alt="Lord Vishnu" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+    <img
+      src={`${import.meta.env.BASE_URL}lord-vishnu.svg`}
+      alt="Lord Vishnu"
+      style={{ width: '18px', height: '18px', verticalAlign: 'middle' }}
+    />
   );
 }
 
 // Shiva icon for Meenakshi Thirukalyanam
 function IconShiva() {
   return (
-    <img src="/lord-shiva.svg" alt="Lord Shiva" style={{ width: '18px', height: '18px', verticalAlign: 'middle' }} />
+    <img
+      src={`${import.meta.env.BASE_URL}lord-shiva.svg`}
+      alt="Lord Shiva"
+      style={{ width: '18px', height: '18px', verticalAlign: 'middle' }}
+    />
   );
 }

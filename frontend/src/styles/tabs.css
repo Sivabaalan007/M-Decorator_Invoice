@@ -60,9 +60,9 @@
   }
   .tab {
     flex: 1 0 auto;
-    padding: 8px 12px;
+    padding: 9px 12px;
     font-size: 13.5px;
-    min-height: 38px;
+    min-height: 42px;
   }
   .tab .tab-inner {
     gap: 6px;
@@ -73,16 +73,20 @@
   }
 }
 
-@media (max-width: 480px) {
-  /* Extra compact tabs on small phones */
+@media (max-width: 520px) {
+  /* 2x2 grid on phones so all 4 tabs (including Packages) remain visible without horizontal scroll */
   .tabs {
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+    white-space: normal;
+    gap: 6px;
     margin: 0 0 14px;
   }
   .tab {
-    padding: 6px 10px;
-    font-size: 12.5px;
-    min-height: 34px;
+    padding: 8px 10px;
+    font-size: 13px;
+    min-height: 44px;
   }
   .tab .tab-inner {
     gap: 6px;
@@ -90,11 +94,5 @@
   .tab .tab-inner svg {
     width: 15px;
     height: 15px;
-  }
-}
-
-@media (max-width: 400px) {
-  .tabs {
-    gap: 0.4rem;
   }
 }

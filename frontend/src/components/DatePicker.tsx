@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export type DatePickerProps = {
+  id?: string;
   value?: string | null; // ISO yyyy-mm-dd
   onChange: (iso: string | null) => void;
   placeholder?: string;
   disabled?: boolean;
   min?: string; // ISO
   max?: string; // ISO
+  'aria-labelledby'?: string;
 };
 
 function pad(n: number) {
@@ -71,21 +73,29 @@ function buildMatrix(view: Date) {
   return weeks;
 }
 
-export default function DatePicker({
-  value,
-  onChange,
-  placeholder = 'dd/mm/yyyy',
-  disabled,
-  min,
-  max,
-}: DatePickerProps) {
+const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
+  { id, value, onChange, placeholder = 'dd/mm/yyyy', disabled, min, max, 'aria-labelledby': ariaLabelledBy },
+  forwardedRef
+) {
   const selected = fromISO(value);
   const [open, setOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(false);
   const [view, setView] = useState<Date>(() => clampToBounds(selected || new Date(), min, max));
   const [focusedISO, setFocusedISO] = useState<string>(() => toISO(clampToBounds(selected || new Date(), min, max)));
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerBtnRef = useRef<HTMLButtonElement>(null);
   const cellRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  useLayoutEffect(() => {
+    if (!open || !wrapRef.current) {
+      setOpenUpward(false);
+      return;
+    }
+    const rect = wrapRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    setOpenUpward(spaceBelow < 320 && spaceAbove > spaceBelow);
+  }, [open]);
 
   useEffect(() => {
     const onAnyDown = (e: Event) => {
@@ -201,38 +211,43 @@ export default function DatePicker({
 
   return (
     <div className={open ? 'date-field open' : 'date-field'} ref={wrapRef}>
-      <input
-        className="date-input"
-        value={displayText}
-        onChange={() => {}}
-        onClick={() => !disabled && setOpen(true)}
-        onKeyDown={(e) => {
-          if (!disabled && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
-            e.preventDefault();
-            setOpen(true);
-            requestAnimationFrame(() => {
-              cellRefs.current.get(focusedISO)?.focus();
-            });
-          }
-        }}
-        placeholder={placeholder}
-        readOnly
-        disabled={disabled}
-      />
-      <button
-        ref={triggerBtnRef}
-        type="button"
-        className="date-button"
-        aria-label="Choose date"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        disabled={disabled}
-        onClick={() => !disabled && setOpen((v) => !v)}
-      >
-        <Calendar size={18} aria-hidden />
-      </button>
+      <div className="date-input-wrap">
+        <input
+          id={id}
+          ref={forwardedRef}
+          className="date-input"
+          value={displayText}
+          onChange={() => {}}
+          onClick={() => !disabled && setOpen((v) => !v)}
+          onKeyDown={(e) => {
+            if (!disabled && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
+              e.preventDefault();
+              setOpen(true);
+              requestAnimationFrame(() => {
+                cellRefs.current.get(focusedISO)?.focus();
+              });
+            }
+          }}
+          placeholder={placeholder}
+          aria-labelledby={ariaLabelledBy}
+          readOnly
+          disabled={disabled}
+        />
+        <button
+          ref={triggerBtnRef}
+          type="button"
+          className="date-button"
+          aria-label="Choose date"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={() => !disabled && setOpen((v) => !v)}
+        >
+          <Calendar size={18} aria-hidden />
+        </button>
+      </div>
       {open && (
-        <dialog open className="datepicker-popover" aria-label="Calendar">
+        <dialog open className={`datepicker-popover${openUpward ? ' open-up' : ''}`} aria-label="Calendar">
           <div className="dp-head">
             <button
               type="button"
@@ -272,7 +287,12 @@ export default function DatePicker({
                   key={iso}
                   role="gridcell"
                   aria-selected={sel}
-                  aria-label={d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                  aria-label={d.toLocaleDateString('en-IN', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
                   tabIndex={isFocused ? 0 : -1}
                   ref={(el) => {
                     if (el) cellRefs.current.set(iso, el);
@@ -323,4 +343,6 @@ export default function DatePicker({
       )}
     </div>
   );
-}
+});
+
+export default DatePicker;

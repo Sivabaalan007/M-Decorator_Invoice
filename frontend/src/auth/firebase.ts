@@ -14,6 +14,8 @@ import {
   sendPasswordResetEmail,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
 } from 'firebase/auth';
 
 // Require environment variables (no hardcoded fallbacks). These are public client keys for Firebase.
@@ -33,18 +35,32 @@ const isFirebaseConfigured =
   typeof firebaseConfig.projectId === 'string' &&
   firebaseConfig.projectId.trim() !== '';
 
+type PersistenceMode = 'local' | 'session' | 'memory';
+
 let app: any;
 let auth: any;
-let _persistence: 'local' | 'session' | 'memory' = 'local';
+let _persistence: PersistenceMode = 'local';
+const _persistenceListeners = new Set<(mode: PersistenceMode) => void>();
 let _analytics: Analytics | undefined;
+
+function setPersistenceMode(mode: PersistenceMode) {
+  _persistence = mode;
+  _persistenceListeners.forEach((cb) => cb(mode));
+}
 
 if (isFirebaseConfigured) {
   try {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     setPersistence(auth, browserLocalPersistence)
-      .catch(() => { _persistence = 'session'; return setPersistence(auth, browserSessionPersistence); })
-      .catch(() => { _persistence = 'memory'; return setPersistence(auth, inMemoryPersistence); })
+      .catch(() => {
+        setPersistenceMode('session');
+        return setPersistence(auth, browserSessionPersistence);
+      })
+      .catch(() => {
+        setPersistenceMode('memory');
+        return setPersistence(auth, inMemoryPersistence);
+      })
       .catch(() => undefined);
 
     // Defer analytics loading until after initial UI hydration so it does not bloat first paint
@@ -73,6 +89,13 @@ if (isFirebaseConfigured) {
 
 export { auth };
 export const getPersistenceMode = () => _persistence;
+export function onPersistenceModeChange(cb: (mode: PersistenceMode) => void) {
+  cb(_persistence);
+  _persistenceListeners.add(cb);
+  return () => {
+    _persistenceListeners.delete(cb);
+  };
+}
 export const getAppAnalytics = () => _analytics;
 
 export function signInEmail(email: string, password: string) {
@@ -85,11 +108,32 @@ export function signUpEmail(email: string, password: string) {
   return createUserWithEmailAndPassword(auth, email, password);
 }
 
-export function signInWithGoogle() {
-  if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
+function buildGoogleProvider() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  return signInWithPopup(auth, provider);
+  return provider;
+}
+
+export async function signInWithGoogle() {
+  if (!isFirebaseConfigured) throw new Error('Firebase Authentication is not configured.');
+  const provider = buildGoogleProvider();
+  try {
+    // Keep signInWithPopup synchronous to the tap gesture so mobile Safari/Chrome allow it.
+    return await signInWithPopup(auth, provider);
+  } catch (err: any) {
+    const code = err?.code;
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      // Fallback for mobile in-app WebViews and standalone PWAs that block popups.
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function resolveGoogleRedirectResult() {
+  if (!isFirebaseConfigured || !auth?.app) return null;
+  return getRedirectResult(auth);
 }
 
 export function sendReset(email: string) {

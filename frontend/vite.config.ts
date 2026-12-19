@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { pwaServiceWorkerPlugin } from './pwa/vitePwaPlugin';
 
 export default defineConfig({
   // Use relative base so the site works under GitHub Pages subpath (owner.github.io/repo/)
   base: './',
-  plugins: [react()],
+  plugins: [react(), pwaServiceWorkerPlugin()],
   build: {
     rollupOptions: {
       output: {

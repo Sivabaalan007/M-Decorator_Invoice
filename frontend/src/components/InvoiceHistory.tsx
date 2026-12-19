@@ -1,7 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Download, FileText, FileCheck, FileOutput, Share2 } from 'lucide-react';
+import { Download, FileCheck, FileOutput, FileText, Share2 } from 'lucide-react';
 import { auth } from '../auth/firebase';
 import { API_BASE } from '../config';
+import {
+  PDF_REQUEST_TIMEOUT_MS,
+  base64ToPdfBlob,
+  closePdfPlaceholder,
+  detectPlatform,
+  openPdfPlaceholder,
+  triggerPdfDownload,
+  trySharePdfFile,
+} from '../utils/pdfDelivery';
+import ShareReadyModal from './ShareReadyModal';
 
 interface InvoiceHistoryProps {
   showSnack: (message: string, variant?: 'success' | 'error' | 'info' | 'warning') => void;
@@ -24,135 +34,160 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
   const [downloading, setDownloading] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
   const [readyShareFile, setReadyShareFile] = useState<File | null>(null);
+  const [readyShareDocType, setReadyShareDocType] = useState<string>('document');
 
   useEffect(() => {
+    let cancelled = false;
+    let timedOut = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, PDF_REQUEST_TIMEOUT_MS);
+
     const fetchHistory = async () => {
       if (!auth.currentUser) {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (!cancelled) {
+          showSnack('You appear to be offline. Connect to load document history.', 'warning');
+          setLoading(false);
+        }
         return;
       }
       try {
         const token = await auth.currentUser.getIdToken();
         const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/invoices`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         });
         if (!res.ok) throw new Error('Failed to fetch history from API');
-        
+
         const data = await res.json();
-        
+        const rows = Array.isArray(data) ? [...data] : [];
+
         // Sort in JS to avoid requiring a custom Firestore composite index
-        data.sort((a: any, b: any) => {
+        rows.sort((a: any, b: any) => {
           const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
           const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
           return timeB - timeA;
         });
 
-        setHistory(data);
-      } catch (err) {
-        console.error('Error fetching history:', err);
-        showSnack('Failed to load history from database.', 'error');
+        if (!cancelled) setHistory(rows);
+      } catch (err: any) {
+        if (cancelled) return;
+        if (err?.name === 'AbortError') {
+          if (timedOut) {
+            showSnack('History request timed out. Please try again.', 'error');
+          }
+        } else {
+          console.error('Error fetching history:', err);
+          showSnack('Failed to load history from database.', 'error');
+        }
       } finally {
-        setLoading(false);
+        window.clearTimeout(timeoutId);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchHistory();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [showSnack]);
 
+  const fetchItemPdf = async (item: any, signal: AbortSignal) => {
+    const token = await auth.currentUser?.getIdToken?.();
+    const encodedPayload = btoa(encodeURIComponent(JSON.stringify(item)));
+    const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ encodedPayload, skipSave: true }),
+      signal,
+    });
+    if (!res.ok) throw new Error('Generation failed');
+
+    const json = await res.json();
+    if (!json.ok) throw new Error('Generation failed');
+    const blob = base64ToPdfBlob(json.data);
+    const filename =
+      json.filename ||
+      `${item.docType || 'invoice'}-${(item.invoiceNumber || 'download').replace(/-tn$/i, '-TN')}.pdf`;
+    return { blob, filename };
+  };
+
   const downloadPdf = async (item: any) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showSnack('You appear to be offline. Please check your connection and try again.', 'error');
+      return;
+    }
+    const platform = detectPlatform();
+    const popupRef = openPdfPlaceholder(platform);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), PDF_REQUEST_TIMEOUT_MS);
+
     setDownloading(item.id);
     try {
-      const token = await auth.currentUser?.getIdToken?.();
-      const encodedPayload = btoa(encodeURIComponent(JSON.stringify(item)));
-      const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ encodedPayload, skipSave: true })
-      });
-      if (!res.ok) throw new Error('Download failed');
-      
-      const json = await res.json();
-      if (!json.ok) throw new Error('Download failed');
-      const byteCharacters = atob(json.data);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-      const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = json.filename || `${item.docType || 'invoice'}-${(item.invoiceNumber || 'download').replace(/-tn$/i, '-TN')}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+      const { blob, filename } = await fetchItemPdf(item, controller.signal);
+      triggerPdfDownload(blob, filename, popupRef, platform);
       showSnack('PDF downloaded successfully.', 'success');
-    } catch (err) {
-      showSnack('Failed to download PDF.', 'error');
+    } catch (err: any) {
+      closePdfPlaceholder(popupRef);
+      if (err?.name === 'AbortError') {
+        showSnack('The request timed out. Please check your connection and try again.', 'error');
+      } else {
+        showSnack('Failed to download PDF.', 'error');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setDownloading(null);
     }
   };
 
   const sharePdf = async (item: any) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showSnack('You appear to be offline. Please check your connection and try again.', 'error');
+      return;
+    }
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), PDF_REQUEST_TIMEOUT_MS);
+
     setSharing(item.id);
     try {
-      const token = await auth.currentUser?.getIdToken?.();
-      const encodedPayload = btoa(encodeURIComponent(JSON.stringify(item)));
-      const res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ encodedPayload, skipSave: true })
-      });
-      if (!res.ok) throw new Error('Generation failed');
-      
-      const json = await res.json();
-      if (!json.ok) throw new Error('Generation failed');
-      const byteCharacters = atob(json.data);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-      const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
-      
-      const filename = json.filename || `${item.docType || 'invoice'}-${(item.invoiceNumber || 'download').replace(/-tn$/i, '-TN')}.pdf`;
+      const { blob, filename } = await fetchItemPdf(item, controller.signal);
       const file = new File([blob], filename, { type: 'application/pdf' });
+      const docLabel = item.docType || 'document';
+      const outcome = await trySharePdfFile(
+        file,
+        `Please find attached your ${docLabel} from M DECORATOR. Kindly review and let us know if you have any questions.`
+      );
 
-      let shared = false;
-      if (navigator.share) {
-        const canShareFile = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
-        if (canShareFile) {
-          try {
-            await navigator.share({
-              files: [file],
-              title: filename,
-              text: `Please find attached your ${item.docType || 'document'} from M DECORATOR. Kindly review and let us know if you have any questions.`
-            });
-            showSnack('Shared successfully.', 'success');
-            shared = true;
-          } catch (e: any) {
-            if (e.name !== 'AbortError') {
-              setReadyShareFile(file);
-              return;
-            } else {
-              return;
-            }
-          }
-        } else {
-          showSnack('Direct file sharing is not supported on this device. Downloading instead...', 'warning');
-        }
+      if (outcome === 'shared') {
+        showSnack('Shared successfully.', 'success');
+        return;
+      }
+      if (outcome === 'cancelled') {
+        return;
+      }
+      if (outcome === 'gesture-expired') {
+        setReadyShareDocType(docLabel);
+        setReadyShareFile(file);
+        return;
+      }
+
+      showSnack('Direct file sharing is not supported on this device. Downloading instead...', 'warning');
+      triggerPdfDownload(blob, filename);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        showSnack('The request timed out. Please check your connection and try again.', 'error');
       } else {
-        showSnack('Direct file sharing is not supported on this device. Downloading instead...', 'warning');
+        showSnack('Failed to share PDF.', 'error');
       }
-
-      if (!shared) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
-      }
-    } catch (err) {
-      showSnack('Failed to share PDF.', 'error');
     } finally {
+      window.clearTimeout(timeoutId);
       setSharing(null);
     }
   };
@@ -160,9 +195,19 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
   if (loading) {
     return (
       <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--muted)' }}>
-        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid var(--border)', borderTopColor: 'var(--accent)', borderRadius: '50%', animation: 'spin 1s linear infinite', marginBottom: '16px' }} />
+        <div
+          style={{
+            display: 'inline-block',
+            width: '32px',
+            height: '32px',
+            border: '3px solid var(--border)',
+            borderTopColor: 'var(--accent)',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            marginBottom: '16px',
+          }}
+        />
         <div>Loading history...</div>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     );
   }
@@ -178,23 +223,67 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
   return (
     <div style={{ marginTop: '20px', animation: 'fadeIn 0.3s' }}>
-      <h2 style={{ marginBottom: '16px', fontSize: 'clamp(16px, 4vw, 18px)', color: 'var(--fg)' }}>Your Document History</h2>
+      <h2 style={{ marginBottom: '16px', fontSize: 'clamp(16px, 4vw, 18px)', color: 'var(--fg)' }}>
+        Your Document History
+      </h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {history.map(item => (
-          <div key={item.id} style={{
-            display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
-            padding: '16px', background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRadius: '12px', boxShadow: '0 2px 10px oklch(23% 0.025 50 / 0.06)'
-          }}>
+        {history.map((item) => (
+          <div
+            key={item.id}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '16px',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '12px',
+              boxShadow: '0 2px 10px oklch(23% 0.025 50 / 0.06)',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 220px' }}>
-              <div style={{ padding: '12px', background: 'var(--accent-soft)', border: '1px solid var(--border)', borderRadius: '10px', color: 'var(--fg)', flexShrink: 0 }}>
-                {item.docType === 'quote' ? <FileText size={24} aria-hidden /> : item.docType === 'receipt' ? <FileCheck size={24} aria-hidden /> : <FileOutput size={24} aria-hidden />}
+              <div
+                style={{
+                  padding: '12px',
+                  background: 'var(--accent-soft)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '10px',
+                  color: 'var(--fg)',
+                  flexShrink: 0,
+                }}
+              >
+                {item.docType === 'quote' ? (
+                  <FileText size={24} aria-hidden />
+                ) : item.docType === 'receipt' ? (
+                  <FileCheck size={24} aria-hidden />
+                ) : (
+                  <FileOutput size={24} aria-hidden />
+                )}
               </div>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 'clamp(14px, 3.5vw, 15px)', color: 'var(--fg)' }}>
-                  {item.client?.name || 'Unknown Client'} <span style={{ color: 'var(--subtle)', fontWeight: 400, marginLeft: '6px' }}>({item.invoiceNumber})</span>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontWeight: 600,
+                    fontSize: 'clamp(14px, 3.5vw, 15px)',
+                    color: 'var(--fg)',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {item.client?.name || 'Unknown Client'}{' '}
+                  <span style={{ color: 'var(--subtle)', fontWeight: 400, marginLeft: '6px' }}>
+                    ({item.invoiceNumber})
+                  </span>
                 </div>
-                <div style={{ fontSize: 'clamp(12px, 3vw, 13px)', color: 'var(--muted)', marginTop: '6px', fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 'clamp(12px, 3vw, 13px)',
+                    color: 'var(--muted)',
+                    marginTop: '6px',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {formatDateSafe(item.invoiceDate)} &middot; {item.docType?.toUpperCase()}
                   {item.docType !== 'receipt' && item.items && ` · ${item.items.length} items`}
                   {item.docType !== 'receipt' && item.totalAmount !== undefined && ` · ${formatCurrencyIN(item.totalAmount)}`}
@@ -202,47 +291,38 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
                 </div>
               </div>
             </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <button onClick={() => sharePdf(item)} disabled={sharing === item.id || downloading === item.id} className="secondary-btn" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px' }} title="Share Directly">
-              <Share2 size={16} />
-              <span style={{ fontSize: 'clamp(12px, 3vw, 13px)' }}>{sharing === item.id ? '...' : 'Share'}</span>
-            </button>
-            <button onClick={() => downloadPdf(item)} disabled={downloading === item.id || sharing === item.id} className="secondary-btn" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px' }}>
-              <Download size={16} />
-              <span style={{ fontSize: 'clamp(12px, 3vw, 13px)' }}>{downloading === item.id ? '...' : 'Save'}</span>
-            </button>
-          </div>
-          </div>
-        ))}
-      </div>
-      {readyShareFile && (
-        <div className="modal-overlay">
-          <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
-            <h3 style={{ marginBottom: '12px', fontSize: '18px', color: 'var(--fg)' }}>Document Ready to Share</h3>
-            <p style={{ marginBottom: '20px', color: 'var(--muted)', fontSize: '14px' }}>
-              The PDF has been generated successfully. Tap below to share it directly via WhatsApp, Email, etc.
-            </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
-              <button 
-                type="button" 
-                style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--fg)', color: 'var(--accent)', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
-                onClick={() => {
-                if (navigator.share) {
-                  navigator.share({
-                    files: [readyShareFile],
-                    title: readyShareFile.name,
-                    text: `Please find attached your document from M DECORATOR. Kindly review and let us know if you have any questions.`
-                  }).catch(() => {});
-                }
-                setReadyShareFile(null);
-              }}>
-                <Share2 size={16} /> Share Now
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', flex: '0 1 auto' }}>
+              <button
+                type="button"
+                onClick={() => sharePdf(item)}
+                disabled={sharing === item.id || downloading === item.id}
+                className="secondary-btn"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px' }}
+                title="Share Directly"
+              >
+                <Share2 size={16} aria-hidden />
+                <span style={{ fontSize: 'clamp(12px, 3vw, 13px)' }}>{sharing === item.id ? '...' : 'Share'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadPdf(item)}
+                disabled={downloading === item.id || sharing === item.id}
+                className="secondary-btn"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px' }}
+              >
+                <Download size={16} aria-hidden />
+                <span style={{ fontSize: 'clamp(12px, 3vw, 13px)' }}>{downloading === item.id ? '...' : 'Save'}</span>
               </button>
             </div>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
+      <ShareReadyModal
+        file={readyShareFile}
+        docLabel={readyShareDocType}
+        onClose={() => setReadyShareFile(null)}
+        showSnack={showSnack}
+      />
     </div>
   );
 }

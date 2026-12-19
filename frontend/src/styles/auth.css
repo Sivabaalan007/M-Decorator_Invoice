@@ -209,7 +209,7 @@
 .auth-input {
   width: 100%;
   padding: clamp(12px, 3vw, 13px) 14px clamp(12px, 3vw, 13px) 40px;
-  font-size: clamp(14px, 3.5vw, 14.5px);
+  font-size: 16px;
   font-family: inherit;
   font-weight: 500;
   border-radius: 11px;
@@ -242,13 +242,14 @@
 /* Password toggle */
 .auth-pw-toggle {
   position: absolute;
-  right: 11px;
+  right: 8px;
   background: none;
   border: none;
-  padding: 5px;
+  padding: 8px;
   cursor: pointer;
   color: var(--subtle);
-  min-height: unset;
+  min-height: 38px;
+  min-width: 38px;
   box-shadow: none;
   border-radius: 7px;
   transition:
@@ -256,6 +257,7 @@
     background-color 0.18s;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 .auth-pw-toggle:hover {
   color: var(--fg);
@@ -394,13 +396,13 @@
 .auth-link-btn {
   background: none;
   border: none;
-  padding: 4px 6px;
+  padding: 8px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-family: inherit;
   font-weight: 500;
   color: var(--muted);
-  min-height: unset;
+  min-height: 38px;
   box-shadow: none;
   border-radius: 6px;
   transition:

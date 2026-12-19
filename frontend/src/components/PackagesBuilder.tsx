@@ -629,6 +629,9 @@ export default function PackagesBuilder({
                                 )}
                               </div>
                               <div className="pkg-single-qty">
+                                <span className="pkg-mobile-col-label" aria-hidden="true">
+                                  Qty
+                                </span>
                                 <input
                                   type="text"
                                   value={entry.quantityText || ''}
@@ -641,25 +644,31 @@ export default function PackagesBuilder({
                                   aria-label="Quantity"
                                 />
                               </div>
-                              <div className="pkg-single-amt">
-                                <span className="pkg-rupee-prefix">₹</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step="0.01"
-                                  value={entry.amount ?? ''}
-                                  onChange={(e) =>
-                                    updateSetEntries(set.id, (list) =>
-                                      list.map((x) =>
-                                        x.id === entry.id
-                                          ? { ...x, amount: e.target.value === '' ? null : Number(e.target.value) }
-                                          : x
+                              <div className="pkg-single-amt-field">
+                                <span className="pkg-mobile-col-label" aria-hidden="true">
+                                  Amount
+                                </span>
+                                <div className="pkg-single-amt">
+                                  <span className="pkg-rupee-prefix">₹</span>
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0}
+                                    step="0.01"
+                                    value={entry.amount ?? ''}
+                                    onChange={(e) =>
+                                      updateSetEntries(set.id, (list) =>
+                                        list.map((x) =>
+                                          x.id === entry.id
+                                            ? { ...x, amount: e.target.value === '' ? null : Number(e.target.value) }
+                                            : x
+                                        )
                                       )
-                                    )
-                                  }
-                                  placeholder="0"
-                                  aria-label="Amount"
-                                />
+                                    }
+                                    placeholder="0"
+                                    aria-label="Amount"
+                                  />
+                                </div>
                               </div>
                               <div className="pkg-entry-actions">
                                 <button
@@ -714,6 +723,7 @@ export default function PackagesBuilder({
                                   <span>₹</span>
                                   <input
                                     type="number"
+                                    inputMode="decimal"
                                     min={0}
                                     step="0.01"
                                     value={entry.amount ?? ''}
@@ -790,6 +800,9 @@ export default function PackagesBuilder({
                                       )}
                                     </div>
                                     <div className="pkg-single-qty">
+                                      <span className="pkg-mobile-col-label" aria-hidden="true">
+                                        Qty
+                                      </span>
                                       <input
                                         type="text"
                                         value={bItem.quantityText || ''}
@@ -908,6 +921,7 @@ export default function PackagesBuilder({
                     </span>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min={0}
                       step={0.01}
                       value={taxRate ? Math.round(taxRate * 10000) / 100 : ''}
@@ -934,6 +948,7 @@ export default function PackagesBuilder({
                   <span>Custom Total (₹):</span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     step="0.01"
                     value={customTotal ?? ''}

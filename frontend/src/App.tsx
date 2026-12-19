@@ -1,4 +1,4 @@
-import { Suspense, createContext, lazy, useCallback, useMemo, useState } from 'react';
+import { Suspense, createContext, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, FormProvider, useWatch } from 'react-hook-form';
 import {
   ArrowDownToLine,
@@ -18,6 +18,7 @@ import {
   Phone,
   Plus,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Scale,
   ScrollText,
@@ -36,6 +37,7 @@ import { auth } from './auth/firebase';
 import DatePicker from './components/DatePicker';
 import InvoiceItemsTable from './components/InvoiceItemsTable';
 import Loader from './components/Loader';
+import ShareReadyModal from './components/ShareReadyModal';
 import Snackbar from './components/Snackbar';
 const InvoiceHistory = lazy(() => import('./components/InvoiceHistory'));
 const DecoratorTemplateAccordion = lazy(() => import('./components/DecoratorTemplateAccordion'));
@@ -44,6 +46,16 @@ import { API_BASE, VENDOR } from './config';
 import { computePackageSetSubtotal, createElitePresetSets, normalizeSetEntries } from './data/packagePresets';
 import { useDraftAutosave } from './hooks/useDraftAutosave';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { applyServiceWorkerUpdate } from './pwa/registerSW';
+import {
+  PDF_REQUEST_TIMEOUT_MS,
+  base64ToPdfBlob,
+  closePdfPlaceholder,
+  detectPlatform,
+  openPdfPlaceholder,
+  triggerPdfDownload,
+  trySharePdfFile,
+} from './utils/pdfDelivery';
 import { EVENT_META } from '@m-decorator/shared';
 import type { DocType, Invoice, DesignStyle, EventType, PackageSet, PackageTier } from '@m-decorator/shared';
 const logo = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL + 'mlogo.png' : '/mlogo.png';
@@ -85,7 +97,7 @@ const defaultValues: InvoiceForm = {
 // ones). Accent colors here mirror the theme configs there, just for the picker's
 // swatch dots.
 const THEME_OPTIONS: Array<{ id: DesignStyle; label: string; accent: string }> = [
-  { id: 'legacy', label: 'Legacy', accent: '#ff7eb3' },
+  { id: 'legacy', label: 'Legacy', accent: '#d6336c' },
   { id: 'modern', label: 'Modern', accent: '#111827' },
   { id: 'luxury', label: 'Premium Luxury', accent: '#C9A227' },
   { id: 'wedding', label: 'Indian Wedding', accent: '#7A234B' },
@@ -98,7 +110,7 @@ const THEME_OPTIONS: Array<{ id: DesignStyle; label: string; accent: string }> =
   { id: 'mandapPandal', label: 'Mandap / Pandal', accent: '#8C3B2E' },
   { id: 'floral', label: 'Floral', accent: '#4F6F52' },
   { id: 'royalHeritage', label: 'Royal Heritage', accent: '#3B1F2B' },
-  { id: 'festiveCelebration', label: 'Festive Celebration', accent: '#D7263D' },
+  { id: 'festiveCelebration', label: 'Festive Celebration', accent: '#C21F35' },
   { id: 'contemporaryEvent', label: 'Contemporary Event', accent: '#26272B' },
 ];
 
@@ -127,7 +139,13 @@ const InvoiceTotals = ({ control, register, taxRate }: { control: any, register:
         {useCustomTotal ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>Total: </span>
-            <input type="number" step="0.01" {...register('customTotal', { valueAsNumber: true })} style={{ width: '120px' }} />
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              {...register('customTotal', { valueAsNumber: true })}
+              style={{ width: '130px' }}
+            />
           </div>
         ) : (
           <>
@@ -212,11 +230,31 @@ export default function App() {
   const [snackMsg, setSnackMsg] = useState('');
   const [snackVariant, setSnackVariant] = useState<'success' | 'error' | 'info' | 'warning'>('info');
   const [readyShareFile, setReadyShareFile] = useState<File | null>(null);
-  const showSnack = (message: string, variant: 'success' | 'error' | 'info' | 'warning' = 'info') => {
+  const [readyShareDocType, setReadyShareDocType] = useState<string>('document');
+  const [swUpdateReg, setSwUpdateReg] = useState<ServiceWorkerRegistration | null>(null);
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onSwUpdate = (e: Event) => {
+      const reg = (e as CustomEvent<ServiceWorkerRegistration>).detail;
+      if (reg) setSwUpdateReg(reg);
+    };
+    window.addEventListener('mdecorator:sw-update', onSwUpdate);
+    return () => window.removeEventListener('mdecorator:sw-update', onSwUpdate);
+  }, []);
+  const scrollToGeneratePdf = useCallback(() => {
+    // Wait two frames so React finishes closing the template panel and expanding InvoiceItemsTable rows.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        actionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+  }, []);
+  const showSnack = useCallback((message: string, variant: 'success' | 'error' | 'info' | 'warning' = 'info') => {
     setSnackMsg(message);
     setSnackVariant(variant);
     setSnackOpen(true);
-  };
+  }, []);
 
   const docType = useWatch({ control, name: 'docType' }) as DocType | undefined;
   const taxRate = useWatch({ control, name: 'taxRate' }) || 0;
@@ -230,12 +268,6 @@ export default function App() {
   setSubmitting(true);
   setShowLoader(true);
     let popupRef: Window | null = null;
-    const closePopup = () => {
-      if (popupRef && !popupRef.closed) {
-        try { popupRef.close(); } catch {}
-      }
-      popupRef = null;
-    };
     try {
       const effectiveType: DocType = isPackagesTab ? pkgOutputDocType : (data.docType || 'invoice');
 
@@ -313,23 +345,8 @@ export default function App() {
         showSnack('You appear to be offline. Please check your connection and try again.', 'error');
         return;
       }
-      // Detect platform upfront and, for iOS Safari, open a placeholder tab immediately
-      // so it's created within the original user gesture. We'll navigate it later.
-      const isIOS = /iP(ad|hone|od)/i.test(navigator.userAgent);
-      const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
-      popupRef = (isIOS && isSafari && action === 'download') ? window.open('', '_blank') : null;
-      if (popupRef) {
-        try {
-          popupRef.document.title = 'Preparing PDF…';
-          popupRef.document.body.innerHTML = `
-            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100dvh;background:rgba(255,255,255,0.9);">
-              <div style="border:8px solid #f3f3f3;border-top:8px solid #c9a227;border-radius:50%;width:60px;height:60px;animation:spin 1s linear infinite;"></div>
-              <div style="margin-top:20px;font-size:1.2rem;color:#333;">Generating PDF, please wait…</div>
-              <style>@keyframes spin {0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}</style>
-            </div>
-          `;
-        } catch {}
-      }
+      const platform = detectPlatform();
+      popupRef = action === 'download' ? openPdfPlaceholder(platform) : null;
   const invNo = data.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-001`;
   const payload: InvoiceForm = isPackagesTab
     ? {
@@ -400,7 +417,7 @@ export default function App() {
       
   const token = await auth.currentUser?.getIdToken?.();
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+  const timeoutId = window.setTimeout(() => controller.abort(), PDF_REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(`${API_BASE.replace(/\/$/, '')}/api/generate-pdf`, {
@@ -413,7 +430,7 @@ export default function App() {
     window.clearTimeout(timeoutId);
   }
       if (!res.ok) {
-        closePopup();
+        closePdfPlaceholder(popupRef);
         const text = await res.text();
         // Avoid native alert; show inline error
         showSnack(`Failed to generate PDF (${res.status}). ${text || 'Please try again.'}`, 'error');
@@ -421,84 +438,51 @@ export default function App() {
       }
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || 'Failed to generate PDF');
-  
-  // Decode base64 PDF efficiently
-  const byteCharacters = atob(json.data);
-  const byteNumbers = new Array(byteCharacters.length);
-  for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-  const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
+
+  const blob = base64ToPdfBlob(json.data);
   const prefix = getDocPrefix(payload.docType);
   const normalizedNo = (payload.invoiceNumber || 'download').replace(/[^a-z0-9-]/gi, '_');
   const filename = json.filename || `${prefix}-${normalizedNo}.pdf`;
 
-  // Handle native sharing if requested
-  if (action === 'share' && navigator.share) {
+  let shareUnsupportedFallback = false;
+  if (action === 'share') {
     const file = new File([blob], filename, { type: 'application/pdf' });
-    const canShareFile = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
-    
-    if (canShareFile) {
-      try {
-        if (popupRef) popupRef.close();
-        await navigator.share({
-          files: [file],
-          title: filename,
-          text: `Please find attached your ${payload.docType || 'document'} from M DECORATOR. Kindly review and let us know if you have any questions.`
-        });
-        clearDraft();
-        setPkgTouched(false);
-        showSnack('Shared successfully.', 'success');
-        return;
-      } catch (shareErr: any) {
-        closePopup();
-        if (shareErr.name !== 'AbortError') {
-          // Gesture timeout. Show immediate share button popup.
-          setReadyShareFile(file);
-          return;
-        } else {
-          return;
-        }
-      }
-    } else {
-      showSnack('Direct file sharing is not supported on this browser. Downloading instead...', 'info');
+    const docLabel = payload.docType || 'document';
+    const outcome = await trySharePdfFile(
+      file,
+      `Please find attached your ${docLabel} from M DECORATOR. Kindly review and let us know if you have any questions.`
+    );
+    if (outcome === 'shared') {
+      closePdfPlaceholder(popupRef);
+      clearDraft();
+      setPkgTouched(false);
+      showSnack('Shared successfully.', 'success');
+      return;
     }
+    if (outcome === 'cancelled') {
+      closePdfPlaceholder(popupRef);
+      return;
+    }
+    if (outcome === 'gesture-expired') {
+      closePdfPlaceholder(popupRef);
+      setReadyShareDocType(docLabel);
+      setReadyShareFile(file);
+      return;
+    }
+    shareUnsupportedFallback = true;
   }
 
-  // iOS Safari has limitations with the download attribute + Blob URLs.
-  // Strategy:
-  // - On iOS, open a new tab immediately (keeps user gesture), then set its location to the Blob URL.
-  // - Elsewhere, append an <a> with download attribute to DOM, click, then revoke after a short delay.
-  if (isIOS && isSafari) {
-    if (popupRef) {
-      // Navigate already-opened tab to the PDF
-      popupRef.location.href = url; // opens PDF viewer on iOS
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } else {
-      // Fallback if popup blocked: try without new tab
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.rel = 'noopener noreferrer';
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
-    }
-  } else {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.rel = 'noopener noreferrer';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
-  }
+  triggerPdfDownload(blob, filename, popupRef, platform);
   clearDraft();
   setPkgTouched(false);
-  showSnack('PDF downloaded successfully.', 'success');
+  showSnack(
+    shareUnsupportedFallback
+      ? 'Direct file sharing is not supported on this browser. PDF downloaded instead.'
+      : 'PDF downloaded successfully.',
+    shareUnsupportedFallback ? 'info' : 'success'
+  );
     } catch (err: any) {
-      closePopup();
+      closePdfPlaceholder(popupRef);
       if (err?.name === 'AbortError') {
         showSnack('The request timed out. Please check your connection and try again.', 'error');
       } else if (err instanceof TypeError) {
@@ -542,6 +526,17 @@ export default function App() {
     <>
   {showLoader && <Loader text="Generating PDF, please wait..." />}
     <div className="container">
+      {swUpdateReg && (
+        <div className="status-banner draft-banner" role="status">
+          <span>A newer version of M-Decorator Invoice is ready.</span>
+          <div className="status-banner-actions">
+            <button type="button" className="secondary-btn" onClick={() => setSwUpdateReg(null)}>Later</button>
+            <button type="button" onClick={() => applyServiceWorkerUpdate(swUpdateReg)}>
+              <RefreshCw size={14} aria-hidden /> Update
+            </button>
+          </div>
+        </div>
+      )}
       {!isOnline && (
         <div className="status-banner offline-banner" role="status">
           <span className="status-banner-msg"><WifiOff size={15} aria-hidden /> You're offline. Your edits are saved locally, but generating a PDF requires a connection.</span>
@@ -686,35 +681,40 @@ export default function App() {
         <section>
           <h2><span className="h2-icon" aria-hidden><Calendar size={18} /></span> Details</h2>
           <div className="grid">
-          <label>
-              <span className="label-icon"><Calendar size={15} aria-hidden /> <span>Date</span></span>
+          <div className="field-group">
+              <label htmlFor="invoice-date-input" className="label-icon">
+                <Calendar size={15} aria-hidden /> <span>Date</span>
+              </label>
               <Controller
                 name="invoiceDate"
                 control={control}
                 rules={{ required: 'Invoice date is required' }}
                 render={({ field }) => (
-                  <DatePicker value={field.value} onChange={field.onChange} />
+                  <DatePicker id="invoice-date-input" ref={field.ref} value={field.value} onChange={field.onChange} />
                 )}
               />
               {errors.invoiceDate && <small>{errors.invoiceDate.message}</small>}
-            </label>
+            </div>
       {effectiveDocType !== 'receipt' && (
-              <label>
-                <span className="label-icon"><Calendar size={15} aria-hidden /> <span>{effectiveDocType === 'quote' ? 'Valid Until' : 'Due Date'}</span></span>
+              <div className="field-group">
+                <label htmlFor="due-date-input" className="label-icon">
+                  <Calendar size={15} aria-hidden /> <span>{effectiveDocType === 'quote' ? 'Valid Until' : 'Due Date'}</span>
+                </label>
                 <Controller
                   name="dueDate"
                   control={control}
                   render={({ field }) => (
-                    <DatePicker value={field.value} onChange={field.onChange} />
+                    <DatePicker id="due-date-input" ref={field.ref} value={field.value} onChange={field.onChange} />
                   )}
                 />
-              </label>
+              </div>
             )}
             {!isPackagesTab && docType === 'invoice' && (
               <label>
                 <span className="label-icon"><Percent size={15} aria-hidden /> <span>Tax Rate (%)</span></span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   step={0.01}
                   value={taxRate ? Math.round(taxRate * 10000) / 100 : ''}
@@ -880,18 +880,25 @@ export default function App() {
                   </span>
                 </div>
               </div>
-              <label>
-                <span className="label-icon"><Calendar size={15} aria-hidden /> <span>Received Date</span></span>
+              <div className="field-group">
+                <label htmlFor="received-date-input" className="label-icon">
+                  <Calendar size={15} aria-hidden /> <span>Received Date</span>
+                </label>
                 <Controller
                   name="payment.date"
                   control={control}
                   rules={{ required: docType === 'receipt' ? 'Received date is required' : false as any }}
                   render={({ field }) => (
-                    <DatePicker value={field.value as any} onChange={field.onChange} />
+                    <DatePicker
+                      id="received-date-input"
+                      ref={field.ref}
+                      value={field.value as any}
+                      onChange={field.onChange}
+                    />
                   )}
                 />
                 {errors.payment?.date && <small>{String(errors.payment.date.message || 'Required')}</small>}
-              </label>
+              </div>
               <div className="field-group">
                 <span className="label-icon"><Banknote size={15} aria-hidden /> <span>Method</span></span>
                 <div className="segmented segmented-wide" role="radiogroup" aria-label="Payment Method">
@@ -915,7 +922,7 @@ export default function App() {
             
             {(docType === 'quote' || docType === 'invoice') && (
               <Suspense fallback={<div style={{ padding: '12px 0', color: 'var(--muted)', fontSize: '13px' }}>Loading templates...</div>}>
-                <DecoratorTemplateAccordion showSnack={showSnack} />
+                <DecoratorTemplateAccordion showSnack={showSnack} onApplyComplete={scrollToGeneratePdf} />
               </Suspense>
             )}
             
@@ -943,10 +950,27 @@ export default function App() {
           <section>
             <h2><span className="h2-icon" aria-hidden><CalendarClock size={18} /></span> Event Timeline (optional)</h2>
             {timelineFields.map((f, idx) => (
-              <div key={f.id} style={{ display: 'flex', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
-                <input placeholder="e.g. 9:00 AM" style={{ width: '120px' }} {...register(`timeline.${idx}.time` as const)} />
-                <input lang="en-IN" spellCheck={true} autoCorrect="on" autoCapitalize="sentences" placeholder="e.g. Entrance setup begins" style={{ flex: 1 }} {...register(`timeline.${idx}.label` as const)} />
-                <button type="button" className="danger row-remove-btn" onClick={() => removeTimeline(idx)} aria-label="Remove timeline entry">
+              <div key={f.id} className="timeline-row">
+                <input
+                  className="timeline-time"
+                  placeholder="e.g. 9:00 AM"
+                  {...register(`timeline.${idx}.time` as const)}
+                />
+                <input
+                  className="timeline-label"
+                  lang="en-IN"
+                  spellCheck={true}
+                  autoCorrect="on"
+                  autoCapitalize="sentences"
+                  placeholder="e.g. Entrance setup begins"
+                  {...register(`timeline.${idx}.label` as const)}
+                />
+                <button
+                  type="button"
+                  className="danger row-remove-btn timeline-remove"
+                  onClick={() => removeTimeline(idx)}
+                  aria-label="Remove timeline entry"
+                >
                   <X size={16} aria-hidden />
                 </button>
               </div>
@@ -980,11 +1004,11 @@ export default function App() {
             Draft saved {formatRelativeTime(lastSavedAt.toISOString())}
           </div>
         )}
-        <div className="actions" style={{ display: 'flex', gap: '12px' }}>
-          <button type="button" onClick={handleSubmit((d) => onSubmit(d, 'share'), onInvalid)} disabled={isSubmitting || submitting} className="secondary-btn" style={{ flex: 1 }}>
+        <div ref={actionsRef} className="actions">
+          <button type="button" onClick={handleSubmit((d) => onSubmit(d, 'share'), onInvalid)} disabled={isSubmitting || submitting} className="secondary-btn">
             <Share2 size={18} aria-hidden /> Share Directly
           </button>
-          <button type="submit" disabled={isSubmitting || submitting} style={{ flex: 1 }}>
+          <button type="submit" disabled={isSubmitting || submitting}>
             <FileDown size={18} aria-hidden /> Generate PDF
           </button>
         </div>
@@ -995,35 +1019,20 @@ export default function App() {
       )}
   </div>
   <Snackbar open={snackOpen} message={snackMsg} variant={snackVariant} onClose={() => setSnackOpen(false)} />
-  {readyShareFile && (
-    <div className="modal-overlay">
-      <div className="modal-dialog" style={{ textAlign: 'center', padding: '24px' }}>
-        <h3 style={{ marginBottom: '12px', fontSize: '18px', color: 'var(--fg)' }}>Document Ready to Share</h3>
-        <p style={{ marginBottom: '20px', color: 'var(--muted)', fontSize: '14px' }}>
-          The PDF has been generated successfully. Tap below to share it directly via WhatsApp, Email, etc.
-        </p>
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-          <button type="button" className="secondary-btn" onClick={() => setReadyShareFile(null)}>Cancel</button>
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-            onClick={() => {
-            if (navigator.share) {
-              navigator.share({
-                files: [readyShareFile],
-                title: readyShareFile.name,
-                text: `Please find attached your document from M DECORATOR. Kindly review and let us know if you have any questions.`
-              }).catch(() => {});
-            }
-            setReadyShareFile(null);
-          }}>
-            <Share2 size={16} /> Share Now
-          </button>
-        </div>
-      </div>
-    </div>
-  )}
+  <ShareReadyModal
+    file={readyShareFile}
+    docLabel={readyShareDocType}
+    onClose={() => setReadyShareFile(null)}
+    onShared={() => {
+      clearDraft();
+      setPkgTouched(false);
+    }}
+    onDownloadFallback={() => {
+      clearDraft();
+      setPkgTouched(false);
+    }}
+    showSnack={showSnack}
+  />
   </>
   );
 }

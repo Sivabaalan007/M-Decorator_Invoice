@@ -145,14 +145,20 @@
 
 /* Drag Handle */
 .modern-decorator-template .drag-handle {
-  color: #cbd5e1;
+  color: var(--subtle);
   background: transparent;
   border: none;
   cursor: grab;
-  padding: 4px;
+  padding: 6px;
+  min-width: 34px;
+  min-height: 34px;
   border-radius: 6px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
   transition:
     color 0.2s,
     background 0.2s;
@@ -170,6 +176,10 @@
 .modern-decorator-template .row-check input[type='checkbox'] {
   width: 16px;
   height: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
   accent-color: var(--accent);
   cursor: pointer;
   margin: 0;
@@ -178,8 +188,9 @@
 /* Rename Category Input */
 .modern-decorator-template .category-name-input {
   flex: 1;
+  margin-top: 0;
   padding: 6px 12px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   border-radius: 6px;
   border: 1px solid var(--accent);
@@ -194,11 +205,14 @@
   border: none;
   color: var(--subtle);
   cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
+  padding: 6px;
+  border-radius: 6px;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   box-shadow: none;
-  min-height: 28px;
+  min-width: 34px;
+  min-height: 34px;
   transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
 }
 .modern-decorator-template .rename-btn:hover {
@@ -283,16 +297,20 @@
 /* Wedding Mode Toggle */
 .modern-decorator-template .wedding-mode-toggle {
   display: flex;
-  gap: 12px;
-  padding: 12px 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 .modern-decorator-template .wedding-mode-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 8px 16px;
+  flex: 1 1 180px;
+  padding: 8px 14px;
+  min-height: 40px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
@@ -320,11 +338,20 @@
 /* Virtual Table */
 .modern-decorator-template .category-table-container {
   background: var(--surface);
+  max-height: 440px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
 }
 .modern-decorator-template .virtual-header {
-  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: var(--grid-columns);
   align-items: center;
-  padding: 10px 20px;
+  padding: 10px 16px;
+  min-width: 740px;
   background: var(--surface-soft);
   font-size: 12px;
   font-weight: 600;
@@ -335,14 +362,16 @@
   border-bottom: 1px solid var(--border);
 }
 .modern-decorator-template .virtual-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--grid-columns);
   align-items: center;
-  padding: 8px 20px;
+  padding: 8px 16px;
+  min-width: 740px;
   border-bottom: 1px solid var(--border);
   font-size: 14px;
   background: var(--surface);
   color: var(--fg);
-  min-height: 44px;
+  min-height: 46px;
   transition:
     background-color var(--dur-short) var(--ease-out),
     opacity 0.25s var(--ease-out),
@@ -364,52 +393,33 @@
 
 /* Table Cells */
 .modern-decorator-template .cell {
-  flex: 1;
-  padding: 0 8px;
+  min-width: 0;
+  padding: 0 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .modern-decorator-template .cell.checkbox {
-  flex: 0 0 32px;
   padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.modern-decorator-template .virtual-header .cell:nth-child(2),
-.modern-decorator-template .virtual-row .cell:nth-child(2) {
-  flex: 2.5;
-}
-.modern-decorator-template .virtual-header .cell:nth-child(3),
-.modern-decorator-template .virtual-row .cell:nth-child(3) {
-  flex: 1;
-}
-.modern-decorator-template .virtual-header .cell:nth-child(4),
-.modern-decorator-template .virtual-row .cell:nth-child(4) {
-  flex: 1;
-}
-.modern-decorator-template .virtual-header .cell:nth-child(5),
-.modern-decorator-template .virtual-row .cell:nth-child(5) {
-  flex: 0.5;
+.modern-decorator-template .cell-qty,
+.modern-decorator-template .virtual-header .cell:nth-child(5) {
   text-align: center;
 }
-.modern-decorator-template .virtual-header .cell:nth-child(6),
-.modern-decorator-template .virtual-row .cell:nth-child(6) {
-  flex: 0 0 60px;
-  text-align: center;
-}
-
-/* Hide text in action buttons to fit the narrow column */
-.modern-decorator-template .virtual-row .cell:nth-child(6) .item-btn span {
-  display: none;
-}
-.modern-decorator-template .virtual-row .cell:nth-child(6) .item-btn {
-  padding: 0;
-  gap: 0;
+.modern-decorator-template .cell.row-actions {
+  display: flex;
+  gap: 6px;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  align-items: center;
+  overflow: visible;
+}
+.modern-decorator-template .cell.row-actions .item-btn {
+  padding: 5px 8px;
+  min-height: 30px;
+  font-size: 12px;
 }
 
 /* Editable Cells & Inputs */
@@ -424,7 +434,11 @@
   text-align: left;
   cursor: pointer;
   box-shadow: none;
-  min-height: 32px;
+  min-height: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
   transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
 }
 .modern-decorator-template .editable-cell:hover {
@@ -439,10 +453,12 @@
 }
 .modern-decorator-template .editable-input {
   width: 100%;
+  margin-top: 0;
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid var(--accent);
-  font-size: inherit;
+  font-size: 16px;
+  min-height: 38px;
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   box-shadow: var(--focus-ring);
@@ -754,20 +770,30 @@
   font-weight: 600;
   color: var(--fg);
 }
+.upload-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.upload-card-stack .upload-card {
+  flex: 1;
+}
 .resume-upload-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 28px;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 36px;
   background: var(--accent-soft);
   border: 1px solid var(--border);
   color: var(--fg);
-  padding: 4px 10px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
-  max-width: 210px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -804,6 +830,115 @@
 }
 
 /* Media Queries for Mobile Responsiveness */
+@media (max-width: 760px) {
+  .modern-decorator-template .category-table-container {
+    max-height: min(62dvh, 480px);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .modern-decorator-template .virtual-header {
+    display: none;
+  }
+  .modern-decorator-template .virtual-row {
+    grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 12px;
+    min-width: 0;
+    align-items: start;
+  }
+  .modern-decorator-template .virtual-row .cell {
+    padding: 0;
+    white-space: normal;
+    overflow: visible;
+    text-align: left;
+  }
+  .modern-decorator-template .virtual-row .cell[data-label]:not(.cell-item)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .modern-decorator-template .virtual-row .cell.checkbox {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 4px;
+  }
+  .modern-decorator-template .virtual-row .cell.cell-item {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .modern-decorator-template .virtual-row .cell.cell-size {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .modern-decorator-template .virtual-row .cell.cell-type {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .modern-decorator-template .virtual-row .cell.cell-qty {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .modern-decorator-template .virtual-row.is-quote .cell.cell-qty {
+    grid-column: 2 / -1;
+  }
+  .modern-decorator-template .virtual-row .cell.cell-price {
+    grid-column: 3;
+    grid-row: 3;
+  }
+  .modern-decorator-template .virtual-row .cell.cell-amount {
+    grid-column: 2 / -1;
+    grid-row: 4;
+    padding-top: 2px;
+  }
+  .modern-decorator-template .virtual-row .cell.row-actions {
+    grid-column: 2 / -1;
+    grid-row: 5;
+    justify-content: stretch;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .modern-decorator-template .virtual-row.is-quote .cell.row-actions {
+    grid-row: 4;
+  }
+  .modern-decorator-template .virtual-row .cell.row-actions .item-btn {
+    flex: 1;
+    min-height: 40px;
+    font-size: 13.5px;
+  }
+  .modern-decorator-template .editable-cell {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    min-height: 40px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .modern-decorator-template .editable-input {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .modern-decorator-template .cat-checkbox,
+  .modern-decorator-template .row-check {
+    min-width: 34px;
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modern-decorator-template .cat-checkbox input[type='checkbox'],
+  .modern-decorator-template .row-check input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @media (max-width: 680px) {
   .template-entry-grid {
     grid-template-columns: 1fr;
@@ -813,10 +948,17 @@
 @media (max-width: 600px) {
   .modern-decorator-template .accordion-trigger {
     flex-wrap: wrap;
+    padding: 12px;
+    gap: 8px;
   }
   .modern-decorator-template .accordion-title-area {
-    width: 100%;
-    margin-bottom: 8px;
+    flex: 1 1 calc(100% - 90px);
+    min-width: 0;
+  }
+  .modern-decorator-template .accordion-title-btn {
+    min-height: 38px;
+    max-width: 100%;
+    overflow: hidden;
   }
   .modern-decorator-template .category-actions {
     width: 100%;
@@ -824,38 +966,45 @@
     flex-wrap: wrap;
     margin-top: 4px;
   }
+  .modern-decorator-template .category-actions .item-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    justify-content: center;
+  }
   .modern-decorator-template .template-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
+    padding: 14px 12px;
   }
   .modern-decorator-template .template-actions {
     width: 100%;
     justify-content: flex-end;
     flex-wrap: wrap;
   }
+  .modern-decorator-template .template-actions .toggle-all-btn {
+    min-height: 38px;
+  }
   .modern-decorator-template .template-source-banner {
     flex-direction: column;
     align-items: flex-start;
-    padding: 12px 16px;
+    padding: 12px;
   }
   .modern-decorator-template .source-banner-filename {
     max-width: 240px;
-  }
-  .modern-decorator-template .virtual-header,
-  .modern-decorator-template .virtual-row {
-    padding: 8px 12px;
-  }
-  .modern-decorator-template .virtual-row {
-    min-height: 48px;
   }
   .modern-decorator-template .template-footer {
     flex-direction: column;
     gap: 12px;
     align-items: stretch;
+    padding: 14px 12px;
   }
   .modern-decorator-template .template-footer-actions {
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: stretch;
+  }
+  .modern-decorator-template .template-footer-actions .apply-template-btn {
+    flex: 1 1 140px;
+    min-height: 44px;
   }
 }

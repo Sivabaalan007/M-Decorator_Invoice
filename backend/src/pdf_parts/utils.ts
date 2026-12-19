@@ -860,7 +860,7 @@ export function drawIcon(doc: PDFKit.PDFDocument, name: string, x: number, y: nu
   if (/rupee|inr/i.test(name)) {
     drawRupee(doc, x, y, size, '#7a234b');
   } else if (/check|tick|ok|success/i.test(name)) {
-    doc.strokeColor('#22c55e');
+    doc.strokeColor('#16a34a');
     doc
       .moveTo(x + size * 0.1, y + size * 0.55)
       .lineTo(x + size * 0.4, y + size * 0.85)
@@ -875,7 +875,7 @@ export function drawIcon(doc: PDFKit.PDFDocument, name: string, x: number, y: nu
       .stroke();
   } else {
     // generic diamond
-    doc.strokeColor('#9ca3af');
+    doc.strokeColor('#6b7280');
     const cx = x + size / 2,
       cy = y + size / 2;
     doc
@@ -899,7 +899,7 @@ export function getHeaderHeight(docType?: string): number {
 export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, invoice: any) {
   const pageWidth = (doc as any).page.width as number;
   const headerH = getHeaderHeight(invoice?.docType);
-  const color = invoice.docType === 'receipt' ? '#ff7fb5' : '#ff7eb3';
+  const color = '#d6336c';
   const headerX = 20;
   const headerY = 20;
   const headerW = pageWidth - 40;
@@ -1036,9 +1036,9 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
     doc.fillColor('#ffffff').text(title, 0, titleY, { align: 'right', width: pageWidth - 60 });
   }
   const metaX = leftTextX;
-  doc.font(fonts.fontBold).fontSize(10).fillColor('#111827');
+  doc.font(fonts.fontBold).fontSize(10).fillColor('#ffffff');
   doc.text(`${getNumberLabel(invoice.docType)}: ${invoice.invoiceNumber || '-'}`, metaX, headerY + 40);
-  doc.font(fonts.fontRegular).fillColor('#4b5563');
+  doc.font(fonts.fontRegular).fillColor('#ffffff');
   doc.text(`${getDateLabel(invoice.docType)}: ${formatDate(invoice.invoiceDate)}`, metaX, headerY + 54);
   if (invoice.dueDate && invoice.docType !== 'receipt') doc.text(`Valid Till: ${formatDate(invoice.dueDate)}`, metaX, headerY + 68);
   doc.restore();

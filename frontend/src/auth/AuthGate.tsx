@@ -1,18 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Eye, EyeOff, Lock, LogIn, LogOut, Mail, Send, UserPlus } from 'lucide-react';
 import {
   auth,
   onUserChanged,
   signOutUser,
   getPersistenceMode,
+  onPersistenceModeChange,
   signInEmail,
   signUpEmail,
   sendReset,
   signInWithGoogle,
+  resolveGoogleRedirectResult,
 } from './firebase';
 import { sendEmailVerification } from 'firebase/auth';
 import '../styles/auth.css';
+
+const BRAND_LOGO_URL = `${import.meta.env.BASE_URL}mlogo.png`;
 
 /* ─────────────────────────── Brand Icon ────────────────── */
 
@@ -44,16 +48,20 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
+    const onDoc = (e: Event) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    document.addEventListener('pointerdown', onDoc);
     document.addEventListener('mousedown', onDoc);
+    document.addEventListener('touchstart', onDoc, { passive: true });
     document.addEventListener('keydown', onKey);
     return () => {
+      document.removeEventListener('pointerdown', onDoc);
       document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('touchstart', onDoc);
       document.removeEventListener('keydown', onKey);
     };
   }, []);
@@ -72,6 +80,7 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
     <div className="userbar" ref={ref}>
       <button
         id={btnId}
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className="userbar__btn"
         aria-haspopup="menu"
@@ -100,7 +109,7 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
             <div style={{ fontWeight: 600 }}>{name || 'Signed in'}</div>
             {email && <div className="subtitle">{email}</div>}
           </div>
-          <button onClick={() => signOutUser()} className="userbar__menu-item" role="menuitem">
+          <button type="button" onClick={() => signOutUser()} className="userbar__menu-item" role="menuitem">
             <LogOut size={15} aria-hidden /> Sign out
           </button>
         </div>
@@ -154,14 +163,18 @@ function ResendVerification({ email }: { email: string }) {
 }
 
 /* ─────────────────────── AuthForm ──────────────────────── */
-function AuthForm() {
+function AuthForm({ redirectError }: { redirectError?: string | null }) {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(redirectError || null);
   const [info, setInfo] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
+
+  useEffect(() => {
+    if (redirectError) setErr(redirectError);
+  }, [redirectError]);
 
   const isSignup = mode === 'signup';
 
@@ -413,7 +426,24 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   }>(null);
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
   const [showVerifyPrompt, setShowVerifyPrompt] = useState(false);
+  const [persistenceMode, setPersistenceMode] = useState(() => getPersistenceMode());
+  const [redirectError, setRedirectError] = useState<string | null>(null);
   const nav = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    return onPersistenceModeChange(setPersistenceMode);
+  }, []);
+
+  useEffect(() => {
+    resolveGoogleRedirectResult().catch((e: any) => {
+      if (e?.code === 'auth/account-exists-with-different-credential') {
+        setRedirectError('An account with this email already exists. Please sign in with your password.');
+      } else if (e?.message) {
+        setRedirectError(e.message);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const unsub = onUserChanged(async (u) => {
@@ -422,8 +452,10 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       if (u) {
         setEmailVerified((u as any)?.emailVerified ?? null);
         if ((u as any)?.emailVerified) {
-          setRedirecting(true);
-          nav('/home', { replace: true });
+          if (location.pathname !== '/home') {
+            setRedirecting(true);
+            nav('/home', { replace: true });
+          }
         } else {
           setShowVerifyPrompt(true);
         }
@@ -432,7 +464,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       }
     });
     return () => unsub();
-  }, [nav]);
+  }, [nav, location.pathname]);
 
   /* ── Loading ── */
   if (loading) {
@@ -440,7 +472,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       <div className="auth-screen" aria-live="polite" aria-label="Loading">
         <div className="auth-loading-wrap">
           <div className="auth-loading-logo">
-            <img src="/mlogo.png" alt="M Decorator logo" />
+            <img src={BRAND_LOGO_URL} alt="M Decorator logo" />
           </div>
           <div className="auth-loading-ring" aria-hidden />
           <div className="auth-loading-text">Loading M Decorator…</div>
@@ -451,14 +483,13 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   /* ── Login form ── */
   if (!user) {
-    const mode = getPersistenceMode();
     return (
       <div className="auth-screen" aria-label="Sign in to M Decorator">
         <div className="auth-card" role="main">
           {/* Brand */}
           <div className="auth-brand">
             <div className="auth-logo-wrap">
-              <img src="/mlogo.png" alt="M Decorator logo" />
+              <img src={BRAND_LOGO_URL} alt="M Decorator logo" />
             </div>
             <div className="auth-brand-text">
               <h1>M Decorator</h1>
@@ -467,10 +498,10 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Auth form */}
-          <AuthForm />
+          <AuthForm redirectError={redirectError} />
 
           {/* Extras */}
-          {mode === 'memory' && (
+          {persistenceMode === 'memory' && (
             <div className="auth-memory-warn" role="alert" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
               <AlertTriangle size={16} aria-hidden /> Your browser is blocking storage — sign-in won't persist. Try normal mode.
             </div>

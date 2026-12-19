@@ -32,6 +32,7 @@ export interface PdfTheme {
     ink: string; // primary text
     muted: string; // secondary text
     accent: string; // primary brand accent
+    accentText?: string; // accessible text variant when accent is too light on bg/accentSoft
     accent2: string; // secondary accent (gold highlight, steel-blue highlight, etc.)
     accentSoft: string; // tint of accent, used for zebra rows / soft backgrounds
     cardBg: string; // pricing/meta card background
@@ -60,6 +61,7 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
       ink: '#1A1A1A',
       muted: '#6B6558',
       accent: '#C9A227',
+      accentText: '#7B5E14',
       accent2: '#8A6D1E',
       accentSoft: '#F3E9C7',
       cardBg: '#1A1A1A',
@@ -115,7 +117,7 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
       bg: '#FFFFFF',
       paper: '#FFFFFF',
       ink: '#1F2937',
-      muted: '#9CA3AF',
+      muted: '#6B7280',
       accent: '#4B5563',
       accent2: '#111827',
       accentSoft: '#F3F4F6',
@@ -134,7 +136,7 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
       bg: '#FAF7F2',
       paper: '#FFFFFF',
       ink: '#232823',
-      muted: '#6E7A6E',
+      muted: '#5E6A5E',
       accent: '#2F4F3E',
       accent2: '#B08D57',
       accentSoft: '#E7EDE7',
@@ -191,7 +193,7 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
       bg: '#FBF3EC',
       paper: '#FFFFFF',
       ink: '#33150E',
-      muted: '#8A6A5C',
+      muted: '#7A5C4F',
       accent: '#8C3B2E',
       accent2: '#C9A227',
       accentSoft: '#F1DCC9',
@@ -210,7 +212,7 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
       bg: '#F5EFE0',
       paper: '#FFFFFF',
       ink: '#33422F',
-      muted: '#7C8C74',
+      muted: '#5F6F58',
       accent: '#4F6F52',
       accent2: '#E8927C',
       accentSoft: '#E8EEDD',
@@ -248,11 +250,11 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
       bg: '#FFFBF5',
       paper: '#FFFFFF',
       ink: '#2A1A00',
-      muted: '#9A6B3C',
-      accent: '#D7263D',
+      muted: '#855A2F',
+      accent: '#C21F35',
       accent2: '#FFB100',
       accentSoft: '#FFE9CC',
-      cardBg: '#D7263D',
+      cardBg: '#C21F35',
       cardText: '#FFF6E9',
       border: '#F6D9A8',
     },

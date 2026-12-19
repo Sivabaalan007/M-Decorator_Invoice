@@ -16,11 +16,11 @@ export async function parseMDecoratorPdf(file: File): Promise<ParsedMDecoratorPd
     throw new Error('Please select a PDF file.');
   }
   const isPdfName = file.name.toLowerCase().endsWith('.pdf');
-  const isPdfType = file.type === 'application/pdf' || file.type === '';
-  if (!isPdfName && file.type !== 'application/pdf') {
-    throw new Error('Invalid file type. Only M Decorator PDF (.pdf) files are accepted.');
-  }
-  if (!isPdfType && !isPdfName) {
+  const mime = (file.type || '').toLowerCase();
+  // Android document pickers (e.g. WhatsApp/Files content URIs) may omit .pdf or use octet-stream;
+  // allow empty/octet-stream MIME and rely on the %PDF- magic header check in parseMDecoratorPdfBuffer.
+  const isAllowedMime = mime === '' || mime === 'application/pdf' || mime === 'application/octet-stream';
+  if (!isPdfName && !isAllowedMime) {
     throw new Error('Invalid file type. Only M Decorator PDF (.pdf) files are accepted.');
   }
 

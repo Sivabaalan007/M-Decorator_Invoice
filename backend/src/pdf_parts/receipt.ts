@@ -277,7 +277,7 @@ export function renderReceipt(res: Response, invoice: Invoice): void {
   const thankYouY = dY + dH + 126;
   const text = 'Thank you for the business!';
   doc.save();
-  doc.fontSize(16).fillColor('#ff7fb5');
+  doc.fontSize(16).fillColor('#7a234b');
   const textW = doc.widthOfString(text);
   const textX = pageWidth / 2 - textW / 2;
   doc.text(text, textX, thankYouY, { width: textW + 2, lineBreak: false });

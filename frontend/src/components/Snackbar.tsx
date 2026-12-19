@@ -11,12 +11,13 @@ export interface SnackbarProps {
   onClose?: () => void;
 }
 
-export default function Snackbar({ open, message, variant = 'info', autoHideDuration = 3000, onClose }: SnackbarProps) {
+export default function Snackbar({ open, message, variant = 'info', autoHideDuration, onClose }: SnackbarProps) {
+  const effectiveDuration = autoHideDuration ?? (variant === 'error' ? 5500 : 3500);
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => onClose?.(), autoHideDuration);
+    const t = window.setTimeout(() => onClose?.(), effectiveDuration);
     return () => window.clearTimeout(t);
-  }, [open, autoHideDuration, onClose]);
+  }, [open, effectiveDuration, onClose]);
 
   const ariaLive = variant === 'error' ? 'assertive' : 'polite';
 

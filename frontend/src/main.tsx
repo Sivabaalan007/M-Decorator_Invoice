@@ -4,8 +4,11 @@ import { createBrowserRouter, Navigate, RouterProvider, useNavigate } from 'reac
 import { auth, onUserChanged } from './auth/firebase';
 import ErrorBoundary from './components/ErrorBoundary';
 import Loader from './components/Loader';
+import { registerServiceWorker } from './pwa/registerSW';
 import './styles/modern-accordion.css';
 import './styles/index.css';
+
+registerServiceWorker();
 
 const App = lazy(() => import('./App.tsx'));
 const AuthGate = lazy(() => import('./auth/AuthGate'));

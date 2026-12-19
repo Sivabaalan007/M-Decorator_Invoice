@@ -28,6 +28,26 @@ function headingBoldFont(theme: PdfTheme, fonts: Fonts): string {
   return theme.fonts.headingBold.startsWith('Inter') ? fonts.fontBold : theme.fonts.headingBold;
 }
 
+function getAccentTextColor(theme: PdfTheme): string {
+  return theme.colors.accentText ?? theme.colors.accent;
+}
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace('#', '').slice(0, 6);
+  if (clean.length !== 6) return 0;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(clean.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = hexLuminance(hexA);
+  const l2 = hexLuminance(hexB);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
 function paintPage(doc: Doc, theme: PdfTheme) {
   const { width, height } = doc.page;
   doc.save();
@@ -308,6 +328,7 @@ function drawCenterpiece(_doc: Doc, _theme: PdfTheme, _x: number, _y: number, _s
 function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts) {
   const { width, height } = doc.page;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   const bandH = coverBandHeight(theme);
   drawWatermarkBand(doc, theme);
 
@@ -359,7 +380,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
     doc
       .font(headingBoldFont(theme, fonts))
       .fontSize(24)
-      .fillColor(c.accent)
+      .fillColor(accentText)
       .text(clientName, 0, subY, { width, align: 'center' });
     subY += 40;
   } else {
@@ -427,7 +448,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
     const quote = eventQuotes[invoice.eventType || ''] || eventQuotes[evtKey] || 'Crafting memories\nthat last a lifetime.';
     const italicFont = theme.fonts.heading.startsWith('Times') ? 'Times-Italic' : 'Helvetica-Oblique';
     doc.save();
-    doc.font(italicFont).fontSize(15).fillColor(c.accent).fillOpacity(0.45);
+    doc.font(italicFont).fontSize(15).fillColor(accentText).fillOpacity(0.45);
     doc.text(quote, 60, quoteY, { width: width - 120, align: 'center', lineGap: 6 });
     doc.restore();
 
@@ -443,7 +464,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
   doc
     .font(fonts.fontBold)
     .fontSize(11)
-    .fillColor(c.accent)
+    .fillColor(accentText)
     .text(invoice.company?.name || '', 0, height - 90, { width, align: 'center' });
   const eventMeta =
     invoice.eventType && Object.prototype.hasOwnProperty.call(EVENT_META, invoice.eventType)
@@ -459,6 +480,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
 
 function drawInfoCards(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts, x: number, y: number, w: number): number {
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   const gap = 16;
   const cardW = Math.floor((w - gap) / 2);
   const billLines: string[] = [];
@@ -493,7 +515,7 @@ function drawInfoCards(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
     doc
       .font(fonts.fontRegular)
       .fontSize(9)
-      .fillColor(c.accent)
+      .fillColor(accentText)
       .text(title.toUpperCase(), cx + 14, y + 12, { characterSpacing: 1 });
     doc
       .font(fonts.fontBold)
@@ -546,6 +568,7 @@ function parseQuoteItemText(txt: string): { name: string; type: string; qty: num
 // today's legacy/modern behavior.
 function drawLineItemsTable(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts, x: number, startY: number, w: number): number {
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   const isQuote = invoice.docType === 'quote';
   const pageHeight = doc.page.height;
   const iconColW = 26;
@@ -567,7 +590,7 @@ function drawLineItemsTable(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: 
     ensureSpace(24);
     doc.save();
     doc.roundedRect(x, y, w, 22, 6).fill(c.accentSoft);
-    doc.font(fonts.fontBold).fontSize(9).fillColor(c.accent);
+    doc.font(fonts.fontBold).fontSize(9).fillColor(accentText);
     doc.text('SERVICE', x + iconColW + 6, y + 6, { width: descColW - 6, characterSpacing: 0.5 });
     doc.text('QUANTITY', x + iconColW + descColW, y + 6, { width: qtyColW, align: 'center', characterSpacing: 0.5 });
     if (!isQuote) {
@@ -619,7 +642,7 @@ function drawLineItemsTable(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: 
       );
 
       ensureSpace(30);
-      doc.font(fonts.fontBold).fontSize(11).fillColor(c.accent).text(cat.toUpperCase(), x, y, { characterSpacing: 1 });
+      doc.font(fonts.fontBold).fontSize(11).fillColor(accentText).text(cat.toUpperCase(), x, y, { characterSpacing: 1 });
       y += 18;
       drawSectionDivider(doc, theme, x, y, w);
       y += 10;
@@ -689,9 +712,15 @@ function drawPricingCard(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fon
     y = 60;
   }
 
-  // Pick a total-amount color that always contrasts against the card background,
-  // even when a theme reuses its primary accent as the card fill (wedding, corporate).
-  const totalColor = c.accent === c.cardBg ? c.accent2 : c.accent;
+  // Pick a total-amount color that always passes WCAG AA (>= 4.5:1) against cardBg,
+  // preserving gold/teal highlights where they contrast and falling back to cardText otherwise.
+  const preferredTotal = c.accent === c.cardBg ? c.accent2 : c.accent;
+  const totalColor =
+    contrastRatio(preferredTotal, c.cardBg) >= 4.5
+      ? preferredTotal
+      : contrastRatio(c.accent2, c.cardBg) >= 4.5
+        ? c.accent2
+        : c.cardText;
 
   doc.save();
   doc.roundedRect(cardX, y, cardW, cardH, 10).fill(c.cardBg);
@@ -803,12 +832,13 @@ function drawFooterSignature(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts:
 function drawWhyChooseUs(doc: Doc, theme: PdfTheme, fonts: Fonts, x: number, startY: number, w: number, items: string[]): number {
   if (!items.length) return startY;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   let y = startY;
   if (y + 22 > doc.page.height - PAGE_BOTTOM_RESERVE) {
     doc.addPage();
     y = 60;
   }
-  doc.font(fonts.fontBold).fontSize(11).fillColor(c.accent).text('WHY CHOOSE US', x, y, { characterSpacing: 1 });
+  doc.font(fonts.fontBold).fontSize(11).fillColor(accentText).text('WHY CHOOSE US', x, y, { characterSpacing: 1 });
   y += 22;
   for (const item of items) {
     const rowH = Math.max(16, doc.font(fonts.fontRegular).fontSize(9.5).heightOfString(item, { width: w - 20 }) + 4);
@@ -828,6 +858,7 @@ function drawWhyChooseUs(doc: Doc, theme: PdfTheme, fonts: Fonts, x: number, sta
 function drawBadgeRow(doc: Doc, theme: PdfTheme, fonts: Fonts, x: number, startY: number, w: number, badges: string[]): number {
   if (!badges.length) return startY;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   let y = startY;
   const rowH = 24;
   if (y + rowH > doc.page.height - PAGE_BOTTOM_RESERVE) {
@@ -850,7 +881,7 @@ function drawBadgeRow(doc: Doc, theme: PdfTheme, fonts: Fonts, x: number, startY
     }
     doc.save();
     doc.roundedRect(cx, y, pillW, rowH, rowH / 2).fill(c.accentSoft);
-    doc.fillColor(c.accent).text(label, cx + 10, y + 7, { characterSpacing: 0.5, lineBreak: false });
+    doc.fillColor(accentText).text(label, cx + 10, y + 7, { characterSpacing: 0.5, lineBreak: false });
     doc.restore();
     cx += pillW + 8;
   }
@@ -868,12 +899,13 @@ function drawTimeline(
 ): number {
   if (!items.length) return startY;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   let y = startY;
   if (y + 22 > doc.page.height - PAGE_BOTTOM_RESERVE) {
     doc.addPage();
     y = 60;
   }
-  doc.font(fonts.fontBold).fontSize(11).fillColor(c.accent).text('EVENT TIMELINE', x, y, { characterSpacing: 1 });
+  doc.font(fonts.fontBold).fontSize(11).fillColor(accentText).text('EVENT TIMELINE', x, y, { characterSpacing: 1 });
   y += 22;
   const timeColW = 74;
   for (const item of items) {
@@ -885,7 +917,7 @@ function drawTimeline(
     doc.save();
     doc.circle(x + 4, y + 5, 3).fill(c.accent);
     doc.restore();
-    doc.font(fonts.fontBold).fontSize(9.5).fillColor(c.accent2).text(item.time, x + 16, y, { width: timeColW });
+    doc.font(fonts.fontBold).fontSize(9.5).fillColor(accentText).text(item.time, x + 16, y, { width: timeColW });
     doc.font(fonts.fontRegular).fontSize(9.5).fillColor(c.ink).text(item.label, x + timeColW + 16, y, { width: w - timeColW - 16 });
     y += rowH + 6;
   }
@@ -903,12 +935,13 @@ function drawTestimonials(
 ): number {
   if (!items.length) return startY;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   let y = startY;
   if (y + 22 > doc.page.height - PAGE_BOTTOM_RESERVE) {
     doc.addPage();
     y = 60;
   }
-  doc.font(fonts.fontBold).fontSize(11).fillColor(c.accent).text('WHAT OUR CLIENTS SAY', x, y, { characterSpacing: 1 });
+  doc.font(fonts.fontBold).fontSize(11).fillColor(accentText).text('WHAT OUR CLIENTS SAY', x, y, { characterSpacing: 1 });
   y += 22;
   const italicFont = theme.fonts.heading.startsWith('Times') ? 'Times-Italic' : 'Helvetica-Oblique';
   for (const t of items) {
@@ -936,12 +969,13 @@ function drawTestimonials(
 function drawTerms(doc: Doc, theme: PdfTheme, fonts: Fonts, x: number, startY: number, w: number, terms: string): number {
   if (!terms.trim()) return startY;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
   let y = startY;
   if (y + 22 > doc.page.height - PAGE_BOTTOM_RESERVE) {
     doc.addPage();
     y = 60;
   }
-  doc.font(fonts.fontBold).fontSize(11).fillColor(c.accent).text('TERMS & CONDITIONS', x, y, { characterSpacing: 1 });
+  doc.font(fonts.fontBold).fontSize(11).fillColor(accentText).text('TERMS & CONDITIONS', x, y, { characterSpacing: 1 });
   y += 20;
   const th = doc.font(fonts.fontRegular).fontSize(9).heightOfString(terms, { width: w });
   if (y + th > doc.page.height - PAGE_BOTTOM_RESERVE) {
@@ -956,6 +990,7 @@ function drawThankYouPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fo
   doc.addPage();
   const { width, height } = doc.page;
   const c = theme.colors;
+  const accentText = getAccentTextColor(theme);
 
   // Add the luxurious centerpiece to the thank you page background.
   // We make it smaller and place it higher so it acts like a crest and doesn't overlap the text.
@@ -981,7 +1016,7 @@ function drawThankYouPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fo
   doc
     .font(fonts.fontBold)
     .fontSize(10)
-    .fillColor(c.accent)
+    .fillColor(accentText)
     .text('NEXT STEPS', 0, height / 2 + 30, { width, align: 'center', characterSpacing: 1 });
   
   const nextSteps = [
@@ -1001,7 +1036,7 @@ function drawThankYouPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fo
   doc
     .font(fonts.fontBold)
     .fontSize(11)
-    .fillColor(c.accent)
+    .fillColor(accentText)
     .text(invoice.company?.name || '', 0, height - 90, { width, align: 'center' });
     
   const contactParts = [];
@@ -1024,7 +1059,7 @@ function renderItemsBody(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fon
   doc
     .font(fonts.fontBold)
     .fontSize(9)
-    .fillColor(theme.colors.accent)
+    .fillColor(getAccentTextColor(theme))
     .text(`${getNumberLabel(invoice.docType)}: ${invoice.invoiceNumber || '-'}`, contentX, y, { characterSpacing: 0.5 });
   y += 20;
 
