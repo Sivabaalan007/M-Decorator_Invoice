@@ -2,176 +2,198 @@
   position: relative;
   margin-top: 6px;
 }
+
 .date-input-wrap {
   position: relative;
 }
+
 .date-field .date-input {
   width: 100%;
   margin-top: 0;
-  padding-right: 46px;
+  padding-right: 44px;
+  cursor: pointer;
 }
+
 .date-field .date-button {
   position: absolute;
-  right: 5px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   background: transparent;
-  border: 0;
+  border: 1px solid transparent;
   color: var(--muted);
   padding: 0;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  box-shadow: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.date-field .date-button:hover {
-  background: rgba(0, 0, 0, 0.05);
+
+@media (hover: hover) and (pointer: fine) {
+  .date-field .date-button:hover:not(:disabled) {
+    background: var(--surface-soft);
+    color: var(--fg);
+  }
 }
+
 .datepicker-popover {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: calc(100% + 6px);
   left: 0;
   margin: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: var(--shadow);
-  padding: 0.625rem;
-  z-index: 1000;
-  box-sizing: border-box;
+  box-shadow: var(--shadow-md);
+  padding: var(--space-2);
+  z-index: var(--z-popover);
   width: 100%;
-  max-width: min(92vw, 24rem);
+  min-width: 280px;
+  max-width: min(92vw, 22rem);
 }
+
 .datepicker-popover.open-up {
   top: auto;
-  bottom: calc(100% + 0.5rem);
+  bottom: calc(100% + 6px);
 }
+
 .datepicker-popover::backdrop {
   background: transparent;
 }
+
 .dp-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 6px;
+  padding: var(--space-1) var(--space-1) var(--space-2);
 }
+
 .dp-head .title {
-  font-weight: 700;
+  font-weight: 600;
+  font-size: var(--text-md);
   color: var(--fg);
 }
+
 .dp-head .nav {
   background: var(--surface-soft);
   border: 1px solid var(--border);
   color: var(--fg);
-  border-radius: 8px;
-  padding: 4px 8px;
-  cursor: pointer;
+  border-radius: var(--radius-sm);
+  padding: 0;
+  width: 32px;
+  height: 32px;
   min-height: 32px;
-  box-shadow: none;
+  cursor: pointer;
 }
+
 .dp-grid {
   display: grid;
   grid-template-columns: repeat(7, var(--dp-cell));
-  gap: clamp(0.25rem, 1vw, 0.5rem);
-  padding: clamp(0.5rem, 1.5vw, 0.75rem);
+  gap: 2px;
+  padding: var(--space-1);
   justify-content: center;
   justify-items: center;
 }
+
 .dp-grid .dow {
-  font-size: 0.85rem;
-  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--subtle);
   text-align: center;
+  padding-bottom: var(--space-1);
 }
+
 .dp-grid .cell {
   height: var(--dp-cell);
   width: var(--dp-cell);
   min-height: 0;
+  padding: 0;
   display: grid;
   place-items: center;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
-  background: var(--surface);
-  color: var(--fg);
-  padding: 0;
-}
-.dp-grid .cell:hover {
-  background: var(--surface-soft);
-}
-.dp-grid .cell.out {
-  color: var(--subtle);
-}
-.dp-grid .cell.disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.dp-grid .cell.selected {
-  background: var(--accent);
-  color: var(--fg);
-  font-weight: 700;
-}
-.dp-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
-}
-.dp-footer .link {
   background: transparent;
-  border: 0;
   color: var(--fg);
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: none;
-  min-height: 32px;
-}
-.date-field.open {
-  z-index: 1001;
-}
-.label-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--label-font-size);
-  color: var(--muted);
-}
-.label-icon svg {
-  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 720px) {
-  /* Datepicker: make grid fluid */
-  .dp-grid {
-    grid-template-columns: repeat(7, var(--dp-cell));
+@media (hover: hover) and (pointer: fine) {
+  .dp-grid .cell:hover:not(:disabled):not(.selected) {
+    background: var(--surface-soft);
   }
 }
 
+.dp-grid .cell.out {
+  color: var(--subtle);
+  opacity: 0.65;
+}
+
+.dp-grid .cell.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dp-grid .cell.selected {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  font-weight: 600;
+}
+
+.dp-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) var(--space-1);
+  border-top: 1px solid var(--border-subtle);
+  margin-top: var(--space-1);
+}
+
+.dp-footer .link {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dp-footer .link:hover {
+    background: var(--surface-soft);
+  }
+}
+
+.date-field.open {
+  z-index: var(--z-popover);
+}
+
+.label-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--label-font-size);
+  color: var(--muted);
+}
+
+.label-icon svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
 @media (max-width: 480px) {
-  /* Datepicker under input; responsive spacing */
   .datepicker-popover {
-    position: absolute;
-    left: 0;
-    right: auto;
-    top: calc(100% + 0.375rem);
-    transform: none;
+    min-width: 0;
     width: 100%;
     max-width: 100%;
     max-height: min(65dvh, 420px);
     overflow: auto;
-    padding: 0.5rem;
-  }
-  .datepicker-popover.open-up {
-    top: auto;
-    bottom: calc(100% + 0.375rem);
-  }
-  .dp-grid {
-    grid-template-columns: repeat(7, var(--dp-cell));
-    gap: clamp(0.25rem, 1.5vw, 0.5rem);
-    justify-content: center;
-    justify-items: center;
   }
 }

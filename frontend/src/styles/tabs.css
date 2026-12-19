@@ -1,98 +1,79 @@
-/* Tabs */
+/* Document-type segmented tabs */
 .tabs {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 22px;
-  padding: 5px;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-1);
   background: var(--surface-soft);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  -ms-overflow-style: none;
-  scrollbar-width: thin;
-  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.6);
+  border-radius: var(--radius-md);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
 .tabs::-webkit-scrollbar {
-  height: 6px;
+  display: none;
 }
-.tabs::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 999px;
-}
+
 .tab {
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  min-height: 36px;
   background: transparent;
   border: 1px solid transparent;
   color: var(--muted);
   padding: var(--tab-pad-y) var(--tab-pad-x);
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-size: var(--tab-font);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  box-shadow: none;
 }
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover:not(.active) {
+    background: var(--surface-hover);
+    color: var(--fg);
+  }
+}
+
 .tab .tab-inner {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: 6px;
+  line-height: 1;
 }
-.tab .tab-inner svg {
-  width: 1em;
-  height: 1em;
+
+.tab .tab-icon {
+  display: inline-flex;
+  align-items: center;
 }
+
 .tab.active {
-  background: var(--accent);
+  background: var(--surface);
   color: var(--fg);
-  border-color: transparent;
-  box-shadow: 0 2px 8px oklch(23% 0.025 50 / 0.14);
-}
-.tab.active svg {
-  color: var(--fg);
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs);
 }
 
-@media (max-width: 720px) {
-  .tabs {
-    overflow-x: auto;
-    white-space: nowrap;
-    -webkit-overflow-scrolling: touch;
-    gap: 6px;
-    margin: 0 0 16px;
-  }
-  .tab {
-    flex: 1 0 auto;
-    padding: 9px 12px;
-    font-size: 13.5px;
-    min-height: 42px;
-  }
-  .tab .tab-inner {
-    gap: 6px;
-  }
-  .tab .tab-inner svg {
-    width: 16px;
-    height: 16px;
-  }
+.tab.active .tab-icon {
+  color: var(--accent-text);
 }
 
-@media (max-width: 520px) {
-  /* 2x2 grid on phones so all 4 tabs (including Packages) remain visible without horizontal scroll */
+@media (max-width: 560px) {
   .tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
     overflow-x: visible;
-    white-space: normal;
-    gap: 6px;
-    margin: 0 0 14px;
+    margin-bottom: var(--space-4);
   }
+
   .tab {
+    width: 100%;
+    min-height: 40px;
     padding: 8px 10px;
-    font-size: 13px;
-    min-height: 44px;
-  }
-  .tab .tab-inner {
-    gap: 6px;
-  }
-  .tab .tab-inner svg {
-    width: 15px;
-    height: 15px;
+    justify-content: center;
   }
 }

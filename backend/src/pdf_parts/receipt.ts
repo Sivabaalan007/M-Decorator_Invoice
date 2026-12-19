@@ -8,11 +8,23 @@ import {
   getHeading,
   getHeaderHeight,
   drawPictogram,
-  formatNumberIN,
-  drawRupeeLucideIcon,
+  formatDate,
+  formatCurrencyPdf,
   buildPdfFilename,
   PAGE_BOTTOM_RESERVE,
 } from './utils.js';
+
+const PALETTE = {
+  ink: '#18131A',
+  muted: '#5C525A',
+  accent: '#9E1C49',
+  accentSoft: '#FBF2F5',
+  border: '#E8D8DF',
+  white: '#FFFFFF',
+  heroBg: '#23131A',
+  heroSub: '#E8D5DC',
+  heroGold: '#F4D58D',
+};
 
 function drawInfoCard(
   doc: any,
@@ -25,21 +37,13 @@ function drawInfoCard(
   fonts: any
 ): void {
   doc.save();
-  doc.roundedRect(x, y, width, height, 10).fill('#ffffff');
-  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(x, y, width, height, 10).stroke();
-  doc
-    .fillColor('#7a234b')
-    .font(fonts.fontRegular)
-    .fontSize(11)
-    .text(title, x + 12, y + 10);
-  doc
-    .fillColor('#111827')
-    .font(fonts.fontBold)
-    .fontSize(12)
-    .text(lines[0], x + 12, y + 28, { width: width - 24 });
-  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
+  doc.roundedRect(x, y, width, height, 8).fill(PALETTE.white);
+  doc.lineWidth(0.9).strokeColor(PALETTE.border).roundedRect(x, y, width, height, 8).stroke();
+  doc.fillColor(PALETTE.accent).font(fonts.fontBold).fontSize(8.5).text(title.toUpperCase(), x + 14, y + 12, { characterSpacing: 1 });
+  doc.fillColor(PALETTE.ink).font(fonts.fontBold).fontSize(11).text(lines[0] || '-', x + 14, y + 28, { width: width - 28 });
+  doc.fillColor(PALETTE.muted).font(fonts.fontRegular).fontSize(9.5);
   for (let i = 1; i < lines.length; i++) {
-    doc.text(lines[i], x + 12, doc.y + 2, { width: width - 24 });
+    doc.text(lines[i], x + 14, doc.y + 3, { width: width - 28 });
   }
   doc.restore();
 }
@@ -55,232 +59,123 @@ export function renderReceipt(res: Response, invoice: Invoice): void {
   border(doc);
   header(doc, fonts, getHeading(invoice.docType), invoice);
 
-  // receipt background decoration (subtle, pleasing circles)
-  doc.save();
-  doc
-    .fillColor('#FFE9F2')
-    .fillOpacity(0.4)
-    .circle(pageWidth - 120, pageHeight - 160, 140)
-    .fill();
-  doc
-    .fillColor('#FFF2F8')
-    .fillOpacity(0.28)
-    .circle(140, pageHeight - 220, 110)
-    .fill();
-  doc
-    .fillColor('#FFF7FB')
-    .fillOpacity(0.18)
-    .circle(pageWidth - 260, 260, 90)
-    .fill();
-  doc.fillOpacity(1).restore();
-
-  const borderX = 20;
-  const borderW = pageWidth - 40;
-  const inset = 10;
-  const contentLeft = borderX + inset;
-  const contentRight = borderX + borderW - inset;
-  const contentWidth = contentRight - contentLeft;
-
-  // info cards
-  const cursorY = 20 + getHeaderHeight(invoice.docType) + 16;
+  const contentLeft = 32;
+  const contentWidth = pageWidth - 64;
+  const cursorY = 24 + getHeaderHeight(invoice.docType) + 18;
   const gap = 16;
   const cardW = Math.floor((contentWidth - gap) / 2);
-  const leftX = contentLeft;
-  const rightX = leftX + cardW + gap;
-  const cardH = 120;
 
-  // Bill to card
   const billToLines: string[] = [];
   const titleText = invoice.client?.title ? `${invoice.client.title}. ` : '';
-  const displayName = `${titleText}${invoice.client?.name || ''}`;
-  if (displayName.trim()) {
-    billToLines.push(displayName.trim());
-  }
+  const displayName = `${titleText}${invoice.client?.name || ''}`.trim();
+  if (displayName) billToLines.push(displayName);
   if (invoice.client?.address) billToLines.push(invoice.client.address);
   if (invoice.client?.phone) billToLines.push(`Phone: ${invoice.client.phone}`);
   if (invoice.client?.email) billToLines.push(`Email: ${invoice.client.email}`);
 
-  // Only draw Bill to card if there is client information
-  if (billToLines.length > 0) {
-    drawInfoCard(doc, leftX, cursorY, cardW, cardH, 'Bill to', billToLines, fonts);
-  }
-
-  // From card
-  const fromLines: string[] = [];
-  fromLines.push(invoice.company?.name || '-');
+  const fromLines: string[] = [invoice.company?.name || '-'];
   if (invoice.company?.address) fromLines.push(invoice.company.address);
   if (invoice.company?.phone) fromLines.push(`Phone: ${invoice.company.phone}`);
   if (invoice.company?.email) fromLines.push(`Email: ${invoice.company.email}`);
 
-  // Position From card based on whether Bill to card exists
-  const fromCardX = billToLines.length > 0 ? rightX : leftX;
-  drawInfoCard(doc, fromCardX, cursorY, cardW, cardH, 'From', fromLines, fonts);
+  const measureCard = (lines: string[]) => {
+    if (!lines.length) return 0;
+    doc.font(fonts.fontBold).fontSize(11);
+    let h = doc.heightOfString(lines[0], { width: cardW - 28 });
+    doc.font(fonts.fontRegular).fontSize(9.5);
+    for (let i = 1; i < lines.length; i++) {
+      h += 3 + doc.heightOfString(lines[i], { width: cardW - 28 });
+    }
+    return h;
+  };
+  const cardH = Math.max(88, 30 + Math.max(measureCard(billToLines), measureCard(fromLines)) + 16);
 
-  doc.y = cursorY + cardH + 16;
+  if (billToLines.length > 0) {
+    drawInfoCard(doc, contentLeft, cursorY, cardW, cardH, 'Received From', billToLines, fonts);
+    drawInfoCard(doc, contentLeft + cardW + gap, cursorY, cardW, cardH, 'Issued By', fromLines, fonts);
+  } else {
+    drawInfoCard(doc, contentLeft, cursorY, cardW, cardH, 'Issued By', fromLines, fonts);
+  }
 
-  // summary band
-  const contentX = contentLeft;
-  const contentW = contentWidth;
   const pay = invoice.payment;
-  const amount = pay?.amount ?? 0;
-  const rows =
-    1 + // Amount
-    (pay?.type ? 1 : 0) + // Payment type
-    (pay?.method ? 1 : 0) + // Method
-    2; // Date + Time
-  const summaryH = 64;
-  const detailsGapAbove = 12;
-  const rowH = 18;
-  const dH = 28 + rows * rowH;
-  let sumY = doc.y as number;
-  const needed = summaryH + detailsGapAbove + dH + 32;
-  if (sumY + needed > pageHeight - PAGE_BOTTOM_RESERVE) {
+  const amount = Number(pay?.amount) || 0;
+  const sumY = cursorY + cardH + 22;
+  const summaryH = 84;
+
+  // Clean high-contrast hero receipt banner (replaces overlapping pastel box + circles)
+  doc.save();
+  doc.roundedRect(contentLeft, sumY, contentWidth, summaryH, 10).fill(PALETTE.heroBg);
+  doc.fillColor(PALETTE.heroSub).font(fonts.fontBold).fontSize(8.5).text('AMOUNT RECEIVED', contentLeft + 22, sumY + 18, { characterSpacing: 1.2 });
+  doc
+    .fillColor(PALETTE.heroGold)
+    .font(fonts.fontBold)
+    .fontSize(26)
+    .text(formatCurrencyPdf(amount, fonts.fontRegular), contentLeft + 22, sumY + 34, {
+      width: contentWidth - 180,
+      lineBreak: false,
+    });
+
+  if (pay?.date) {
+    doc.fillColor(PALETTE.heroSub).font(fonts.fontRegular).fontSize(9).text('RECEIVED ON', contentLeft, sumY + 24, {
+      width: contentWidth - 22,
+      align: 'right',
+    });
+    doc.fillColor(PALETTE.white).font(fonts.fontBold).fontSize(12).text(formatDate(pay.date), contentLeft, sumY + 40, {
+      width: contentWidth - 22,
+      align: 'right',
+    });
+  }
+  doc.restore();
+
+  // Structured details grid (only displays timestamp when actually present in ISO string!)
+  const hasExplicitTime = typeof pay?.date === 'string' && /T\d{2}:\d{2}/.test(pay.date);
+  const dY = sumY + summaryH + 18;
+  const detailItems: Array<{ label: string; value: string; icon: 'amount' | 'paymentType' | 'method' | 'receivedDate' | 'time' }> = [
+    { label: 'Amount Received', value: formatCurrencyPdf(amount, fonts.fontRegular), icon: 'amount' },
+    { label: 'Payment Type', value: pay?.type || '-', icon: 'paymentType' },
+    { label: 'Payment Method', value: pay?.method || '-', icon: 'method' },
+    { label: 'Received Date', value: pay?.date ? formatDate(pay.date) : '-', icon: 'receivedDate' },
+  ];
+  if (hasExplicitTime && pay?.date) {
+    detailItems.push({
+      label: 'Time',
+      value: new Date(pay.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      icon: 'time',
+    });
+  }
+
+  const rowH = 34;
+  const dH = 34 + Math.ceil(detailItems.length / 2) * rowH + 10;
+  doc.save();
+  doc.roundedRect(contentLeft, dY, contentWidth, dH, 8).fill(PALETTE.white);
+  doc.lineWidth(0.9).strokeColor(PALETTE.border).roundedRect(contentLeft, dY, contentWidth, dH, 8).stroke();
+  doc.fillColor(PALETTE.accent).font(fonts.fontBold).fontSize(8.5).text('PAYMENT DETAILS', contentLeft + 18, dY + 14, { characterSpacing: 1 });
+  doc.lineWidth(0.5).strokeColor(PALETTE.border).moveTo(contentLeft + 18, dY + 30).lineTo(contentLeft + contentWidth - 18, dY + 30).stroke();
+
+  const colW = (contentWidth - 36 - 24) / 2;
+  detailItems.forEach((entry, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const ix = contentLeft + 18 + col * (colW + 24);
+    const iy = dY + 42 + row * rowH;
+    drawPictogram(doc, ix, iy + 2, entry.icon);
+    doc.fillColor(PALETTE.muted).font(fonts.fontRegular).fontSize(8.5).text(entry.label, ix + 22, iy);
+    doc.fillColor(PALETTE.ink).font(fonts.fontBold).fontSize(10.5).text(entry.value, ix + 22, iy + 11, { width: colW - 24 });
+  });
+  doc.restore();
+
+  // Bounds-checked thank-you note
+  const thankText = 'Thank you for your business!';
+  doc.save();
+  doc.font(fonts.fontBold).fontSize(12).fillColor(PALETTE.accent);
+  const lineH = doc.currentLineHeight();
+  let thankY = Math.min(pageHeight - 60, dY + dH + 40);
+  if (thankY + lineH > pageHeight - PAGE_BOTTOM_RESERVE) {
     doc.addPage();
     border(doc);
-    doc.y = 50;
-    sumY = doc.y as number;
+    thankY = 56;
   }
-
-  doc.save();
-  doc.roundedRect(contentX, sumY, contentW, 64, 12).fill('#fff6fb');
-  doc
-    .fillColor('#7a234b')
-    .font(fonts.fontRegular)
-    .fontSize(11)
-    .text('Payment received', contentX + 16, sumY + 12);
-
-  const amtFontSize = 22;
-  const amountText = formatNumberIN(amount);
-  doc.font(fonts.fontBold).fontSize(amtFontSize);
-  const amtTextWidth = doc.widthOfString(amountText);
-  const rupeeSize = 18;
-  const gap2 = 6;
-  const totalW = rupeeSize + gap2 + amtTextWidth;
-  const startX = contentX + Math.max(0, Math.floor((contentW - totalW) / 2));
-  const textY = sumY + 6;
-  const lineH = doc.currentLineHeight();
-  const iconY = Math.round(textY + (lineH - rupeeSize) / 2);
-  drawRupeeLucideIcon(doc, startX, iconY, rupeeSize, '#111827');
-  doc.fillColor('#111827').text(amountText, startX + rupeeSize + gap2, textY, {
-    width: amtTextWidth,
-  });
-
-  if (pay?.date) {
-    const dateY = sumY + 36;
-    const label = `on ${pay.date}`;
-    const w = doc.font(fonts.fontRegular).fontSize(10).widthOfString(label);
-    const endX = contentX + contentW - 16;
-    const start = endX - w;
-    drawPictogram(doc, start - 18, dateY - 2, 'date');
-    doc.fillColor('#6b7280').font(fonts.fontRegular).fontSize(10).text(label, start, dateY, { width: w });
-  }
-  doc.restore();
-
-  // details card
-  const dY = sumY + summaryH + detailsGapAbove;
-  const mid = contentX + Math.floor(contentW / 2);
-  doc.save();
-  doc.roundedRect(contentX, dY, contentW, dH, 10).fill('#ffffff');
-  doc.lineWidth(1).strokeColor('#f3d5e6').roundedRect(contentX, dY, contentW, dH, 10).stroke();
-  doc
-    .fillColor('#7a234b')
-    .font(fonts.fontRegular)
-    .fontSize(11)
-    .text('Payment details', contentX + 12, dY + 10);
-  doc.fillColor('#374151').font(fonts.fontRegular).fontSize(10);
-
-  let ly = dY + 34;
-  drawPictogram(doc, contentX + 12, ly - 1, 'amount');
-  doc
-    .font(fonts.fontRegular)
-    .fillColor('#374151')
-    .text('Amount Received', contentX + 12 + 22, ly);
-  {
-    const amountText2 = formatNumberIN(amount);
-    const amtW2 = doc.font(fonts.fontBold).fontSize(10).widthOfString(amountText2);
-    const rupeeSize2 = 10;
-    const gapX = 4;
-    const endX = mid - 12;
-    const startX2 = endX - (rupeeSize2 + gapX + amtW2);
-    drawRupeeLucideIcon(doc, startX2, ly + 0, rupeeSize2, '#111827');
-    doc
-      .font(fonts.fontBold)
-      .fillColor('#111827')
-      .text(amountText2, startX2 + rupeeSize2 + gapX, ly, { width: amtW2 });
-  }
-
-  ly += rowH;
-  if (pay?.type) {
-    drawPictogram(doc, contentX + 12, ly - 2, 'paymentType');
-    doc.text('Payment Type', contentX + 12 + 22, ly);
-    doc
-      .font(fonts.fontBold)
-      .fillColor('#111827')
-      .text(String(pay.type), contentX + 140, ly, {
-        width: mid - (contentX + 140) - 12,
-        align: 'right',
-      });
-    doc.font(fonts.fontRegular).fillColor('#374151');
-    ly += rowH;
-  }
-  if (pay?.method) {
-    drawPictogram(doc, contentX + 12, ly - 2, 'method');
-    doc.text('Method', contentX + 12 + 22, ly);
-    doc
-      .font(fonts.fontBold)
-      .fillColor('#111827')
-      .text(String(pay.method), contentX + 140, ly, {
-        width: mid - (contentX + 140) - 12,
-        align: 'right',
-      });
-    doc.font(fonts.fontRegular).fillColor('#374151');
-  }
-
-  let ry = dY + 34;
-  if (pay?.date) {
-    drawPictogram(doc, mid + 12, ry - 4, 'receivedDate');
-    doc.text('Received Date', mid + 12 + 22, ry);
-    doc
-      .font(fonts.fontBold)
-      .fillColor('#111827')
-      .text(pay.date, mid + 120, ry, {
-        width: contentLeft + contentW - (mid + 120) - 12,
-        align: 'right',
-      });
-    doc.font(fonts.fontRegular).fillColor('#374151');
-
-    const timeIso = typeof pay.date === 'string' && pay.date.length > 10 ? pay.date : null;
-    const timeStr = timeIso
-      ? new Date(timeIso).toLocaleTimeString('en-IN', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : new Date().toLocaleTimeString('en-IN', {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-    ry += rowH;
-    drawPictogram(doc, mid + 12, ry - 4, 'time');
-    doc.text('Time', mid + 12 + 22, ry);
-    doc
-      .font(fonts.fontBold)
-      .fillColor('#111827')
-      .text(timeStr, mid + 120, ry, {
-        width: contentLeft + contentW - (mid + 120) - 12,
-        align: 'right',
-      });
-    doc.font(fonts.fontRegular).fillColor('#374151');
-  }
-  doc.restore();
-
-  // thank you message
-  const thankYouY = dY + dH + 126;
-  const text = 'Thank you for the business!';
-  doc.save();
-  doc.fontSize(16).fillColor('#7a234b');
-  const textW = doc.widthOfString(text);
-  const textX = pageWidth / 2 - textW / 2;
-  doc.text(text, textX, thankYouY, { width: textW + 2, lineBreak: false });
+  doc.text(thankText, contentLeft, thankY, { width: contentWidth, align: 'center', lineBreak: false });
   doc.restore();
 
   doc.end();

@@ -19,6 +19,10 @@ import {
 import type { PdfTheme } from './theme.js';
 import { matchServiceIcon } from './serviceIcons.js';
 import { buildWhatsAppQrBuffer } from './qr.js';
+import { renderEditorialSplit } from '../designs/editorialSplit.js';
+import { renderRoyalDossier } from '../designs/royalDossier.js';
+import { renderAtelierBento } from '../designs/atelierBento.js';
+import { renderSwissPoster } from '../designs/swissPoster.js';
 
 type Doc = PDFKit.PDFDocument & { page: { width: number; height: number } };
 
@@ -91,6 +95,13 @@ function drawSectionDivider(doc: Doc, theme: PdfTheme, x: number, y: number, wid
         .moveTo(x, y + 2)
         .lineTo(x + width, y + 2)
         .stroke();
+      break;
+    }
+    case 'accent-rule': {
+      doc.strokeColor(theme.colors.accent).lineWidth(1.5);
+      doc.moveTo(x, y).lineTo(x + Math.min(64, width * 0.25), y).stroke();
+      doc.strokeColor(theme.colors.border).lineWidth(0.75);
+      doc.moveTo(x + Math.min(64, width * 0.25), y).lineTo(x + width, y).stroke();
       break;
     }
     default: {
@@ -219,6 +230,10 @@ function coverBandHeight(theme: PdfTheme): number {
       return 150;
     case 'confetti':
       return 110;
+    case 'split-header':
+      return 128;
+    case 'geometric-frame':
+      return 0;
     default:
       return 0;
   }
@@ -241,23 +256,49 @@ function drawArchBand(doc: Doc, theme: PdfTheme) {
   doc.restore();
 }
 
-// Mandap silhouette: two pillars supporting a curved canopy, spanning the cover width.
+// Mandap silhouette: two pillars supporting a refined canopy, kept strictly inside page margins.
 function drawMandapBand(doc: Doc, theme: PdfTheme) {
   const { width } = doc.page;
   const c = theme.colors;
   const bandH = coverBandHeight(theme);
   const top = 18;
   doc.save();
+  // Top accent ribbon + canopy peak inside bounds (no negative y clipping)
   doc.fillColor(c.accent);
-  doc.rect(18, top, width - 36, bandH * 0.62).fill();
-  doc.restore();
-  doc.save();
+  doc.rect(18, top, width - 36, bandH * 0.72).fill();
   doc.fillColor(c.accent2);
-  const pillarW = 14;
-  doc.rect(18 + 30, top, pillarW, bandH * 0.62).fill();
-  doc.rect(width - 18 - 30 - pillarW, top, pillarW, bandH * 0.62).fill();
-  // Canopy arch on top of the band.
-  doc.moveTo(width / 2 - 90, top).lineTo(width / 2, top - 36).lineTo(width / 2 + 90, top).closePath().fill();
+  const pillarW = 12;
+  doc.rect(18 + 32, top + 12, pillarW, bandH * 0.72 - 12).fill();
+  doc.rect(width - 18 - 32 - pillarW, top + 12, pillarW, bandH * 0.72 - 12).fill();
+  // Refined scalloped arch border at the bottom of the canopy
+  doc.rect(18, top + bandH * 0.72 - 4, width - 36, 4).fill();
+  doc
+    .moveTo(width / 2 - 70, top + 18)
+    .lineTo(width / 2, top + 2)
+    .lineTo(width / 2 + 70, top + 18)
+    .closePath()
+    .fill();
+  doc.restore();
+}
+
+// Modern split architectural cover header: solid accent top band with secondary gold rule.
+function drawSplitHeaderBand(doc: Doc, theme: PdfTheme) {
+  const { width } = doc.page;
+  const c = theme.colors;
+  const bandH = coverBandHeight(theme);
+  doc.save();
+  doc.rect(18, 18, width - 36, bandH).fill(c.accent);
+  doc.rect(18, 18 + bandH - 5, width - 36, 5).fill(c.accent2);
+  doc.restore();
+}
+
+// Double hairline geometric frame for royal & gala themes.
+function drawGeometricFrameBand(doc: Doc, theme: PdfTheme) {
+  const { width, height } = doc.page;
+  const c = theme.colors;
+  doc.save();
+  doc.lineWidth(1.5).strokeColor(c.accent).roundedRect(28, 28, width - 56, height - 56, 4).stroke();
+  doc.lineWidth(0.75).strokeColor(c.accent2).roundedRect(36, 36, width - 72, height - 72, 2).stroke();
   doc.restore();
 }
 
@@ -311,6 +352,12 @@ function drawWatermarkBand(doc: Doc, theme: PdfTheme) {
     case 'confetti':
       drawConfettiBand(doc, theme);
       break;
+    case 'split-header':
+      drawSplitHeaderBand(doc, theme);
+      break;
+    case 'geometric-frame':
+      drawGeometricFrameBand(doc, theme);
+      break;
     default:
       break;
   }
@@ -353,15 +400,17 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
   drawIcon(doc, 'mlogo', logoX, logoY, logoSize);
   doc.restore();
 
-  const titleY = logoY + logoSize + 20;
+  const titleY = logoY + logoSize + 24;
+  const headingStr = getHeading(invoice.docType).toUpperCase();
+  const titleFontSize = headingStr.length > 10 ? 30 : 38;
   doc
     .font(headingBoldFont(theme, fonts))
-    .fontSize(42)
+    .fontSize(titleFontSize)
     .fillColor(c.ink)
-    .text(getHeading(invoice.docType).toUpperCase(), 0, titleY, {
+    .text(headingStr, 0, titleY, {
       width,
       align: 'center',
-      characterSpacing: theme.headingLetterSpacing,
+      characterSpacing: Math.min(theme.headingLetterSpacing, 3),
     });
 
   const clientName = [invoice.client?.title ? `${invoice.client.title}.` : '', invoice.client?.name || '']
@@ -448,7 +497,7 @@ function drawCoverPage(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts
     const quote = eventQuotes[invoice.eventType || ''] || eventQuotes[evtKey] || 'Crafting memories\nthat last a lifetime.';
     const italicFont = theme.fonts.heading.startsWith('Times') ? 'Times-Italic' : 'Helvetica-Oblique';
     doc.save();
-    doc.font(italicFont).fontSize(15).fillColor(accentText).fillOpacity(0.45);
+    doc.font(italicFont).fontSize(15).fillColor(accentText).fillOpacity(0.85);
     doc.text(quote, 60, quoteY, { width: width - 120, align: 'center', lineGap: 6 });
     doc.restore();
 
@@ -700,11 +749,11 @@ function computeTotals(invoice: Invoice): { subtotal: number; tax: number; total
 
 function drawPricingCard(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fonts, x: number, startY: number, w: number): number {
   const c = theme.colors;
-  const { tax, total, taxRate } = computeTotals(invoice);
-  const cardW = 260;
+  const { subtotal, tax, total, taxRate } = computeTotals(invoice);
+  const cardW = 264;
   const cardX = x + w - cardW;
-  let cardH = 46;
-  if (taxRate > 0) cardH += 24;
+  let cardH = 48;
+  if (taxRate > 0) cardH += 44;
 
   let y = startY;
   if (y + cardH > doc.page.height - PAGE_BOTTOM_RESERVE) {
@@ -726,16 +775,24 @@ function drawPricingCard(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: Fon
   doc.roundedRect(cardX, y, cardW, cardH, 10).fill(c.cardBg);
   let cy = y + 14;
   if (taxRate > 0) {
-    doc.font(fonts.fontRegular).fontSize(9).fillColor(c.cardText).fillOpacity(0.75);
-    doc.text('Tax', cardX + 16, cy);
+    doc.font(fonts.fontRegular).fontSize(9).fillColor(c.cardText).fillOpacity(0.78);
+    doc.text('Subtotal', cardX + 16, cy);
+    doc
+      .fillOpacity(1)
+      .font(fonts.fontBold)
+      .fillColor(c.cardText)
+      .text(formatCurrencyPdf(subtotal, fonts.fontRegular), cardX + 16, cy, { width: cardW - 32, align: 'right' });
+    cy += 19;
+    doc.font(fonts.fontRegular).fontSize(9).fillColor(c.cardText).fillOpacity(0.78);
+    doc.text(`Tax (${(taxRate * 100).toFixed(2)}%)`, cardX + 16, cy);
     doc
       .fillOpacity(1)
       .font(fonts.fontBold)
       .fillColor(c.cardText)
       .text(formatCurrencyPdf(tax, fonts.fontRegular), cardX + 16, cy, { width: cardW - 32, align: 'right' });
-    cy += 24;
+    cy += 25;
   }
-  doc.font(fonts.fontRegular).fontSize(10).fillColor(c.cardText).fillOpacity(0.75).text('Total', cardX + 16, cy);
+  doc.font(fonts.fontRegular).fontSize(10).fillColor(c.cardText).fillOpacity(0.8).text('Total', cardX + 16, cy);
   doc
     .fillOpacity(1)
     .font(fonts.fontBold)
@@ -1152,10 +1209,23 @@ function renderReceiptBody(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: F
 }
 
 export async function renderPremiumDocument(res: Response, invoice: Invoice, theme: PdfTheme): Promise<void> {
+  if (theme.layout === 'editorialSplit') {
+    return renderEditorialSplit(res, invoice, theme);
+  }
+  if (theme.layout === 'royalDossier') {
+    return renderRoyalDossier(res, invoice, theme);
+  }
+  if (theme.layout === 'atelierBento') {
+    return renderAtelierBento(res, invoice, theme);
+  }
+  if (theme.layout === 'swissPoster') {
+    return renderSwissPoster(res, invoice, theme);
+  }
+
   const filename = buildPdfFilename(invoice);
   const doc = startDoc(res, filename, invoice) as Doc;
-  // Use Inter (iOS / Apple-like) for modern themes; keep serif fonts for traditional/wedding themes
-  const INTER_THEMES = new Set(['corporate', 'modernMinimal', 'contemporaryEvent']);
+  // Use Inter (clean modern sans) for modern/contemporary/studio themes; keep serif pairing for traditional/luxury themes
+  const INTER_THEMES = new Set(['corporate', 'modernMinimal', 'contemporaryEvent', 'swissGrid', 'sunsetSangeet', 'midnightGala']);
   const fonts: Fonts = INTER_THEMES.has(theme.id)
     ? resolveInterFonts(doc)
     : resolveFonts(doc);

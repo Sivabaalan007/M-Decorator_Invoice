@@ -4,6 +4,8 @@
 // 12 themes can mix and match a small set of hand-drawn decoration primitives instead
 // of each needing bespoke rendering logic.
 
+export type PdfLayoutKind = 'classic' | 'editorialSplit' | 'royalDossier' | 'atelierBento' | 'swissPoster';
+
 export type PremiumThemeId =
   | 'luxury'
   | 'wedding'
@@ -17,15 +19,37 @@ export type PremiumThemeId =
   | 'floral'
   | 'royalHeritage'
   | 'festiveCelebration'
-  | 'contemporaryEvent';
+  | 'contemporaryEvent'
+  | 'editorialNoir'
+  | 'templeGold'
+  | 'peacockRoyal'
+  | 'pastelDream'
+  | 'botanicalSage'
+  | 'swissGrid'
+  | 'sunsetSangeet'
+  | 'midnightGala'
+  | 'editorialSplit'
+  | 'royalDossier'
+  | 'atelierBento'
+  | 'swissPoster';
 
-export type DividerStyle = 'double-rule' | 'dotted' | 'single-rule' | 'ornate-dots';
+export type DividerStyle = 'double-rule' | 'dotted' | 'single-rule' | 'ornate-dots' | 'accent-rule';
 export type CornerOrnament = 'none' | 'paisley' | 'flower' | 'sparkle' | 'crest' | 'corner-ticks';
-export type CoverBand = 'none' | 'flat' | 'thin-bar' | 'frame-outline' | 'arch' | 'mandap' | 'confetti';
+export type CoverBand =
+  | 'none'
+  | 'flat'
+  | 'thin-bar'
+  | 'frame-outline'
+  | 'arch'
+  | 'mandap'
+  | 'confetti'
+  | 'split-header'
+  | 'geometric-frame';
 
 export interface PdfTheme {
   id: PremiumThemeId;
   label: string;
+  layout?: PdfLayoutKind;
   colors: {
     bg: string; // page background wash
     paper: string; // card/paper surface
@@ -299,6 +323,258 @@ export const PREMIUM_THEMES: Record<PremiumThemeId, PdfTheme> = {
     fonts: { heading: 'Times-Roman', headingBold: 'Times-Bold' },
     decor: { divider: 'double-rule', cornerOrnament: 'paisley', coverBand: 'flat' },
     headingLetterSpacing: 2.5,
+  },
+  editorialNoir: {
+    id: 'editorialNoir',
+    label: 'Editorial Noir',
+    layout: 'editorialSplit',
+    colors: {
+      bg: '#F8F6F1',
+      paper: '#FFFFFF',
+      ink: '#141413',
+      muted: '#5D5A52',
+      accent: '#181816',
+      accentText: '#181816',
+      accent2: '#B8933A',
+      accentSoft: '#EFECE4',
+      cardBg: '#141413',
+      cardText: '#F6F2E9',
+      border: '#DFD9CC',
+    },
+    fonts: { heading: 'Times-Bold', headingBold: 'Times-Bold' },
+    decor: { divider: 'accent-rule', cornerOrnament: 'corner-ticks', coverBand: 'split-header' },
+    headingLetterSpacing: 3,
+  },
+  templeGold: {
+    id: 'templeGold',
+    label: 'Temple Gold',
+    layout: 'royalDossier',
+    colors: {
+      bg: '#FCF8EE',
+      paper: '#FFFFFF',
+      ink: '#2E140B',
+      muted: '#6E4C36',
+      accent: '#8B261D',
+      accentText: '#7A1F17',
+      accent2: '#C9962B',
+      accentSoft: '#F6ECD4',
+      cardBg: '#8B261D',
+      cardText: '#FDF5E2',
+      border: '#E6D3A8',
+    },
+    fonts: { heading: 'Times-Bold', headingBold: 'Times-Bold' },
+    decor: { divider: 'ornate-dots', cornerOrnament: 'paisley', coverBand: 'geometric-frame' },
+    headingLetterSpacing: 2.2,
+  },
+  peacockRoyal: {
+    id: 'peacockRoyal',
+    label: 'Peacock Royal',
+    layout: 'royalDossier',
+    colors: {
+      bg: '#F4F9F9',
+      paper: '#FFFFFF',
+      ink: '#102A30',
+      muted: '#45646B',
+      accent: '#0F4C5C',
+      accentText: '#0C3E4B',
+      accent2: '#C9A227',
+      accentSoft: '#E2F0F2',
+      cardBg: '#0F4C5C',
+      cardText: '#F4F9F9',
+      border: '#C5DDE0',
+    },
+    fonts: { heading: 'Times-Bold', headingBold: 'Times-Bold' },
+    decor: { divider: 'double-rule', cornerOrnament: 'crest', coverBand: 'geometric-frame' },
+    headingLetterSpacing: 2.5,
+  },
+  pastelDream: {
+    id: 'pastelDream',
+    label: 'Pastel Dream',
+    layout: 'atelierBento',
+    colors: {
+      bg: '#FCF7F8',
+      paper: '#FFFFFF',
+      ink: '#35262B',
+      muted: '#735B63',
+      accent: '#A95C6E',
+      accentText: '#8C4657',
+      accent2: '#C8A57E',
+      accentSoft: '#F7E9EC',
+      cardBg: '#6B424D',
+      cardText: '#FCF5F7',
+      border: '#EBD6DC',
+    },
+    fonts: { heading: 'Times-Roman', headingBold: 'Times-Bold' },
+    decor: { divider: 'dotted', cornerOrnament: 'flower', coverBand: 'frame-outline' },
+    headingLetterSpacing: 2,
+  },
+  botanicalSage: {
+    id: 'botanicalSage',
+    label: 'Botanical Sage',
+    layout: 'atelierBento',
+    colors: {
+      bg: '#F5F7F3',
+      paper: '#FFFFFF',
+      ink: '#1F2B21',
+      muted: '#4F6152',
+      accent: '#3D5A45',
+      accentText: '#314938',
+      accent2: '#B86B4B',
+      accentSoft: '#E6ECE4',
+      cardBg: '#2F4635',
+      cardText: '#F3F6F1',
+      border: '#CED8CA',
+    },
+    fonts: { heading: 'Times-Roman', headingBold: 'Times-Bold' },
+    decor: { divider: 'accent-rule', cornerOrnament: 'flower', coverBand: 'split-header' },
+    headingLetterSpacing: 2,
+  },
+  swissGrid: {
+    id: 'swissGrid',
+    label: 'Swiss Studio',
+    layout: 'swissPoster',
+    colors: {
+      bg: '#F7F7F5',
+      paper: '#FFFFFF',
+      ink: '#121212',
+      muted: '#575754',
+      accent: '#C83E2B',
+      accentText: '#A83020',
+      accent2: '#121212',
+      accentSoft: '#F7E8E5',
+      cardBg: '#121212',
+      cardText: '#F7F7F5',
+      border: '#DDDDD8',
+    },
+    fonts: { heading: 'Inter-Regular', headingBold: 'Inter-Bold' },
+    decor: { divider: 'accent-rule', cornerOrnament: 'none', coverBand: 'split-header' },
+    headingLetterSpacing: 1.5,
+  },
+  sunsetSangeet: {
+    id: 'sunsetSangeet',
+    label: 'Sunset Sangeet',
+    layout: 'atelierBento',
+    colors: {
+      bg: '#FDF6F0',
+      paper: '#FFFFFF',
+      ink: '#2D1B2E',
+      muted: '#6E5056',
+      accent: '#B85014',
+      accentText: '#963F0C',
+      accent2: '#D99B26',
+      accentSoft: '#FAEAD9',
+      cardBg: '#2D1B2E',
+      cardText: '#FDF4EA',
+      border: '#EED2B8',
+    },
+    fonts: { heading: 'Inter-Regular', headingBold: 'Inter-Bold' },
+    decor: { divider: 'dotted', cornerOrnament: 'sparkle', coverBand: 'confetti' },
+    headingLetterSpacing: 2,
+  },
+  midnightGala: {
+    id: 'midnightGala',
+    label: 'Midnight Gala',
+    layout: 'atelierBento',
+    colors: {
+      bg: '#F4F6FA',
+      paper: '#FFFFFF',
+      ink: '#141E30',
+      muted: '#4B5A70',
+      accent: '#16213E',
+      accentText: '#16213E',
+      accent2: '#B8943E',
+      accentSoft: '#E6ECF5',
+      cardBg: '#16213E',
+      cardText: '#F4F6FA',
+      border: '#CCD5E3',
+    },
+    fonts: { heading: 'Inter-Regular', headingBold: 'Inter-Bold' },
+    decor: { divider: 'double-rule', cornerOrnament: 'corner-ticks', coverBand: 'geometric-frame' },
+    headingLetterSpacing: 2.2,
+  },
+  editorialSplit: {
+    id: 'editorialSplit',
+    label: 'Editorial Split',
+    layout: 'editorialSplit',
+    colors: {
+      bg: '#FAF7F2',
+      paper: '#FFFFFF',
+      ink: '#181412',
+      muted: '#5F5750',
+      accent: '#1C1917',
+      accentText: '#1C1917',
+      accent2: '#C99B3B',
+      accentSoft: '#F3EDE1',
+      cardBg: '#1C1917',
+      cardText: '#FAF7F2',
+      border: '#E2D9CB',
+    },
+    fonts: { heading: 'Times-Bold', headingBold: 'Times-Bold' },
+    decor: { divider: 'accent-rule', cornerOrnament: 'none', coverBand: 'split-header' },
+    headingLetterSpacing: 2,
+  },
+  royalDossier: {
+    id: 'royalDossier',
+    label: 'Royal Dossier',
+    layout: 'royalDossier',
+    colors: {
+      bg: '#FAF6F0',
+      paper: '#FFFFFF',
+      ink: '#241418',
+      muted: '#665156',
+      accent: '#59162B',
+      accentText: '#59162B',
+      accent2: '#CFA246',
+      accentSoft: '#F4EAEF',
+      cardBg: '#2F0D18',
+      cardText: '#FAF2E3',
+      border: '#E2D3C4',
+    },
+    fonts: { heading: 'Times-Bold', headingBold: 'Times-Bold' },
+    decor: { divider: 'double-rule', cornerOrnament: 'crest', coverBand: 'geometric-frame' },
+    headingLetterSpacing: 2.5,
+  },
+  atelierBento: {
+    id: 'atelierBento',
+    label: 'Atelier Bento',
+    layout: 'atelierBento',
+    colors: {
+      bg: '#F2F1EC',
+      paper: '#FFFFFF',
+      ink: '#1A1C19',
+      muted: '#555A52',
+      accent: '#2B4C3F',
+      accentText: '#233F34',
+      accent2: '#C49A45',
+      accentSoft: '#E8EEEA',
+      cardBg: '#1E332B',
+      cardText: '#F4F6F4',
+      border: '#D7D5CC',
+    },
+    fonts: { heading: 'Inter-Regular', headingBold: 'Inter-Bold' },
+    decor: { divider: 'single-rule', cornerOrnament: 'none', coverBand: 'thin-bar' },
+    headingLetterSpacing: 1.5,
+  },
+  swissPoster: {
+    id: 'swissPoster',
+    label: 'Swiss Poster',
+    layout: 'swissPoster',
+    colors: {
+      bg: '#F6F6F3',
+      paper: '#FFFFFF',
+      ink: '#101010',
+      muted: '#52524E',
+      accent: '#C93A28',
+      accentText: '#A82F1F',
+      accent2: '#101010',
+      accentSoft: '#F6E7E4',
+      cardBg: '#101010',
+      cardText: '#F6F6F3',
+      border: '#DCDCD6',
+    },
+    fonts: { heading: 'Inter-Regular', headingBold: 'Inter-Bold' },
+    decor: { divider: 'accent-rule', cornerOrnament: 'none', coverBand: 'split-header' },
+    headingLetterSpacing: 1,
   },
 };
 

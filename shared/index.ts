@@ -27,6 +27,18 @@ export type DesignStyle =
   | 'royalHeritage'
   | 'festiveCelebration'
   | 'contemporaryEvent'
+  | 'editorialNoir'
+  | 'templeGold'
+  | 'peacockRoyal'
+  | 'pastelDream'
+  | 'botanicalSage'
+  | 'swissGrid'
+  | 'sunsetSangeet'
+  | 'midnightGala'
+  | 'editorialSplit'
+  | 'royalDossier'
+  | 'atelierBento'
+  | 'swissPoster'
   | 'elitePackage'
   | 'premiumPackage';
 

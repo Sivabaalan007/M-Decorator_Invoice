@@ -1,5 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Download, FileCheck, FileOutput, FileText, Share2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CopyPlus,
+  Download,
+  FileCheck,
+  FileOutput,
+  FileText,
+  Layers,
+  Search,
+  Share2,
+  X,
+} from 'lucide-react';
 import { auth } from '../auth/firebase';
 import { API_BASE } from '../config';
 import {
@@ -15,26 +25,66 @@ import ShareReadyModal from './ShareReadyModal';
 
 interface InvoiceHistoryProps {
   showSnack: (message: string, variant?: 'success' | 'error' | 'info' | 'warning') => void;
+  onReuseDocument?: (record: any) => void;
+  onStartNew?: () => void;
 }
 
-const IN_CURRENCY = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+type HistoryFilter = 'all' | 'quote' | 'invoice' | 'receipt' | 'packages';
+
+const IN_CURRENCY = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+
 function formatCurrencyIN(value: unknown): string {
   const n = Number(value);
   return IN_CURRENCY.format(Number.isFinite(n) ? n : 0);
 }
+
 function formatDateSafe(iso: unknown): string {
-  if (!iso) return '-';
+  if (!iso) return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso));
+  if (match) {
+    const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+  }
   const d = new Date(String(iso));
-  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-IN');
+  return Number.isNaN(d.getTime())
+    ? String(iso)
+    : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
+function getRecordValue(item: any): number {
+  if (item.docType === 'receipt') return Number(item.payment?.amount) || 0;
+  return Number(item.totalAmount) || 0;
+}
+
+function getTypeLabel(item: any): string {
+  if (item.isPackageDoc) {
+    const tier = item.packageTier === 'premium' ? 'Premium' : 'Elite';
+    const doc = item.docType === 'invoice' ? 'Invoice' : item.docType === 'receipt' ? 'Receipt' : 'Quote';
+    return `${tier} ${doc}`;
+  }
+  if (item.docType === 'quote') return 'Quote';
+  if (item.docType === 'receipt') return 'Receipt';
+  return 'Invoice';
+}
+
+function getTypeBadgeClass(item: any): string {
+  if (item.isPackageDoc) return item.packageTier === 'premium' ? 'is-pkg-premium' : 'is-pkg-elite';
+  if (item.docType === 'quote') return 'is-quote';
+  if (item.docType === 'receipt') return 'is-receipt';
+  return 'is-invoice';
+}
+
+export default function InvoiceHistory({ showSnack, onReuseDocument, onStartNew }: InvoiceHistoryProps) {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
   const [readyShareFile, setReadyShareFile] = useState<File | null>(null);
   const [readyShareDocType, setReadyShareDocType] = useState<string>('document');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<HistoryFilter>('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -67,8 +117,6 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
         const data = await res.json();
         const rows = Array.isArray(data) ? [...data] : [];
-
-        // Sort in JS to avoid requiring a custom Firestore composite index
         rows.sort((a: any, b: any) => {
           const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
           const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -98,6 +146,40 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
       controller.abort();
     };
   }, [showSnack]);
+
+  const stats = useMemo(() => {
+    let quotes = 0;
+    let invoices = 0;
+    let receipts = 0;
+    let packages = 0;
+    let invoicedTotal = 0;
+    for (const item of history) {
+      if (item.isPackageDoc) packages += 1;
+      if (item.docType === 'quote') quotes += 1;
+      else if (item.docType === 'receipt') receipts += 1;
+      else {
+        invoices += 1;
+        invoicedTotal += getRecordValue(item);
+      }
+    }
+    return { total: history.length, quotes, invoices, receipts, packages, invoicedTotal };
+  }, [history]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return history.filter((item) => {
+      if (filter === 'packages' && !item.isPackageDoc) return false;
+      if (filter === 'quote' && item.docType !== 'quote') return false;
+      if (filter === 'invoice' && item.docType !== 'invoice') return false;
+      if (filter === 'receipt' && item.docType !== 'receipt') return false;
+      if (!q) return true;
+      const clientName = String(item.client?.name || '').toLowerCase();
+      const invNo = String(item.invoiceNumber || '').toLowerCase();
+      const docType = String(item.docType || '').toLowerCase();
+      const phone = String(item.client?.phone || '').toLowerCase();
+      return clientName.includes(q) || invNo.includes(q) || docType.includes(q) || phone.includes(q);
+    });
+  }, [history, filter, query]);
 
   const fetchItemPdf = async (item: any, signal: AbortSignal) => {
     const token = await auth.currentUser?.getIdToken?.();
@@ -169,16 +251,14 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
         showSnack('Shared successfully.', 'success');
         return;
       }
-      if (outcome === 'cancelled') {
-        return;
-      }
+      if (outcome === 'cancelled') return;
       if (outcome === 'gesture-expired') {
         setReadyShareDocType(docLabel);
         setReadyShareFile(file);
         return;
       }
 
-      showSnack('Direct file sharing is not supported on this device. Downloading instead...', 'warning');
+      showSnack('Direct file sharing is not supported on this device. Downloading instead…', 'warning');
       triggerPdfDownload(blob, filename);
     } catch (err: any) {
       if (err?.name === 'AbortError') {
@@ -194,129 +274,223 @@ export default function InvoiceHistory({ showSnack }: InvoiceHistoryProps) {
 
   if (loading) {
     return (
-      <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--muted)' }}>
-        <div
-          style={{
-            display: 'inline-block',
-            width: '32px',
-            height: '32px',
-            border: '3px solid var(--border)',
-            borderTopColor: 'var(--accent)',
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite',
-            marginBottom: '16px',
-          }}
-        />
-        <div>Loading history...</div>
+      <div className="history-state">
+        <div className="history-spinner" aria-hidden="true" />
+        <p>Loading document history…</p>
       </div>
     );
   }
 
   if (history.length === 0) {
     return (
-      <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--muted)' }}>
-        <FileText size={48} style={{ opacity: 0.2, margin: '0 auto 16px' }} />
-        <div>No invoices or quotes found.</div>
+      <div className="history-state history-empty">
+        <div className="history-empty-icon" aria-hidden="true">
+          <FileText size={28} />
+        </div>
+        <h2>No documents yet</h2>
+        <p>Quotes, invoices, receipts, and packages you generate will appear here for quick re-sharing.</p>
+        {onStartNew && (
+          <button type="button" className="btn-cta" onClick={onStartNew}>
+            Create first document
+          </button>
+        )}
       </div>
     );
   }
 
+  const filterTabs: Array<{ id: HistoryFilter; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: stats.total },
+    { id: 'quote', label: 'Quotes', count: stats.quotes },
+    { id: 'invoice', label: 'Invoices', count: stats.invoices },
+    { id: 'receipt', label: 'Receipts', count: stats.receipts },
+    { id: 'packages', label: 'Packages', count: stats.packages },
+  ];
+
   return (
-    <div style={{ marginTop: '20px', animation: 'fadeIn 0.3s' }}>
-      <h2 style={{ marginBottom: '16px', fontSize: 'clamp(16px, 4vw, 18px)', color: 'var(--fg)' }}>
-        Your Document History
-      </h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {history.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              padding: '16px',
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '12px',
-              boxShadow: '0 2px 10px oklch(23% 0.025 50 / 0.06)',
+    <div className="history-console">
+      <div className="history-head">
+        <div>
+          <h1 className="page-title">Document History</h1>
+          <p className="page-subtitle">Search, download, re-share, or load any saved record back into the editor.</p>
+        </div>
+        {onStartNew && (
+          <button type="button" className="btn-cta" onClick={onStartNew}>
+            New Document
+          </button>
+        )}
+      </div>
+
+      {/* Summary metrics strictly derived from loaded records */}
+      <div className="history-stats" aria-label="Document summary">
+        <div className="history-stat">
+          <span className="history-stat__label">Total Saved</span>
+          <strong className="history-stat__value">{stats.total}</strong>
+        </div>
+        <div className="history-stat">
+          <span className="history-stat__label">Quotes</span>
+          <strong className="history-stat__value">{stats.quotes}</strong>
+        </div>
+        <div className="history-stat">
+          <span className="history-stat__label">Invoices</span>
+          <strong className="history-stat__value">{stats.invoices}</strong>
+        </div>
+        <div className="history-stat">
+          <span className="history-stat__label">Invoiced Value</span>
+          <strong className="history-stat__value">{formatCurrencyIN(stats.invoicedTotal)}</strong>
+        </div>
+      </div>
+
+      {/* Search + filter toolbar */}
+      <div className="history-toolbar">
+        <div className="history-search">
+          <Search size={16} className="history-search__icon" aria-hidden="true" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by client name, number, or phone…"
+            aria-label="Search documents"
+          />
+          {query && (
+            <button
+              type="button"
+              className="history-search__clear"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="history-filters" role="tablist" aria-label="Filter by document type">
+          {filterTabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === t.id}
+              className={`history-filter-pill${filter === t.id ? ' active' : ''}`}
+              onClick={() => setFilter(t.id)}
+            >
+              <span>{t.label}</span>
+              <span className="history-filter-count">{t.count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="history-state history-empty">
+          <p>No documents match your current search or filter.</p>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => {
+              setQuery('');
+              setFilter('all');
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 220px' }}>
-              <div
-                style={{
-                  padding: '12px',
-                  background: 'var(--accent-soft)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '10px',
-                  color: 'var(--fg)',
-                  flexShrink: 0,
-                }}
-              >
-                {item.docType === 'quote' ? (
-                  <FileText size={24} aria-hidden />
-                ) : item.docType === 'receipt' ? (
-                  <FileCheck size={24} aria-hidden />
-                ) : (
-                  <FileOutput size={24} aria-hidden />
-                )}
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div
-                  style={{
-                    fontWeight: 600,
-                    fontSize: 'clamp(14px, 3.5vw, 15px)',
-                    color: 'var(--fg)',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {item.client?.name || 'Unknown Client'}{' '}
-                  <span style={{ color: 'var(--subtle)', fontWeight: 400, marginLeft: '6px' }}>
-                    ({item.invoiceNumber})
-                  </span>
-                </div>
-                <div
-                  style={{
-                    fontSize: 'clamp(12px, 3vw, 13px)',
-                    color: 'var(--muted)',
-                    marginTop: '6px',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {formatDateSafe(item.invoiceDate)} &middot; {item.docType?.toUpperCase()}
-                  {item.docType !== 'receipt' && item.items && ` · ${item.items.length} items`}
-                  {item.docType !== 'receipt' && item.totalAmount !== undefined && ` · ${formatCurrencyIN(item.totalAmount)}`}
-                  {item.docType === 'receipt' && item.payment && ` · ${formatCurrencyIN(item.payment.amount)}`}
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', flex: '0 1 auto' }}>
-              <button
-                type="button"
-                onClick={() => sharePdf(item)}
-                disabled={sharing === item.id || downloading === item.id}
-                className="secondary-btn"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px' }}
-                title="Share Directly"
-              >
-                <Share2 size={16} aria-hidden />
-                <span style={{ fontSize: 'clamp(12px, 3vw, 13px)' }}>{sharing === item.id ? '...' : 'Share'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => downloadPdf(item)}
-                disabled={downloading === item.id || sharing === item.id}
-                className="secondary-btn"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px' }}
-              >
-                <Download size={16} aria-hidden />
-                <span style={{ fontSize: 'clamp(12px, 3vw, 13px)' }}>{downloading === item.id ? '...' : 'Save'}</span>
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+            Reset Filters
+          </button>
+        </div>
+      ) : (
+        <div className="history-table-wrap">
+          <table className="history-table">
+            <thead>
+              <tr>
+                <th>Client &amp; Reference</th>
+                <th>Type</th>
+                <th>Date</th>
+                <th className="col-num">Amount</th>
+                <th className="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((item) => {
+                const isBusy = downloading === item.id || sharing === item.id;
+                const amountVal = getRecordValue(item);
+                const itemCount = Array.isArray(item.items) ? item.items.length : 0;
+                return (
+                  <tr key={item.id}>
+                    <td className="cell-client" data-label="Client">
+                      <div className="history-client-wrap">
+                        <span className={`history-doc-icon ${getTypeBadgeClass(item)}`} aria-hidden="true">
+                          {item.isPackageDoc ? (
+                            <Layers size={16} />
+                          ) : item.docType === 'quote' ? (
+                            <FileText size={16} />
+                          ) : item.docType === 'receipt' ? (
+                            <FileCheck size={16} />
+                          ) : (
+                            <FileOutput size={16} />
+                          )}
+                        </span>
+                        <div className="history-client-text">
+                          <div className="history-client-name">
+                            {item.client?.name || 'Unnamed Client'}
+                          </div>
+                          <div className="history-client-meta">
+                            <span>{item.invoiceNumber || '—'}</span>
+                            {item.docType !== 'receipt' && itemCount > 0 && (
+                              <span>· {itemCount} item{itemCount === 1 ? '' : 's'}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="cell-type" data-label="Type">
+                      <span className={`history-type-badge ${getTypeBadgeClass(item)}`}>{getTypeLabel(item)}</span>
+                    </td>
+                    <td className="cell-date doc-tabular" data-label="Date">
+                      {formatDateSafe(item.invoiceDate)}
+                    </td>
+                    <td className="cell-num col-num doc-tabular" data-label="Amount">
+                      {item.docType === 'quote' && !item.isPackageDoc && amountVal === 0 ? '—' : formatCurrencyIN(amountVal)}
+                    </td>
+                    <td className="cell-actions col-actions">
+                      <div className="history-row-actions">
+                        {onReuseDocument && (
+                          <button
+                            type="button"
+                            className="secondary-btn history-action-btn"
+                            onClick={() => onReuseDocument(item)}
+                            title="Load into editor as a new draft"
+                          >
+                            <CopyPlus size={14} aria-hidden="true" />
+                            <span>Reuse</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="secondary-btn history-action-btn"
+                          onClick={() => sharePdf(item)}
+                          disabled={isBusy}
+                          title="Share PDF"
+                        >
+                          <Share2 size={14} aria-hidden="true" />
+                          <span>{sharing === item.id ? '…' : 'Share'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-btn history-action-btn"
+                          onClick={() => downloadPdf(item)}
+                          disabled={isBusy}
+                          title="Download PDF"
+                        >
+                          <Download size={14} aria-hidden="true" />
+                          <span>{downloading === item.id ? '…' : 'PDF'}</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       <ShareReadyModal
         file={readyShareFile}
         docLabel={readyShareDocType}

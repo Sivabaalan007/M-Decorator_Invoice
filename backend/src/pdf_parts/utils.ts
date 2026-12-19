@@ -889,31 +889,34 @@ export function drawIcon(doc: PDFKit.PDFDocument, name: string, x: number, y: nu
   doc.restore();
 }
 
-// Compute the header height per document type. Quotes get a taller header for emphasis.
-export function getHeaderHeight(docType?: string): number {
-  const base = 72;
-  if (docType === 'quote') return 96;
-  return base;
+// Compute the header height per document type (unified generous height prevents metadata overflow).
+export function getHeaderHeight(_docType?: string): number {
+  return 92;
 }
 
 export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, invoice: any) {
   const pageWidth = (doc as any).page.width as number;
   const headerH = getHeaderHeight(invoice?.docType);
-  const color = '#d6336c';
-  const headerX = 20;
-  const headerY = 20;
-  const headerW = pageWidth - 40;
+  const color = '#9E1C49';
+  const accentGold = '#D4A843';
+  const headerX = 24;
+  const headerY = 24;
+  const headerW = pageWidth - 48;
   doc.save();
-  doc.rect(headerX, headerY, headerW, headerH).fill(color);
+  doc.roundedRect(headerX, headerY, headerW, headerH, 10).fill(color);
+  // Subtle refined bottom accent rule
+  doc.rect(headerX + 16, headerY + headerH - 3, headerW - 32, 1.5).fill(accentGold);
   doc.restore();
 
   doc.save();
-  doc.fillColor('#ffffff');
-  // Try drawing logo at top-left if available. Prefer mlogo.* then logo.*. PDFKit supports PNG/JPEG;
-  // if only WEBP is present we fall back to a simple monogram instead of failing.
+  doc.fillColor('#FFFFFF');
   let drewLogo = false;
+  const chipSize = 56;
+  const chipPad = 4;
+  const chipR = 10;
+  const chipX = headerX + 20;
+  const chipY = headerY + (headerH - chipSize) / 2;
   try {
-    // Allow explicit override via env var MD_LOGO (absolute or relative to cwd/root guesses)
     const envLogo = process.env.MD_LOGO;
     const fromEnv = (() => {
       if (!envLogo) return null;
@@ -925,42 +928,23 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
       }
       return null;
     })();
-    const p = fromEnv || resolveIcon('mlogo') || resolveIcon('logo'); // searches .png/.jpg/.jpeg/.webp (in that order)
-    // Place the logo inside a white rounded chip for contrast against the pink header.
-    // Make the chip larger for better visibility and center it vertically.
-    const chipSize = Math.min(64, headerH - 10); // dynamic, up to 64px
-    const chipPad = 3; // small padding, we will zoom the logo to fill
-    const chipR = 12; // slightly rounder corners
-    const chipX = headerX + 24; // a touch closer to the left while keeping margin
-    const chipY = headerY + (headerH - chipSize) / 2;
+    const p = fromEnv || resolveIcon('mlogo') || resolveIcon('logo');
     if (p) {
       try {
-        // Background chip
         doc.save();
-        doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#ffffff');
-        // Clip to chip before placing image so corners are perfectly rounded
+        doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#FFFFFF');
         doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).clip();
-        // Draw image: use a zoomed 'cover-like' placement to center and fill the chip
         const inner = chipSize - chipPad * 2;
-        // Use a stronger zoom so the artwork fills and reduces internal transparent padding.
-        // Allow override via MD_LOGO_ZOOM (e.g., 1.1 .. 1.6)
         const zoomFromEnv = Number(process.env.MD_LOGO_ZOOM);
         const zoom = Number.isFinite(zoomFromEnv) && zoomFromEnv > 0.5 && zoomFromEnv < 3 ? zoomFromEnv : 1;
         const imgW = inner * zoom;
         const imgX = chipX + (chipSize - imgW) / 2;
-        // Bias the image slightly upward to compensate for bottom whitespace present in the PNG.
-        // Allow override via MD_LOGO_BIAS (pixels; negative moves down).
-        // Default to a small downward nudge to compensate for top-heavy artwork.
-        const biasFromEnv = Number(process.env.MD_LOGO_BIAS);
-        const defaultBias = -Math.max(3, Math.floor(chipSize * 0.1));
-        const upwardBias = Number.isFinite(biasFromEnv) ? biasFromEnv : defaultBias;
-        const imgY = chipY + (chipSize - imgW) / 1 - upwardBias; // clip ensures no overflow bleed
+        const imgY = chipY + (chipSize - imgW) / 2;
         const logoBuf = readCachedBuffer(p, iconBufferCache);
-        doc.image(logoBuf || p, imgX, imgY, { width: imgW }); // preserve aspect ratio by specifying width only
+        doc.image(logoBuf || p, imgX, imgY, { width: imgW });
         doc.restore();
-        // Border for definition
         doc.save();
-        doc.lineWidth(1).strokeColor('#f7a7c7');
+        doc.lineWidth(0.75).strokeColor('#F2D5DF');
         doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).stroke();
         doc.restore();
         drewLogo = true;
@@ -972,75 +956,79 @@ export function header(doc: PDFKit.PDFDocument, fonts: Fonts, heading: string, i
     /* ignore */
   }
   if (!drewLogo) {
-    // Monogram fallback inside the same white chip (use the same dynamic sizing)
-    const chipSize = Math.min(64, headerH - 10);
-    const chipR = 12;
-    const chipX = headerX + 24;
-    const chipY = headerY + (headerH - chipSize) / 2;
     const initial =
       String(invoice.company?.name || 'M')
         .trim()
         .charAt(0)
         .toUpperCase() || 'M';
     doc.save();
-    doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#ffffff');
-    doc.lineWidth(1).strokeColor('#f7a7c7');
-    doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).stroke();
-    doc.fillColor('#7a234b');
-    // Center the monogram text within the chip
-    const monoSize = Math.max(22, Math.floor(chipSize * 0.44));
+    doc.roundedRect(chipX, chipY, chipSize, chipSize, chipR).fill('#FFFFFF');
+    doc.fillColor('#9E1C49');
+    const monoSize = 24;
     doc.font(fonts.fontBold).fontSize(monoSize);
     doc.text(initial, chipX, chipY + (chipSize - monoSize) / 2 - 2, { width: chipSize, align: 'center' });
     doc.restore();
   }
-  // Company (left): slightly bolder for brand, but smaller than title
-  const chipSizeForText = Math.min(64, headerH - 10);
-  const leftTextX = headerX + 24 + chipSizeForText + 14; // chipX + chipSize + gap
-  const leftTextY = headerY + 18;
+
+  const leftTextX = chipX + chipSize + 14;
+  const maxLeftW = Math.max(180, headerW * 0.56 - (leftTextX - headerX));
   doc
     .font(fonts.fontBold)
-    .fontSize(18)
-    .text(invoice.company?.name || 'Company', leftTextX, leftTextY, {
-      width: pageWidth / 2 - leftTextX,
+    .fontSize(17)
+    .fillColor('#FFFFFF')
+    .text(invoice.company?.name || 'Company', leftTextX, headerY + 18, {
+      width: maxLeftW,
       ellipsis: true,
+      lineBreak: false,
     });
-  // Title (right): bold, with optional icon (receipt gets an icon to its left)
-  const titleSize = 24;
-  doc.font(fonts.fontBold).fontSize(titleSize);
-  const title = String(heading || '');
-  const titleWidth = doc.widthOfString(title);
-  const rightMargin = headerX + headerW - 16; // inner padding at right edge
-  const titleLineH = doc.currentLineHeight();
-  const titleY = headerY + (headerH - titleLineH) / 2 - 1; // slight optical adjustment
-  if (String(invoice.docType) === 'receipt') {
-    const iconSize = 24;
-    const gap = 8;
-    const textX = rightMargin - titleWidth;
-    const iconX = textX - gap - iconSize;
-    const iconY = headerY + (headerH - iconSize) / 2;
-    drawReceiptTextIcon(doc, iconX, iconY, iconSize, '#ffffff');
-    // Ensure the title never wraps to the next line by giving it an explicit width >= its measured width
-    const safeWidth = titleWidth + 16; // a little breathing room
-    doc.fillColor('#ffffff').text(title, textX, titleY, { width: safeWidth, lineBreak: false });
-  } else if (String(invoice.docType) === 'quote') {
-    const iconSize = 24;
-    const gap = 8;
-    const textX = rightMargin - titleWidth;
-    const iconX = textX - gap - iconSize;
-    const iconY = headerY + (headerH - iconSize) / 2;
-    drawMessageSquareQuoteIcon(doc, iconX, iconY, iconSize, '#ffffff');
-    const safeWidth = titleWidth + 16;
-    doc.fillColor('#ffffff').text(title, textX, titleY, { width: safeWidth, lineBreak: false });
-  } else {
-    // For other types, keep simple right-aligned title
-    doc.fillColor('#ffffff').text(title, 0, titleY, { align: 'right', width: pageWidth - 60 });
+
+  // Meta lines stacked cleanly with safe spacing inside 92pt header
+  doc.font(fonts.fontRegular).fontSize(9).fillColor('#FCE8EF');
+  doc.text(`${getNumberLabel(invoice.docType)}: ${invoice.invoiceNumber || '-'}`, leftTextX, headerY + 42, {
+    width: maxLeftW,
+    lineBreak: false,
+  });
+  const dateParts = [`${getDateLabel(invoice.docType)}: ${formatDate(invoice.invoiceDate)}`];
+  if (invoice.dueDate && invoice.docType !== 'receipt') {
+    const dueLabel = invoice.docType === 'quote' ? 'Valid Until' : 'Due Date';
+    dateParts.push(`${dueLabel}: ${formatDate(invoice.dueDate)}`);
   }
-  const metaX = leftTextX;
-  doc.font(fonts.fontBold).fontSize(10).fillColor('#ffffff');
-  doc.text(`${getNumberLabel(invoice.docType)}: ${invoice.invoiceNumber || '-'}`, metaX, headerY + 40);
-  doc.font(fonts.fontRegular).fillColor('#ffffff');
-  doc.text(`${getDateLabel(invoice.docType)}: ${formatDate(invoice.invoiceDate)}`, metaX, headerY + 54);
-  if (invoice.dueDate && invoice.docType !== 'receipt') doc.text(`Valid Till: ${formatDate(invoice.dueDate)}`, metaX, headerY + 68);
+  doc.text(dateParts.join('   •   '), leftTextX, headerY + 58, {
+    width: headerW - (leftTextX - headerX) - 20,
+    lineBreak: false,
+  });
+
+  // Right-aligned editorial heading with optional icon
+  const titleSize = 22;
+  doc.font(fonts.fontBold).fontSize(titleSize);
+  const title = String(heading || '').toUpperCase();
+  const titleWidth = doc.widthOfString(title, { characterSpacing: 1.5 });
+  const rightMargin = headerX + headerW - 20;
+  const titleY = headerY + 22;
+  if (String(invoice.docType) === 'receipt' || String(invoice.docType) === 'quote') {
+    const iconSize = 20;
+    const gap = 8;
+    const textX = rightMargin - titleWidth;
+    const iconX = textX - gap - iconSize;
+    const iconY = titleY + 2;
+    if (String(invoice.docType) === 'receipt') {
+      drawReceiptTextIcon(doc, iconX, iconY, iconSize, '#FFFFFF');
+    } else {
+      drawMessageSquareQuoteIcon(doc, iconX, iconY, iconSize, '#FFFFFF');
+    }
+    doc.fillColor('#FFFFFF').text(title, textX, titleY, {
+      width: titleWidth + 8,
+      characterSpacing: 1.5,
+      lineBreak: false,
+    });
+  } else {
+    doc.fillColor('#FFFFFF').text(title, headerX, titleY, {
+      align: 'right',
+      width: headerW - 20,
+      characterSpacing: 1.5,
+      lineBreak: false,
+    });
+  }
   doc.restore();
 }
 
@@ -1048,8 +1036,8 @@ export function border(doc: PDFKit.PDFDocument) {
   const pageWidth = (doc as any).page.width as number;
   const pageHeight = (doc as any).page.height as number;
   doc.save();
-  doc.lineWidth(2).strokeColor('#EADCF5');
-  doc.roundedRect(20, 20, pageWidth - 40, pageHeight - 40, 12).stroke();
+  doc.lineWidth(0.9).strokeColor('#E8D8DF');
+  doc.roundedRect(16, 16, pageWidth - 32, pageHeight - 32, 10).stroke();
   doc.restore();
 }
 
@@ -1096,7 +1084,7 @@ export function footer(doc: PDFKit.PDFDocument, invoice: any) {
   const yBase = pageHeight - 50; // target ~10px above bottom border
   const centerX = pageWidth / 2;
 
-  const text = 'Thank you for business!';
+  const text = 'Thank you for your business!';
   doc.save();
   // Save current cursor position to restore after drawing footer
   const currentY = (doc as any).y;

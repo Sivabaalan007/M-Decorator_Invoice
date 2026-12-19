@@ -1,27 +1,31 @@
-/* Segmented radio control */
+/* Segmented radio controls */
 .segmented {
   display: flex;
   align-items: stretch;
-  gap: 4px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: 3px;
   border-radius: var(--radius);
   background: var(--surface-soft);
   border: 1px solid var(--border);
   height: var(--control-h);
   margin-top: 6px;
 }
+
 .segmented-wide {
-  display: flex;
-  justify-content: space-between;
   width: 100%;
-  gap: 6px;
 }
+
+.segmented-inline {
+  max-width: 340px;
+}
+
 .seg-option {
   display: flex;
   flex: 1;
   min-width: 0;
 }
-/* Visually hidden in-flow radios inside option wrapper prevent grid/flex displacement and scroll-jump (Hallmark gate 53) */
+
+/* Visually hidden in-flow radios prevent scroll-jump (Hallmark gate 53) */
 .segmented .seg-radio,
 .theme-radio {
   position: static;
@@ -36,137 +40,74 @@
   pointer-events: none;
   appearance: none;
 }
+
 .segmented label {
   flex: 1;
   margin: 0;
-  padding: 0 14px;
-  border-radius: 7px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--muted);
   user-select: none;
   white-space: nowrap;
-  transition:
-    background-color var(--dur-short) var(--ease-out),
-    color var(--dur-short) var(--ease-out);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-size: var(--input-font-size);
+  gap: 6px;
+  font-size: var(--text-md);
   font-weight: 600;
   height: 100%;
   flex-direction: row;
   text-align: center;
-}
-.segmented label > span {
-  line-height: 1;
-}
-.segmented label svg {
-  flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
-}
-.theme-swatch {
-  flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-  box-shadow: 0 0 0 1px oklch(23% 0.025 50 / 0.14);
-}
-.segmented .seg-radio:checked + label {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: 0 2px 8px oklch(23% 0.025 50 / 0.14);
-}
-.segmented .seg-radio:checked + label svg {
-  color: var(--accent-ink);
-}
-.segmented .seg-radio:focus-visible + label {
-  outline: 2px solid var(--accent);
+  border: 1px solid transparent;
+  outline: 2px solid transparent;
   outline-offset: 1px;
-  box-shadow: var(--focus-ring);
-}
-.segmented label:hover {
-  background: var(--surface);
-}
-
-@media (max-width: 720px) {
-  .segmented-wide {
-    flex-wrap: wrap;
-    height: auto;
-  }
-  .segmented-wide .seg-option {
-    flex: 1 1 92px;
-  }
-  .segmented-wide label {
-    min-height: 46px;
-    height: auto;
-    padding: 8px 10px;
-    font-size: 14px;
-  }
-}
-
-/* Design Style card grid */
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 8px;
-  margin-top: 6px;
-}
-.theme-option {
-  display: flex;
-  min-width: 0;
-}
-.theme-card {
-  width: 100%;
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  align-items: center;
-  text-align: left;
-  gap: 8px;
-  padding: 9px 12px;
-  min-height: 44px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-  font-size: 14px;
-  font-weight: 600;
   transition:
     background-color var(--dur-short) var(--ease-out),
     color var(--dur-short) var(--ease-out),
     border-color var(--dur-short) var(--ease-out);
 }
-@media (max-width: 640px) {
-  .theme-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .theme-card {
-    padding: 8px 10px;
-    font-size: 13px;
-    min-height: 44px;
-  }
-  .theme-card > span:last-child {
-    overflow-wrap: anywhere;
-  }
+
+.segmented label > span {
+  line-height: 1;
 }
-.theme-card:hover {
+
+.segmented label svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+}
+
+.segmented .seg-radio:checked + label {
   background: var(--surface);
   color: var(--fg);
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs);
 }
-.theme-radio:checked + .theme-card {
-  background: var(--accent-soft);
-  color: var(--fg);
-  border: 1px solid var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+
+.segmented .seg-radio:checked + label svg {
+  color: var(--accent-text);
 }
-.theme-radio:focus-visible + .theme-card {
-  outline: 2px solid var(--accent);
+
+.segmented .seg-radio:focus-visible + label {
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
-  box-shadow: var(--focus-ring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segmented .seg-radio:not(:checked) + label:hover {
+    background: var(--surface-hover);
+    color: var(--fg);
+  }
+}
+
+@media (max-width: 480px) {
+  .segmented-inline {
+    max-width: none;
+  }
+
+  .segmented label {
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+  }
 }

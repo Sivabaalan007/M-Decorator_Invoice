@@ -403,9 +403,9 @@ export default function PackagesBuilder({
                 }
               }}
             >
-              <div className="pkg-tier-swatches" aria-hidden>
-                <span className="swatch-primary" style={{ background: '#7A1230' }} />
-                <span className="swatch-accent" style={{ background: '#C9A227' }} />
+              <div className="pkg-tier-swatches" aria-hidden="true">
+                <span className="swatch-primary swatch-elite-primary" />
+                <span className="swatch-accent swatch-elite-accent" />
               </div>
               <div className="pkg-tier-copy">
                 <div className="pkg-tier-name">Elite Format</div>
@@ -425,9 +425,9 @@ export default function PackagesBuilder({
                 }
               }}
             >
-              <div className="pkg-tier-swatches" aria-hidden>
-                <span className="swatch-primary" style={{ background: '#A81853' }} />
-                <span className="swatch-accent" style={{ background: '#F4B6CE' }} />
+              <div className="pkg-tier-swatches" aria-hidden="true">
+                <span className="swatch-primary swatch-premium-primary" />
+                <span className="swatch-accent swatch-premium-accent" />
               </div>
               <div className="pkg-tier-copy">
                 <div className="pkg-tier-name">Premium Format</div>
@@ -623,7 +623,7 @@ export default function PackagesBuilder({
                                         list.map((x) => (x.id === entry.id ? { ...x, subtitle: e.target.value } : x))
                                       )
                                     }
-                                    placeholder="Optional subtitle / included details..."
+                                    placeholder="Optional subtitle / included details…"
                                     className="pkg-input-sub"
                                   />
                                 )}
@@ -794,7 +794,7 @@ export default function PackagesBuilder({
                                           onChange={(e) =>
                                             updateBundleItem(set.id, entry.id, bIdx, { subtitle: e.target.value })
                                           }
-                                          placeholder="Optional subtitle..."
+                                          placeholder="Optional subtitle…"
                                           className="pkg-input-sub"
                                         />
                                       )}

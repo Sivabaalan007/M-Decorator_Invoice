@@ -1,7 +1,7 @@
-import { Invoice } from '@m-decorator/shared';
+import { EVENT_META, type Invoice } from '@m-decorator/shared';
 import {
   startDoc,
-  resolveFonts,
+  resolveInterFonts,
   buildPdfFilename,
   getHeading,
   getNumberLabel,
@@ -16,264 +16,187 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
   const doc = startDoc(res, filename, invoice);
   const pageWidth = (doc as any).page.width as number;
   const pageHeight = (doc as any).page.height as number;
-  // Use standard Apple-like Helvetica font for the modern editorial look
-  const fonts = { fontRegular: 'Helvetica', fontBold: 'Helvetica-Bold' };
+  // Use bundled Inter TTF for crisp modern typography & native INR ₹ symbol support
+  const fonts = resolveInterFonts(doc);
 
-  const margin = 50;
+  const margin = 44;
   const contentWidth = pageWidth - margin * 2;
-
   let y = margin;
 
-  // 2026 Ultra-Premium Color Palette
-  const bgPaper = '#FAFAFA'; // Subtle gallery off-white background
-  const primaryDark = '#111827'; // Rich Zinc (Almost Black)
-  const secondaryText = '#6B7280'; // Slate Gray
-  const faintLine = '#E5E7EB'; // Clean minimal borders
-  const darkCard = '#111827'; // Premium dark contrast block
-  const darkCardText = '#F9FAFB'; // Off-white text for dark card
-  const darkCardLabel = '#9CA3AF'; // Muted labels inside dark card
+  // Modern Swiss-editorial neutral palette
+  const bgPaper = '#FBFBF9';
+  const white = '#FFFFFF';
+  const ink = '#121316';
+  const muted = '#5C626E';
+  const border = '#E2E5E9';
+  const softBg = '#F3F4F6';
 
-  // Helper: Format Date to DD-MM-YYYY
-  function formatDateModern(dateStr?: string | null) {
+  const formatDateModern = (dateStr?: string | null) => {
     if (!dateStr) return '-';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+    if (match) return `${match[3]}-${match[2]}-${match[1]}`;
     return dateStr;
-  }
+  };
 
-  // Helper: Force 'Helvetica' to trigger the safe INR text fallback instead of missing glyphs
-  const formatCur = (n: number) => formatCurrencyPdf(n, 'Helvetica');
+  const formatCur = (n: number) => formatCurrencyPdf(n, fonts.fontRegular);
 
-  // Fill background for all pages
-  doc.on('pageAdded', () => {
+  const paintModernPage = () => {
     doc.save();
     doc.rect(0, 0, pageWidth, pageHeight).fill(bgPaper);
-    doc.rect(0, 0, pageWidth, 8).fill(primaryDark); // Premium top accent bar
+    doc.rect(0, 0, pageWidth, 6).fill(ink);
     doc.restore();
-  });
-  // Fill first page
-  doc.rect(0, 0, pageWidth, pageHeight).fill(bgPaper);
-  doc.rect(0, 0, pageWidth, 8).fill(primaryDark);
+  };
 
-  // Modern architectural background shape
+  doc.on('pageAdded', paintModernPage);
+  paintModernPage();
+
+  // --- Header (balanced editorial grid, zero diagonal gimmick) ---
+  const logoBoxSize = 56;
+  const logoSize = 38;
   doc.save();
-  doc.fillColor('#F3F4F6');
-  doc
-    .moveTo(pageWidth * 0.45, 0)
-    .lineTo(pageWidth, 0)
-    .lineTo(pageWidth, pageHeight * 0.45)
-    .closePath()
-    .fill();
+  doc.roundedRect(margin, y, logoBoxSize, logoBoxSize, 10).fill(white);
+  doc.lineWidth(0.9).strokeColor(border).roundedRect(margin, y, logoBoxSize, logoBoxSize, 10).stroke();
+  drawIcon(doc, 'mlogo', margin + (logoBoxSize - logoSize) / 2, y + (logoBoxSize - logoSize) / 2, logoSize);
   doc.restore();
 
-  // --- Header ---
-  const logoBoxSize = 76;
-  const logoSize = 48;
-  doc.roundedRect(margin, y, logoBoxSize, logoBoxSize, 12).fill('#FFFFFF');
-  doc.lineWidth(1).strokeColor(faintLine).roundedRect(margin, y, logoBoxSize, logoBoxSize, 12).stroke();
-  drawIcon(doc, 'mlogo', margin + (logoBoxSize - logoSize) / 2, y + (logoBoxSize - logoSize) / 2, logoSize);
-
-  // Huge Editorial Title Top Right
-  doc.font(fonts.fontBold).fontSize(38).fillColor(primaryDark);
-  doc.text(getHeading(invoice.docType).toUpperCase(), margin, y + 15, {
-    align: 'right',
-    width: contentWidth,
-    characterSpacing: 4,
+  doc.font(fonts.fontBold).fontSize(15).fillColor(ink);
+  doc.text(invoice.company?.name || 'Company', margin + logoBoxSize + 14, y + 10, {
+    width: contentWidth * 0.45,
+    lineBreak: false,
+    ellipsis: true,
+  });
+  const eventMeta =
+    invoice.eventType && Object.prototype.hasOwnProperty.call(EVENT_META, invoice.eventType)
+      ? EVENT_META[invoice.eventType]
+      : undefined;
+  doc.font(fonts.fontRegular).fontSize(9).fillColor(muted);
+  doc.text(eventMeta ? eventMeta.label : 'Event Decoration & Styling', margin + logoBoxSize + 14, y + 30, {
+    width: contentWidth * 0.45,
+    lineBreak: false,
   });
 
-  y += logoBoxSize + 45;
+  doc.font(fonts.fontBold).fontSize(26).fillColor(ink);
+  doc.text(getHeading(invoice.docType).toUpperCase(), margin, y + 12, {
+    align: 'right',
+    width: contentWidth,
+    characterSpacing: 2.5,
+    lineBreak: false,
+  });
 
-  // --- Premium Two-Column Info Grid (NO OVERLAPS) ---
-  const colW = (contentWidth - 40) / 2;
+  y += logoBoxSize + 24;
+  doc.save().lineWidth(1).strokeColor(ink).moveTo(margin, y).lineTo(margin + contentWidth, y).stroke().restore();
+  y += 22;
+
+  // --- Dynamic Meta Strip (no empty center gap when dueDate is absent) ---
+  const metaItems: Array<{ label: string; value: string }> = [
+    { label: getNumberLabel(invoice.docType).toUpperCase(), value: invoice.invoiceNumber || '-' },
+    { label: getDateLabel(invoice.docType).toUpperCase(), value: formatDateModern(invoice.invoiceDate) },
+  ];
+  if (invoice.dueDate && invoice.docType !== 'receipt') {
+    metaItems.push({
+      label: invoice.docType === 'quote' ? 'VALID UNTIL' : 'DUE DATE',
+      value: formatDateModern(invoice.dueDate),
+    });
+  }
+  const metaColW = contentWidth / metaItems.length;
+  doc.save();
+  doc.roundedRect(margin, y, contentWidth, 54, 8).fill(ink);
+  metaItems.forEach((m, i) => {
+    const mx = margin + metaColW * i + 20;
+    const align = i === metaItems.length - 1 && metaItems.length > 1 ? 'right' : 'left';
+    const mw = metaColW - 40;
+    doc.font(fonts.fontBold).fontSize(7.5).fillColor('#9CA3AF').text(m.label, mx, y + 14, {
+      width: mw,
+      align,
+      characterSpacing: 1.2,
+    });
+    doc.font(fonts.fontBold).fontSize(11).fillColor('#F9FAFB').text(m.value, mx, y + 28, {
+      width: mw,
+      align,
+    });
+  });
+  doc.restore();
+  y += 74;
+
+  // --- Two-Column Address Grid ---
+  const colW = (contentWidth - 36) / 2;
   let leftY = y;
   let rightY = y;
 
-  // FROM
-  doc.font(fonts.fontBold).fontSize(8).fillColor(secondaryText);
-  doc.text('FROM', margin, leftY, { characterSpacing: 1.5 });
-  leftY += 16;
-
-  doc.font(fonts.fontBold).fontSize(12).fillColor(primaryDark);
-  doc.text(invoice.company?.name || 'Company', margin, leftY);
-  leftY += 18;
-
-  doc.font(fonts.fontRegular).fontSize(9).fillColor(secondaryText);
+  doc.font(fonts.fontBold).fontSize(8).fillColor(muted).text('FROM', margin, leftY, { characterSpacing: 1.2 });
+  leftY += 14;
+  doc.font(fonts.fontBold).fontSize(11).fillColor(ink).text(invoice.company?.name || 'Company', margin, leftY, { width: colW });
+  leftY = doc.y + 4;
+  doc.font(fonts.fontRegular).fontSize(9).fillColor(muted);
   if (invoice.company?.address) {
-    const addrStr = invoice.company.address.replace(/Chennai\s*-?\s*82/i, 'Chennai - 600082');
-    const addrParts = addrStr
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
-    addrParts.forEach((part) => {
-      doc.text(part, margin, leftY);
-      leftY += 14;
-    });
+    doc.text(invoice.company.address, margin, leftY, { width: colW, lineGap: 2 });
+    leftY = doc.y + 3;
   }
   if (invoice.company?.phone) {
-    let ph = invoice.company.phone.trim();
-    if (!ph.startsWith('+')) {
-      ph = `+91 ${ph}`;
-    }
-    // Phone Icon
-    doc.save().lineWidth(1).strokeColor(secondaryText).lineCap('round').lineJoin('round');
-    doc.roundedRect(margin + 2.5, leftY + 1, 7, 10, 1.5).stroke();
-    doc
-      .moveTo(margin + 4.5, leftY + 9)
-      .lineTo(margin + 7.5, leftY + 9)
-      .stroke();
-    doc.restore();
-
-    doc.text(ph, margin + 18, leftY);
-    leftY += 14;
+    doc.text(invoice.company.phone, margin, leftY, { width: colW });
+    leftY = doc.y + 2;
   }
   if (invoice.company?.email) {
-    // Mail Icon
-    doc.save().lineWidth(1).strokeColor(secondaryText).lineCap('round').lineJoin('round');
-    doc.roundedRect(margin + 1, leftY + 2.5, 10, 7, 1).stroke();
-    doc
-      .moveTo(margin + 1, leftY + 2.5)
-      .lineTo(margin + 6, leftY + 6)
-      .lineTo(margin + 11, leftY + 2.5)
-      .stroke();
-    doc.restore();
-
-    doc.text(invoice.company.email, margin + 18, leftY);
-    leftY += 14;
+    doc.text(invoice.company.email, margin, leftY, { width: colW });
+    leftY = doc.y + 2;
   }
 
-  // BILLED TO
-  const rightColX = margin + colW + 40;
-  if (invoice.client && (invoice.client.name || invoice.client.address)) {
-    doc.font(fonts.fontBold).fontSize(8).fillColor(secondaryText);
-    doc.text('BILLED TO', rightColX, rightY, { characterSpacing: 1.5 });
-    rightY += 16;
-
+  const rightColX = margin + colW + 36;
+  const hasClient = Boolean(invoice.client && (invoice.client.name || invoice.client.address || invoice.client.phone));
+  if (hasClient) {
+    doc.font(fonts.fontBold).fontSize(8).fillColor(muted).text('PREPARED FOR', rightColX, rightY, { characterSpacing: 1.2 });
+    rightY += 14;
     const titleText = invoice.client?.title ? `${invoice.client.title}. ` : '';
     const displayName = `${titleText}${invoice.client?.name || ''}`.trim();
-    doc.font(fonts.fontBold).fontSize(12).fillColor(primaryDark);
     if (displayName) {
-      doc.text(displayName, rightColX, rightY);
-      rightY += 18;
+      doc.font(fonts.fontBold).fontSize(11).fillColor(ink).text(displayName, rightColX, rightY, { width: colW });
+      rightY = doc.y + 4;
     }
-
-    doc.font(fonts.fontRegular).fontSize(9).fillColor(secondaryText);
+    doc.font(fonts.fontRegular).fontSize(9).fillColor(muted);
     if (invoice.client?.address) {
-      const addrParts = invoice.client.address
-        .split(',')
-        .map((p) => p.trim())
-        .filter(Boolean);
-      addrParts.forEach((part) => {
-        doc.text(part, rightColX, rightY);
-        rightY += 14;
-      });
+      doc.text(invoice.client.address, rightColX, rightY, { width: colW, lineGap: 2 });
+      rightY = doc.y + 3;
     }
     if (invoice.client?.phone) {
-      doc.text(invoice.client.phone, rightColX, rightY);
-      rightY += 14;
+      doc.text(invoice.client.phone, rightColX, rightY, { width: colW });
+      rightY = doc.y + 2;
     }
     if (invoice.client?.email) {
-      doc.text(invoice.client.email, rightColX, rightY);
-      rightY += 14;
+      doc.text(invoice.client.email, rightColX, rightY, { width: colW });
+      rightY = doc.y + 2;
     }
   }
 
-  y = Math.max(leftY, rightY) + 36;
-
-  // --- Striking Dark Meta Card ---
-  doc.roundedRect(margin, y, contentWidth, 60, 6).fill(darkCard);
-
-  const metaY = y + 16;
-
-  // Left: Quote No
-  doc
-    .font(fonts.fontBold)
-    .fontSize(7)
-    .fillColor(darkCardLabel)
-    .text(getNumberLabel(invoice.docType).toUpperCase(), margin + 24, metaY, { characterSpacing: 1.5 });
-  doc
-    .font(fonts.fontBold)
-    .fontSize(11)
-    .fillColor(darkCardText)
-    .text(invoice.invoiceNumber || '-', margin + 24, metaY + 14);
-
-  // Center: Due Date (Optional)
-  if (invoice.dueDate && invoice.docType !== 'receipt') {
-    const midX = margin + contentWidth / 2 - 50;
-    doc
-      .font(fonts.fontBold)
-      .fontSize(7)
-      .fillColor(darkCardLabel)
-      .text('DUE DATE', midX, metaY, { characterSpacing: 1.5, align: 'center', width: 100 });
-    doc
-      .font(fonts.fontBold)
-      .fontSize(11)
-      .fillColor(darkCardText)
-      .text(formatDateModern(invoice.dueDate), midX, metaY + 14, { align: 'center', width: 100 });
-  }
-
-  // Right: Quote Date
-  doc
-    .font(fonts.fontBold)
-    .fontSize(7)
-    .fillColor(darkCardLabel)
-    .text(getDateLabel(invoice.docType).toUpperCase(), margin + contentWidth - 124, metaY, {
-      characterSpacing: 1.5,
-      align: 'right',
-      width: 100,
-    });
-  doc
-    .font(fonts.fontBold)
-    .fontSize(11)
-    .fillColor(darkCardText)
-    .text(formatDateModern(invoice.invoiceDate), margin + contentWidth - 124, metaY + 14, {
-      align: 'right',
-      width: 100,
-    });
-
-  y += 60 + 40; // Card height + padding
+  y = Math.max(leftY, rightY) + 28;
 
   // --- Line Items ---
   if (invoice.docType !== 'receipt') {
     const isQuote = invoice.docType === 'quote';
-
-    // Ultra Minimalist Bold Table Header
-    doc
-      .lineWidth(2)
-      .strokeColor(primaryDark)
-      .moveTo(margin, y)
-      .lineTo(margin + contentWidth, y)
-      .stroke();
-    y += 12;
-
-    doc.font(fonts.fontBold).fontSize(9).fillColor(primaryDark);
     const colDesc = margin;
-    const colType = margin + contentWidth * 0.45; // Only for quote
-    const colQty = isQuote ? margin + contentWidth * 0.8 : margin + contentWidth * 0.55;
-    const colPrice = margin + contentWidth * 0.7;
-    const colTotal = margin + contentWidth * 0.85;
+    const colType = margin + contentWidth * 0.6;
+    const colQty = isQuote ? margin + contentWidth * 0.85 : margin + contentWidth * 0.52;
+    const colPrice = margin + contentWidth * 0.64;
+    const colTotal = margin + contentWidth * 0.82;
 
-    doc.text('DESCRIPTION', colDesc, y, { characterSpacing: 1.5 });
+    doc.save();
+    doc.rect(margin, y, contentWidth, 24).fill(softBg);
+    doc.lineWidth(1).strokeColor(ink).moveTo(margin, y).lineTo(margin + contentWidth, y).stroke();
+    doc.font(fonts.fontBold).fontSize(8).fillColor(ink);
+    doc.text('DESCRIPTION', colDesc + 8, y + 8, { characterSpacing: 1 });
     if (isQuote) {
-      doc.text('TYPE', colType, y, { characterSpacing: 1.5 });
-      doc.text('QTY', colQty, y, { width: margin + contentWidth - colQty, align: 'right', characterSpacing: 1.5 });
+      doc.text('TYPE', colType, y + 8, { characterSpacing: 1 });
+      doc.text('QTY', colQty, y + 8, { width: margin + contentWidth - colQty - 8, align: 'right', characterSpacing: 1 });
     } else {
-      doc.text('QTY', colQty, y, { width: colPrice - colQty - 10, align: 'right', characterSpacing: 1.5 });
-      doc.text('UNIT PRICE', colPrice, y, { width: colTotal - colPrice - 10, align: 'right', characterSpacing: 1.5 });
-      doc.text('AMOUNT', colTotal, y, {
-        width: margin + contentWidth - colTotal,
+      doc.text('QTY', colQty, y + 8, { width: colPrice - colQty - 8, align: 'right', characterSpacing: 1 });
+      doc.text('RATE', colPrice, y + 8, { width: colTotal - colPrice - 8, align: 'right', characterSpacing: 1 });
+      doc.text('AMOUNT', colTotal, y + 8, {
+        width: margin + contentWidth - colTotal - 8,
         align: 'right',
-        characterSpacing: 1.5,
+        characterSpacing: 1,
       });
     }
-
-    y += 18;
-    doc
-      .lineWidth(1)
-      .strokeColor(primaryDark)
-      .moveTo(margin, y)
-      .lineTo(margin + contentWidth, y)
-      .stroke();
-    y += 20;
+    doc.restore();
+    y += 32;
 
     let visibleSubtotal = 0;
     let fullSubtotal = 0;
@@ -282,10 +205,9 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
       fullSubtotal += amt;
       if (!item.hideAmount) visibleSubtotal += amt;
     }
-    let hiddenAmountText = '';
-    const totalForHidden = invoice.useCustomTotal ? (Number(invoice.customTotal) || 0) : fullSubtotal;
+    const totalForHidden = invoice.useCustomTotal ? Number(invoice.customTotal) || 0 : fullSubtotal;
     const hidA = totalForHidden - visibleSubtotal;
-    if (hidA !== 0) hiddenAmountText = formatCur(hidA);
+    const hiddenAmountText = hidA !== 0 ? formatCur(hidA) : '';
 
     let currentHiddenStartY: number | null = null;
     let currentHiddenEndY: number | null = null;
@@ -294,39 +216,35 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
     const flushHiddenBlock = () => {
       if (currentHiddenStartY !== null && currentHiddenEndY !== null) {
         const bracketX = colTotal + 8;
-        const rightMargin = margin + contentWidth;
-        const startY = currentHiddenStartY;
-        const endY = currentHiddenEndY;
-
-        doc.lineWidth(1.5).strokeColor(primaryDark);
-        doc.moveTo(bracketX - 4, startY).lineTo(bracketX, startY).stroke();
-        doc.moveTo(bracketX, startY).lineTo(bracketX, endY).stroke();
-        doc.moveTo(bracketX - 4, endY).lineTo(bracketX, endY).stroke();
-
+        const rightMargin = margin + contentWidth - 8;
+        doc.save().lineWidth(1.25).strokeColor(ink);
+        doc.moveTo(bracketX - 4, currentHiddenStartY).lineTo(bracketX, currentHiddenStartY).stroke();
+        doc.moveTo(bracketX, currentHiddenStartY).lineTo(bracketX, currentHiddenEndY).stroke();
+        doc.moveTo(bracketX - 4, currentHiddenEndY).lineTo(bracketX, currentHiddenEndY).stroke();
         if (!hiddenAmountPrinted && hiddenAmountText) {
-          const midY = (startY + endY) / 2;
-          doc.fillColor(primaryDark).font(fonts.fontRegular).fontSize(10);
-          doc.text(hiddenAmountText, bracketX + 4, midY - 5, { width: rightMargin - bracketX - 4, align: 'right' });
+          const midY = (currentHiddenStartY + currentHiddenEndY) / 2;
+          doc.fillColor(ink).font(fonts.fontBold).fontSize(9.5).text(hiddenAmountText, bracketX + 4, midY - 5, {
+            width: rightMargin - bracketX - 4,
+            align: 'right',
+          });
           hiddenAmountPrinted = true;
         }
+        doc.restore();
         currentHiddenStartY = null;
         currentHiddenEndY = null;
       }
     };
 
-    // Helper: parse text into {name, type, qty}
-    function parseParts(txt: string): { name: string; type: string; qty: number } {
+    const parseParts = (txt: string): { name: string; type: string; qty: number } => {
       let name = txt;
       let type = '';
       let qty = 1;
-      const typeRe = /\[([^\]]+)\]/g;
-      const typeMatch = typeRe.exec(name);
+      const typeMatch = /\[([^\]]+)\]/.exec(name);
       if (typeMatch?.[0]) {
         type = (typeMatch[1] || '').trim();
         name = name.replace(typeMatch[0], '').trim();
       }
-      const qtyRe = /\(\*(\d+)\)/g;
-      const qtyMatch = qtyRe.exec(name);
+      const qtyMatch = /\(\*(\d+)\)/.exec(name);
       if (qtyMatch?.[1]) {
         const n = parseInt(qtyMatch[1], 10);
         if (!Number.isNaN(n) && n > 0) qty = n;
@@ -338,7 +256,7 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
         .replace(/\(\s+/g, '(')
         .trim();
       return { name, type, qty };
-    }
+    };
 
     const groups: Record<string, any[]> = {};
     for (const it of invoice.items || []) {
@@ -352,19 +270,16 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
 
     for (const [cat, items] of Object.entries(groups)) {
       if (y > pageHeight - PAGE_BOTTOM_RESERVE - 60) {
+        flushHiddenBlock();
         doc.addPage();
         y = margin;
-      } else {
-        y += 12; // Extra breathing room before category
       }
 
-      // Highly Visible Modern Category Highlight
-      doc.rect(margin, y, 4, 18).fill(primaryDark);
-      doc.font(fonts.fontBold).fontSize(14).fillColor(primaryDark);
-      doc.text(cat.toUpperCase(), margin + 14, y + 2, { characterSpacing: 3 });
-      y += 30;
-
-      doc.font(fonts.fontRegular).fontSize(10).fillColor(primaryDark);
+      // Clean minimalist typographic category header (no thick side stripe)
+      doc.font(fonts.fontBold).fontSize(9.5).fillColor(ink).text(cat.toUpperCase(), margin + 8, y, { characterSpacing: 1.5 });
+      y += 16;
+      doc.save().lineWidth(0.75).strokeColor(ink).moveTo(margin, y).lineTo(margin + contentWidth, y).stroke().restore();
+      y += 8;
 
       for (const item of items) {
         if (y > pageHeight - PAGE_BOTTOM_RESERVE - 40) {
@@ -374,67 +289,73 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
         }
 
         const { name, type, qty } = parseParts(item.text);
-        const descH = doc.heightOfString(name, { width: (isQuote ? colType : colQty) - colDesc - 20 });
-        const rowH = Math.max(descH, 14) + 16;
+        const descW = (isQuote ? colType : colQty) - colDesc - 18;
+        doc.font(fonts.fontRegular).fontSize(9.5);
+        const descH = doc.heightOfString(name || '-', { width: descW });
+        const rowH = Math.max(20, descH + 12);
 
-        const isHidden = item.hideAmount && !isQuote;
+        const isHidden = Boolean(item.hideAmount && !isQuote);
         if (isHidden) {
-          if (currentHiddenStartY === null) currentHiddenStartY = y + 4;
-          currentHiddenEndY = y + rowH - 12;
+          if (currentHiddenStartY === null) currentHiddenStartY = y + 3;
+          currentHiddenEndY = y + rowH - 6;
         } else {
           flushHiddenBlock();
         }
 
-        doc.text(name, colDesc, y + 4, { width: (isQuote ? colType : colQty) - colDesc - 20 });
+        doc.fillColor(ink).text(name || '-', colDesc + 8, y + 3, { width: descW });
 
         if (isQuote) {
-          doc.fillColor(secondaryText).text(type || (item.showHyphen ? '-' : ''), colType, y + 4, { width: colQty - colType - 20 });
-          const qtyText = (item.quantity === null || item.quantity === '' || item.quantity === undefined) ? (item.showHyphen ? '-' : '') : String(qty);
-          doc
-            .fillColor(primaryDark)
-            .text(qtyText, colQty, y + 4, { width: margin + contentWidth - colQty, align: 'right' });
+          doc.fillColor(muted).text(type || (item.showHyphen ? '-' : ''), colType, y + 3, { width: colQty - colType - 12 });
+          const qtyText =
+            item.quantity === null || item.quantity === '' || item.quantity === undefined
+              ? item.showHyphen
+                ? '-'
+                : ''
+              : String(qty);
+          doc.fillColor(ink).font(fonts.fontBold).text(qtyText, colQty, y + 3, {
+            width: margin + contentWidth - colQty - 8,
+            align: 'right',
+          });
         } else {
-          const qtyText = (item.quantity === null || item.quantity === '' || item.quantity === undefined) ? (item.showHyphen ? '-' : '') : String(item.quantity);
-          doc
-            .fillColor(secondaryText)
-            .text(qtyText, colQty, y + 4, { width: colPrice - colQty - 15, align: 'right' });
+          const qtyText =
+            item.quantity === null || item.quantity === '' || item.quantity === undefined
+              ? item.showHyphen
+                ? '-'
+                : ''
+              : String(item.quantity);
+          doc.fillColor(muted).text(qtyText, colQty, y + 3, { width: colPrice - colQty - 8, align: 'right' });
           if (!isHidden) {
-            const priceText = (item.unitPrice === null || item.unitPrice === '' || item.unitPrice === undefined) ? (item.showHyphen ? '-' : '') : formatCur(Number(item.unitPrice));
-            doc.fillColor(secondaryText).text(priceText, colPrice, y + 4, {
-              width: colTotal - colPrice - 15,
+            const priceText =
+              item.unitPrice === null || item.unitPrice === '' || item.unitPrice === undefined
+                ? item.showHyphen
+                  ? '-'
+                  : ''
+                : formatCur(Number(item.unitPrice));
+            doc.fillColor(muted).text(priceText, colPrice, y + 3, {
+              width: colTotal - colPrice - 8,
               align: 'right',
             });
-            const amtVal = (item.quantity !== null && item.quantity !== '' && item.unitPrice !== null && item.unitPrice !== '') ? (Number(item.quantity) * Number(item.unitPrice)) : null;
+            const amtVal =
+              item.quantity !== null && item.quantity !== '' && item.unitPrice !== null && item.unitPrice !== ''
+                ? Number(item.quantity) * Number(item.unitPrice)
+                : null;
             const amountText = amtVal === null ? (item.showHyphen ? '-' : '') : formatCur(amtVal);
-            doc
-              .fillColor(primaryDark)
-              .text(amountText, colTotal, y + 4, { width: margin + contentWidth - colTotal, align: 'right' });
+            doc.fillColor(ink).font(fonts.fontBold).text(amountText, colTotal, y + 3, {
+              width: margin + contentWidth - colTotal - 8,
+              align: 'right',
+            });
           }
         }
 
         y += rowH;
-
-        doc
-          .lineWidth(0.5)
-          .strokeColor(faintLine)
-          .moveTo(margin, y - 8)
-          .lineTo(margin + contentWidth, y - 8)
-          .stroke();
+        doc.save().lineWidth(0.5).strokeColor(border).moveTo(margin, y - 4).lineTo(margin + contentWidth, y - 4).stroke().restore();
       }
-      y += 8;
+      y += 12;
     }
 
     flushHiddenBlock();
-    y += 10;
 
-    // Check space before Totals
-    const spaceNeededForTotals = (!isQuote ? 90 : 0) + 80;
-    if (y + spaceNeededForTotals > pageHeight - margin) {
-      doc.addPage();
-      y = margin;
-    }
-
-    // Totals
+    // Totals block with Subtotal + Tax + Total hierarchy
     if (!isQuote) {
       const subtotal = (invoice.items || []).reduce(
         (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
@@ -443,121 +364,120 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
       let taxRate = Number(invoice.taxRate) || 0;
       let taxAmount = subtotal * taxRate;
       let total = subtotal + taxAmount;
-
       if (invoice.useCustomTotal) {
         taxRate = 0;
         taxAmount = 0;
         total = Number(invoice.customTotal) || 0;
       }
 
-      const totalBoxW = 280;
-      const totalBoxX = margin + contentWidth - totalBoxW;
-
-      let boxH = 44;
-      if (taxRate > 0) boxH += 40;
-
-      // Soft, luxurious white-on-white card with a clean faint stroke
-      doc.roundedRect(totalBoxX, y, totalBoxW, boxH, 8).fill('#FFFFFF');
-      doc
-        .lineWidth(1)
-        .strokeColor(faintLine)
-        .roundedRect(totalBoxX, y, totalBoxW, boxH, 8)
-        .stroke();
-
-      let ty = y + 16;
-
-      if (taxRate > 0) {
-        doc.font(fonts.fontRegular).fontSize(10).fillColor(secondaryText);
-        doc.text(`TAX (${(taxRate * 100).toFixed(2)}%)`, totalBoxX + 24, ty, { width: 100, characterSpacing: 1 });
-        doc
-          .fillColor(primaryDark)
-          .text(formatCur(taxAmount), totalBoxX + 120, ty, { width: totalBoxW - 144, align: 'right' });
-        ty += 22;
-
-        doc
-          .lineWidth(1)
-          .strokeColor(faintLine)
-          .moveTo(totalBoxX + 24, ty - 6)
-          .lineTo(totalBoxX + totalBoxW - 24, ty - 6)
-          .stroke();
-        ty += 10;
+      const boxW = 260;
+      const boxH = taxRate > 0 ? 92 : 48;
+      if (y + boxH + 30 > pageHeight - PAGE_BOTTOM_RESERVE) {
+        doc.addPage();
+        y = margin;
       }
+      const boxX = margin + contentWidth - boxW;
+      doc.save();
+      doc.roundedRect(boxX, y, boxW, boxH, 8).fill(white);
+      doc.lineWidth(0.9).strokeColor(border).roundedRect(boxX, y, boxW, boxH, 8).stroke();
+      let ty = y;
+      if (taxRate > 0) {
+        doc.font(fonts.fontRegular).fontSize(9).fillColor(muted).text('Subtotal', boxX + 16, ty + 11);
+        doc.font(fonts.fontBold).fontSize(9.5).fillColor(ink).text(formatCur(subtotal), boxX + 16, ty + 11, {
+          width: boxW - 32,
+          align: 'right',
+        });
+        doc.font(fonts.fontRegular).fontSize(9).fillColor(muted).text(`Tax (${(taxRate * 100).toFixed(2)}%)`, boxX + 16, ty + 28);
+        doc.font(fonts.fontBold).fontSize(9.5).fillColor(ink).text(formatCur(taxAmount), boxX + 16, ty + 28, {
+          width: boxW - 32,
+          align: 'right',
+        });
+        ty += 44;
+      }
+      doc.roundedRect(boxX, ty, boxW, 48, 8).fill(ink);
+      doc.font(fonts.fontBold).fontSize(9.5).fillColor('#D1D5DB').text('TOTAL', boxX + 16, ty + 18, { characterSpacing: 1.2 });
+      doc.font(fonts.fontBold).fontSize(15).fillColor('#FFFFFF').text(formatCur(total), boxX + 16, ty + 15, {
+        width: boxW - 32,
+        align: 'right',
+      });
+      doc.restore();
+      y += boxH + 24;
+    }
 
-      doc.font(fonts.fontBold).fontSize(15).fillColor(primaryDark);
-      doc.text('TOTAL', totalBoxX + 24, ty, { width: 100, characterSpacing: 1.5 });
-      doc.text(formatCur(total), totalBoxX + 120, ty, { width: totalBoxW - 144, align: 'right' });
+    // Optional Timeline & Terms support (previously ignored in Modern PDF!)
+    if (Array.isArray(invoice.timeline) && invoice.timeline.length > 0) {
+      if (y + 50 > pageHeight - PAGE_BOTTOM_RESERVE) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.font(fonts.fontBold).fontSize(8.5).fillColor(muted).text('EVENT TIMELINE', margin, y, { characterSpacing: 1.2 });
+      y += 16;
+      for (const entry of invoice.timeline) {
+        if (!entry.time && !entry.label) continue;
+        if (y + 20 > pageHeight - PAGE_BOTTOM_RESERVE) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.font(fonts.fontBold).fontSize(9).fillColor(ink).text(entry.time || '-', margin, y, { width: 76 });
+        doc.font(fonts.fontRegular).fontSize(9).fillColor(muted).text(entry.label || '', margin + 84, y, {
+          width: contentWidth - 84,
+        });
+        y = Math.max(doc.y + 6, y + 16);
+      }
+      y += 10;
+    }
 
-      y += taxRate > 0 ? 114 : 68;
+    if (invoice.terms && invoice.terms.trim()) {
+      const th = doc.font(fonts.fontRegular).fontSize(8.5).heightOfString(invoice.terms, { width: contentWidth });
+      if (y + th + 32 > pageHeight - PAGE_BOTTOM_RESERVE) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.font(fonts.fontBold).fontSize(8.5).fillColor(muted).text('TERMS & CONDITIONS', margin, y, { characterSpacing: 1.2 });
+      y += 14;
+      doc.font(fonts.fontRegular).fontSize(8.5).fillColor(muted).text(invoice.terms, margin, y, { width: contentWidth, lineGap: 2 });
+      y = doc.y + 16;
     }
   }
 
-  // Payment Details for receipt
+  // --- Modern Receipt Layout ---
   if (invoice.docType === 'receipt' && invoice.payment) {
-    if (y + 150 > pageHeight - margin) {
+    if (y + 140 > pageHeight - PAGE_BOTTOM_RESERVE) {
       doc.addPage();
       y = margin;
     }
+    doc.font(fonts.fontBold).fontSize(8).fillColor(muted).text('PAYMENT DETAILS', margin, y, { characterSpacing: 1.4 });
     y += 14;
-    doc.font(fonts.fontBold).fontSize(8).fillColor(primaryDark);
-    doc.text('PAYMENT DETAILS', margin, y, { characterSpacing: 2 });
-    y += 18;
-
-    doc.roundedRect(margin, y, contentWidth, 54, 6).fill('#FFFFFF');
-    doc.lineWidth(1).strokeColor(faintLine).roundedRect(margin, y, contentWidth, 54, 6).stroke();
-    doc.font(fonts.fontRegular).fontSize(9).fillColor(secondaryText);
-
-    let payX = margin + 20;
-
-    doc.text('AMOUNT RECEIVED', payX, y + 12, { characterSpacing: 0.5 });
-    doc
-      .font(fonts.fontBold)
-      .fontSize(11)
-      .fillColor(primaryDark)
-      .text(formatCur(Number(invoice.payment.amount) || 0), payX, y + 28);
-    payX += 140;
-
-    doc
-      .font(fonts.fontRegular)
-      .fontSize(9)
-      .fillColor(secondaryText)
-      .text('DATE', payX, y + 12, { characterSpacing: 0.5 });
-    doc
-      .font(fonts.fontBold)
-      .fontSize(11)
-      .fillColor(primaryDark)
-      .text(formatDateModern(invoice.payment.date), payX, y + 28);
-    payX += 110;
-
-    doc
-      .font(fonts.fontRegular)
-      .fontSize(9)
-      .fillColor(secondaryText)
-      .text('METHOD', payX, y + 12, { characterSpacing: 0.5 });
-    doc
-      .font(fonts.fontBold)
-      .fontSize(11)
-      .fillColor(primaryDark)
-      .text(invoice.payment.method || '-', payX, y + 28);
-    payX += 110;
-
-    doc
-      .font(fonts.fontRegular)
-      .fontSize(9)
-      .fillColor(secondaryText)
-      .text('TYPE', payX, y + 12, { characterSpacing: 0.5 });
-    doc
-      .font(fonts.fontBold)
-      .fontSize(11)
-      .fillColor(primaryDark)
-      .text(invoice.payment.type || '-', payX, y + 28);
-
-    y += 80;
+    const payCardH = 72;
+    doc.save();
+    doc.roundedRect(margin, y, contentWidth, payCardH, 8).fill(white);
+    doc.lineWidth(0.9).strokeColor(border).roundedRect(margin, y, contentWidth, payCardH, 8).stroke();
+    const cells = [
+      { label: 'AMOUNT RECEIVED', value: formatCur(Number(invoice.payment.amount) || 0) },
+      { label: 'DATE', value: formatDateModern(invoice.payment.date) },
+      { label: 'METHOD', value: invoice.payment.method || '-' },
+      { label: 'TYPE', value: invoice.payment.type || '-' },
+    ];
+    const cw = contentWidth / cells.length;
+    cells.forEach((c, i) => {
+      const cx = margin + i * cw + 16;
+      doc.font(fonts.fontBold).fontSize(7.5).fillColor(muted).text(c.label, cx, y + 20, { width: cw - 24, characterSpacing: 0.8 });
+      doc.font(fonts.fontBold).fontSize(11).fillColor(ink).text(c.value, cx, y + 36, { width: cw - 24 });
+    });
+    doc.restore();
+    y += payCardH + 28;
   }
 
-  // --- Dynamic Footer / Thank You Note ---
-  y += 50;
-  doc.font(fonts.fontBold).fontSize(10).fillColor(secondaryText);
-  doc.text('Thank you for the business!', margin, y, { align: 'center', width: contentWidth, characterSpacing: 1 });
+  // --- Bounds-checked Footer ---
+  const thankText = 'Thank you for your business!';
+  doc.font(fonts.fontBold).fontSize(10).fillColor(muted);
+  const lineH = doc.currentLineHeight();
+  let thankY = Math.min(pageHeight - 54, Math.max(y + 24, pageHeight - 62));
+  if (thankY + lineH > pageHeight - 36) {
+    doc.addPage();
+    thankY = 56;
+  }
+  doc.text(thankText, margin, thankY, { align: 'center', width: contentWidth, characterSpacing: 0.6, lineBreak: false });
 
   doc.end();
 }

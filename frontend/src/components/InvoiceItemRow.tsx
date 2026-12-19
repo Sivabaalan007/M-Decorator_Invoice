@@ -83,13 +83,12 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
           </span>
           <div className="price-cell-inner">
             <input
-              className="price"
+              className={`price${hideAmount ? ' is-hidden-val' : ''}`}
               type="number"
               inputMode="decimal"
               min={0}
               step={0.01}
               aria-label="Unit price"
-              style={{ width: '100%', opacity: hideAmount ? 0.5 : 1 }}
               {...register(`items.${idx}.unitPrice`, { min: { value: 0, message: '>= 0' } })}
             />
           </div>
@@ -102,18 +101,13 @@ const InvoiceItemRow: React.FC<InvoiceItemRowProps> = ({ field, idx, register, r
           </span>
           <div className="amount-cell-inner">
             <input
-              className="amount"
+              className={`amount${hideAmount ? ' is-hidden-val is-struck' : ''}`}
               type="number"
               min={0}
               step={0.01}
               readOnly
               aria-label="Amount"
               value={amount}
-              style={{
-                width: '100%',
-                opacity: hideAmount ? 0.5 : 1,
-                textDecoration: hideAmount ? 'line-through' : 'none',
-              }}
             />
             <button
               type="button"

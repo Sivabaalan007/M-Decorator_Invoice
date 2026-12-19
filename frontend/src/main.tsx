@@ -5,8 +5,9 @@ import { auth, onUserChanged } from './auth/firebase';
 import ErrorBoundary from './components/ErrorBoundary';
 import Loader from './components/Loader';
 import { registerServiceWorker } from './pwa/registerSW';
-import './styles/modern-accordion.css';
 import './styles/index.css';
+import './styles/modern-accordion.css';
+import './styles/workbench.css';
 
 registerServiceWorker();
 

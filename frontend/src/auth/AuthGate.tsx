@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Eye, EyeOff, Lock, LogIn, LogOut, Mail, Send, UserPlus } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, FileText, Layers, Lock, LogIn, LogOut, Mail, Send, UserPlus } from 'lucide-react';
 import {
   auth,
   onUserChanged,
@@ -18,10 +18,22 @@ import '../styles/auth.css';
 
 const BRAND_LOGO_URL = `${import.meta.env.BASE_URL}mlogo.png`;
 
+export interface AuthUserSummary {
+  displayName: string | null;
+  email: string | null;
+  photoURL?: string | null;
+}
+
+const AuthUserContext = createContext<AuthUserSummary | null>(null);
+
+export function useAuthUser() {
+  return useContext(AuthUserContext);
+}
+
 /* ─────────────────────────── Brand Icon ────────────────── */
 
 const GoogleSVG = () => (
-  <svg className="auth-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <svg className="auth-google-icon" viewBox="0 0 24 24" aria-hidden="true">
     <path
       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
       fill="#4285F4"
@@ -41,8 +53,9 @@ const GoogleSVG = () => (
   </svg>
 );
 
-/* ─────────────────────── UserBar ─────────────────────────── */
-const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; photoURL?: string }) => {
+/* ─────────────────────── UserMenuButton (embedded in TopBar) ────────────────── */
+export function UserMenuButton() {
+  const user = useAuthUser();
   const [open, setOpen] = useState(false);
   const [failedPhotoURL, setFailedPhotoURL] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -55,16 +68,18 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
       if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('pointerdown', onDoc);
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('touchstart', onDoc, { passive: true });
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('pointerdown', onDoc);
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('touchstart', onDoc);
       document.removeEventListener('keydown', onKey);
     };
   }, []);
+
+  if (!user) return null;
+
+  const email = user.email || undefined;
+  const name = user.displayName || undefined;
+  const photoURL = user.photoURL || undefined;
 
   const initials = (() => {
     const base = (name || email || 'User').trim();
@@ -98,7 +113,7 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
             className="userbar__img"
           />
         ) : (
-          <span className="userbar__initials" aria-hidden>
+          <span className="userbar__initials" aria-hidden="true">
             {initials || 'U'}
           </span>
         )}
@@ -106,17 +121,70 @@ const UserBar = ({ email, name, photoURL }: { email?: string; name?: string; pho
       {open && (
         <div id={menuId} className="userbar__menu" role="menu" aria-label="Account" aria-labelledby={btnId}>
           <div className="userbar__menu-header">
-            <div style={{ fontWeight: 600 }}>{name || 'Signed in'}</div>
+            <div className="userbar__menu-name">{name || 'Signed in'}</div>
             {email && <div className="subtitle">{email}</div>}
           </div>
           <button type="button" onClick={() => signOutUser()} className="userbar__menu-item" role="menuitem">
-            <LogOut size={15} aria-hidden /> Sign out
+            <LogOut size={15} aria-hidden="true" /> Sign out
           </button>
         </div>
       )}
     </div>
   );
-};
+}
+
+/* ─────────────────── Auth Editorial Showcase (Desktop Left Panel) ───────────── */
+function AuthShowcasePanel() {
+  return (
+    <aside className="auth-showcase" aria-hidden="true">
+      <div className="auth-showcase__top">
+        <div className="auth-showcase__logo">
+          <img src={BRAND_LOGO_URL} alt="" width={34} height={34} />
+        </div>
+        <span className="auth-showcase__wordmark">M Decorator Studio</span>
+      </div>
+
+      <div className="auth-showcase__copy">
+        <h2 className="auth-showcase__headline">Quotes, invoices, and packages ready to share.</h2>
+        <p className="auth-showcase__desc">
+          Build event proposals from your saved decoration catalog, preview every theme live, and export client-ready PDFs in seconds.
+        </p>
+      </div>
+
+      <div className="auth-showcase__cards">
+        <div className="auth-preview-tile auth-preview-tile--elite">
+          <div className="auth-preview-tile__top">
+            <Layers size={14} />
+            <span>Elite Package</span>
+          </div>
+          <div className="auth-preview-tile__title">Entrance &amp; Reception</div>
+          <div className="auth-preview-tile__bar" />
+          <div className="auth-preview-tile__row">
+            <span>Maroon &amp; Gold PDF</span>
+            <span className="auth-preview-tile__tag">WhatsApp QR</span>
+          </div>
+        </div>
+
+        <div className="auth-preview-tile auth-preview-tile--luxury">
+          <div className="auth-preview-tile__top">
+            <FileText size={14} />
+            <span>15 Design Themes</span>
+          </div>
+          <div className="auth-preview-tile__title">Live Preview Studio</div>
+          <div className="auth-preview-tile__swatches">
+            <span className="dot dot--gold" />
+            <span className="dot dot--wine" />
+            <span className="dot dot--forest" />
+            <span className="dot dot--slate" />
+            <span className="dot dot--rose" />
+          </div>
+        </div>
+      </div>
+
+      <div className="auth-showcase__foot">Chennai · Quotes · Invoices · Payment Receipts</div>
+    </aside>
+  );
+}
 
 /* ─────────────────── ResendVerification ────────────────── */
 function ResendVerification({ email }: { email: string }) {
@@ -143,16 +211,16 @@ function ResendVerification({ email }: { email: string }) {
   };
 
   return (
-    <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+    <div className="auth-resend-wrap">
       <button type="button" onClick={resend} disabled={busy} className="auth-resend-btn">
         {busy ? (
-          <>
-            <span className="auth-btn-spinner" style={{ display: 'inline-block', marginRight: 8 }} />
+          <span className="auth-btn-inline">
+            <span className="auth-btn-spinner auth-btn-spinner--dark" />
             Sending…
-          </>
+          </span>
         ) : (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Send size={15} aria-hidden /> Resend verification email
+          <span className="auth-btn-inline">
+            <Send size={15} aria-hidden="true" /> Resend verification email
           </span>
         )}
       </button>
@@ -226,10 +294,9 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
     setBusy(true);
     try {
       await signInWithGoogle();
-      // onUserChanged listener will detect the signed-in user and navigate to /home.
     } catch (e: any) {
       if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
-        // User closed the popup — not an error worth showing
+        // User closed the popup
       } else if (e.code === 'auth/account-exists-with-different-credential') {
         setErr('An account with this email already exists. Please sign in with your password.');
       } else if (e.code === 'auth/popup-blocked') {
@@ -241,9 +308,9 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
       setBusy(false);
     }
   };
+
   return (
     <>
-      {/* Mode Toggle Pills */}
       <div className="auth-mode-pills" role="tablist" aria-label="Sign in or Sign up">
         <button
           type="button"
@@ -276,13 +343,12 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
       </div>
 
       <form onSubmit={onSubmit} className="auth-form" noValidate>
-        {/* Email */}
         <div className="auth-field">
           <label className="auth-field-label" htmlFor="auth-email">
             Email address
           </label>
           <div className="auth-input-wrap">
-            <span className="auth-input-icon" aria-hidden>
+            <span className="auth-input-icon" aria-hidden="true">
               <Mail size={16} />
             </span>
             <input
@@ -294,25 +360,24 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               autoCapitalize="none"
-              spellCheck="false"
+              spellCheck={false}
               required
               aria-label="Email address"
             />
           </div>
         </div>
 
-        {/* Password */}
         <div className="auth-field">
           <label className="auth-field-label" htmlFor="auth-password">
             Password
           </label>
           <div className="auth-input-wrap">
-            <span className="auth-input-icon" aria-hidden>
+            <span className="auth-input-icon" aria-hidden="true">
               <Lock size={16} />
             </span>
             <input
               id="auth-password"
-              className="auth-input"
+              className="auth-input auth-input--pw"
               placeholder={isSignup ? 'Create a strong password' : 'Enter your password'}
               type={showPw ? 'text' : 'password'}
               value={password}
@@ -320,7 +385,6 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
               autoComplete={isSignup ? 'new-password' : 'current-password'}
               required
               aria-label="Password"
-              style={{ paddingRight: 44 }}
             />
             <button
               type="button"
@@ -328,12 +392,11 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
               onClick={() => setShowPw((v) => !v)}
               aria-label={showPw ? 'Hide password' : 'Show password'}
             >
-              {showPw ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+              {showPw ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             </button>
           </div>
         </div>
 
-        {/* Submit */}
         <button
           id="auth-submit-btn"
           type="submit"
@@ -342,19 +405,18 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
           aria-label={isSignup ? 'Create account' : 'Sign in'}
         >
           {busy ? (
-            <>
+            <span className="auth-btn-inline">
               <span className="auth-btn-spinner" />
               {isSignup ? 'Creating account…' : 'Signing in…'}
-            </>
+            </span>
           ) : (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              {isSignup ? <UserPlus size={16} aria-hidden /> : <LogIn size={16} aria-hidden />}
+            <span className="auth-btn-inline">
+              {isSignup ? <UserPlus size={16} aria-hidden="true" /> : <LogIn size={16} aria-hidden="true" />}
               {isSignup ? 'Create Account' : 'Sign In'}
             </span>
           )}
         </button>
 
-        {/* Helper links */}
         <div className="auth-links-row">
           <button
             type="button"
@@ -367,7 +429,7 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
           </button>
           <button
             type="button"
-            className={`auth-link-btn primary`}
+            className="auth-link-btn primary"
             onClick={() => {
               setMode(isSignup ? 'signin' : 'signup');
               setErr(null);
@@ -375,11 +437,10 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
             }}
             disabled={busy}
           >
-            {isSignup ? 'Already have an account?' : 'No account yet?'}
+            {isSignup ? 'Sign in instead' : 'Create account'}
           </button>
         </div>
 
-        {/* Messages */}
         {err && (
           <div className="auth-msg auth-msg--error" role="alert">
             {err}
@@ -391,14 +452,12 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
           </div>
         )}
 
-        {/* Divider */}
-        <div className="auth-divider" aria-hidden>
+        <div className="auth-divider" aria-hidden="true">
           <div className="auth-divider-line" />
           <span>or</span>
           <div className="auth-divider-line" />
         </div>
 
-        {/* Google */}
         <button
           id="auth-google-btn"
           type="button"
@@ -419,11 +478,7 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [redirecting, setRedirecting] = useState(false);
-  const [user, setUser] = useState<null | {
-    displayName: string | null;
-    email: string | null;
-    photoURL?: string | null;
-  }>(null);
+  const [user, setUser] = useState<AuthUserSummary | null>(null);
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
   const [showVerifyPrompt, setShowVerifyPrompt] = useState(false);
   const [persistenceMode, setPersistenceMode] = useState(() => getPersistenceMode());
@@ -466,107 +521,86 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     return () => unsub();
   }, [nav, location.pathname]);
 
-  /* ── Loading ── */
   if (loading) {
     return (
       <div className="auth-screen" aria-live="polite" aria-label="Loading">
         <div className="auth-loading-wrap">
           <div className="auth-loading-logo">
-            <img src={BRAND_LOGO_URL} alt="M Decorator logo" />
+            <img src={BRAND_LOGO_URL} alt="M Decorator logo" width={48} height={48} />
           </div>
-          <div className="auth-loading-ring" aria-hidden />
+          <div className="auth-loading-ring" aria-hidden="true" />
           <div className="auth-loading-text">Loading M Decorator…</div>
         </div>
       </div>
     );
   }
 
-  /* ── Login form ── */
   if (!user) {
     return (
-      <div className="auth-screen" aria-label="Sign in to M Decorator">
-        <div className="auth-card" role="main">
-          {/* Brand */}
-          <div className="auth-brand">
-            <div className="auth-logo-wrap">
-              <img src={BRAND_LOGO_URL} alt="M Decorator logo" />
+      <div className="auth-split" aria-label="Sign in to M Decorator">
+        <AuthShowcasePanel />
+        <main className="auth-pane">
+          <div className="auth-card">
+            <div className="auth-brand">
+              <div className="auth-logo-wrap">
+                <img src={BRAND_LOGO_URL} alt="M Decorator logo" width={36} height={36} />
+              </div>
+              <div className="auth-brand-text">
+                <h1>M Decorator</h1>
+                <div className="auth-tagline">Event quotes, invoices &amp; packages</div>
+              </div>
             </div>
-            <div className="auth-brand-text">
-              <h1>M Decorator</h1>
-              <div className="auth-tagline">Beautiful invoices, effortlessly.</div>
-            </div>
+
+            <AuthForm redirectError={redirectError} />
+
+            {persistenceMode === 'memory' && (
+              <div className="auth-memory-warn" role="alert">
+                <AlertTriangle size={16} aria-hidden="true" />
+                <span>Your browser is blocking storage — sign-in will not persist. Try normal mode.</span>
+              </div>
+            )}
+            {redirecting && (
+              <div className="auth-redirect-note" aria-live="polite">
+                <span className="auth-redirect-spinner" />
+                Redirecting…
+              </div>
+            )}
+
+            <div className="auth-footer-hint">Secured with Firebase Auth · Private workspace</div>
           </div>
-
-          {/* Auth form */}
-          <AuthForm redirectError={redirectError} />
-
-          {/* Extras */}
-          {persistenceMode === 'memory' && (
-            <div className="auth-memory-warn" role="alert" style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <AlertTriangle size={16} aria-hidden /> Your browser is blocking storage — sign-in won't persist. Try normal mode.
-            </div>
-          )}
-          {redirecting && (
-            <div className="auth-redirect-note" aria-live="polite">
-              <span className="auth-redirect-spinner" />
-              Redirecting…
-            </div>
-          )}
-
-          <div className="auth-footer-hint">Secured with Firebase Auth · Your data stays private</div>
-        </div>
+        </main>
       </div>
     );
   }
 
-  /* ── Email verification prompt ── */
   if (showVerifyPrompt && emailVerified === false) {
     return (
       <div className="auth-screen" aria-label="Verify your email">
         <div className="auth-card auth-verify-card" role="main">
-          <div className="auth-verify-icon" aria-hidden>
-            <Mail size={28} />
+          <div className="auth-verify-icon" aria-hidden="true">
+            <Mail size={26} />
           </div>
-          <h2 className="auth-verify-title">Verify your email</h2>
+          <h1 className="auth-verify-title">Verify your email</h1>
           <p className="auth-verify-desc">
-            We've sent a verification link to <b>{user.email}</b>.<br />
-            Check your inbox or spam folder and click the link to activate your account.
+            We sent a verification link to <strong>{user.email}</strong>. Open the link from your inbox or spam folder to activate your workspace.
           </p>
-
-          {/* Progress bar (visual hint) */}
-          <div className="auth-progress-bar" aria-hidden>
-            <div className="auth-progress-fill" />
-          </div>
 
           <ResendVerification email={user.email || ''} />
 
           <button
             type="button"
             onClick={() => signOutUser()}
-            className="auth-google-btn"
-            style={{ marginTop: 14 }}
+            className="auth-google-btn auth-signout-spacer"
             aria-label="Sign out"
           >
             Sign out
           </button>
 
-          <div className="auth-footer-hint" style={{ marginTop: 20 }}>
-            Didn't receive it? Check spam or resend above.
-          </div>
+          <div className="auth-footer-hint">Didn’t receive it? Check spam or resend above.</div>
         </div>
       </div>
     );
   }
 
-  /* ── Authenticated ── */
-  return (
-    <>
-      <UserBar
-        email={user.email || undefined}
-        name={user.displayName || undefined}
-        photoURL={user.photoURL || undefined}
-      />
-      {children}
-    </>
-  );
+  return <AuthUserContext.Provider value={user}>{children}</AuthUserContext.Provider>;
 }
