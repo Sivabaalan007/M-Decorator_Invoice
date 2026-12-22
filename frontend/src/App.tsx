@@ -485,25 +485,29 @@ export default function App() {
         }
 
         pkgSubtotalVal = cleanedPkgSets.reduce((sum, s) => sum + computePackageSetSubtotal(s), 0);
+        const parseOptionalQty = (raw?: string): number | null => {
+          const trimmed = (raw || '').trim();
+          if (!trimmed) return null;
+          const parsed = Number.parseInt(trimmed, 10);
+          return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+        };
         pkgFlattenedItems = cleanedPkgSets.flatMap((s) =>
           (s.entries || []).flatMap((entry) => {
             if (entry.kind === 'single') {
-              const parsedQty = Number.parseInt(entry.quantityText || '1', 10);
-              const numericQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+              const numericQty = parseOptionalQty(entry.quantityText);
               const desc = `${s.title} - ${entry.name}${entry.subtitle ? ` (${entry.subtitle})` : ''}`;
               const itemAmt = Number(entry.amount) || 0;
               return [
                 {
                   description: desc,
                   quantity: numericQty,
-                  unitPrice: numericQty > 0 ? itemAmt / numericQty : itemAmt,
+                  unitPrice: numericQty ? itemAmt / numericQty : itemAmt,
                   amount: itemAmt,
                 },
               ];
             }
             return entry.items.map((it, idx) => {
-              const parsedQty = Number.parseInt(it.quantityText || '1', 10);
-              const numericQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+              const numericQty = parseOptionalQty(it.quantityText);
               const desc = `${s.title} - ${it.name}${it.subtitle ? ` (${it.subtitle})` : ''}`;
               return {
                 description: desc,

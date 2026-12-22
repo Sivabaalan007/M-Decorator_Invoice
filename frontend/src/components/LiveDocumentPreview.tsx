@@ -292,7 +292,7 @@ export default function LiveDocumentPreview({
                               <div className="pkg-doc-row__name">{entry.name || 'Untitled service'}</div>
                               {entry.subtitle && <div className="pkg-doc-row__sub">{entry.subtitle}</div>}
                             </div>
-                            <span className="pkg-doc-row__qty">{entry.quantityText || '1'}</span>
+                            <span className="pkg-doc-row__qty">{entry.quantityText?.trim() || ''}</span>
                             <span className="pkg-doc-row__amt doc-tabular">
                               {entry.amount ? INR.format(Number(entry.amount)) : '—'}
                             </span>
@@ -306,14 +306,17 @@ export default function LiveDocumentPreview({
                             <span className="doc-tabular">{INR.format(Number(entry.amount) || 0)}</span>
                           </div>
                           <ul className="pkg-doc-bundle__list">
-                            {entry.items.map((bi, biIdx) => (
-                              <li key={`${entry.id}-${biIdx}`}>
-                                <span>{bi.name || 'Included service'}</span>
-                                {bi.quantityText && bi.quantityText !== '1' && (
-                                  <span className="pkg-doc-bundle__qty">×{bi.quantityText}</span>
-                                )}
-                              </li>
-                            ))}
+                            {entry.items.map((bi, biIdx) => {
+                              const bundleQty = bi.quantityText?.trim();
+                              return (
+                                <li key={`${entry.id}-${biIdx}`}>
+                                  <span>{bi.name || 'Included service'}</span>
+                                  {bundleQty && bundleQty !== '1' && (
+                                    <span className="pkg-doc-bundle__qty">×{bundleQty}</span>
+                                  )}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       );

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Eye, EyeOff, FileText, Layers, Lock, LogIn, LogOut, Mail, Send, UserPlus } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Lock, LogIn, LogOut, Mail, Send, UserPlus } from 'lucide-react';
 import {
   auth,
   onUserChanged,
@@ -133,56 +133,42 @@ export function UserMenuButton() {
   );
 }
 
-/* ─────────────────── Auth Editorial Showcase (Desktop Left Panel) ───────────── */
+/* ─────────────────── Auth Editorial Showcase (Left Atelier Column) ───────────── */
 function AuthShowcasePanel() {
   return (
-    <aside className="auth-showcase" aria-hidden="true">
-      <div className="auth-showcase__top">
-        <div className="auth-showcase__logo">
-          <img src={BRAND_LOGO_URL} alt="" width={34} height={34} />
+    <section className="auth-showcase" aria-labelledby="auth-hero-heading">
+      <div className="auth-showcase__rule" aria-hidden="true" />
+      <h1 id="auth-hero-heading" className="auth-showcase__headline">
+        Quotes, invoices, and packages ready to share.
+      </h1>
+      <p className="auth-showcase__desc">
+        Build event proposals from your saved decoration catalog, preview every theme live, and export client-ready PDFs in seconds.
+      </p>
+
+      <dl className="auth-spec-list">
+        <div className="auth-spec-row">
+          <dt className="auth-spec-row__label">Package sets</dt>
+          <dd className="auth-spec-row__value">Elite &amp; Premium · Entrance &amp; Reception</dd>
         </div>
-        <span className="auth-showcase__wordmark">M Decorator Studio</span>
-      </div>
-
-      <div className="auth-showcase__copy">
-        <h2 className="auth-showcase__headline">Quotes, invoices, and packages ready to share.</h2>
-        <p className="auth-showcase__desc">
-          Build event proposals from your saved decoration catalog, preview every theme live, and export client-ready PDFs in seconds.
-        </p>
-      </div>
-
-      <div className="auth-showcase__cards">
-        <div className="auth-preview-tile auth-preview-tile--elite">
-          <div className="auth-preview-tile__top">
-            <Layers size={14} />
-            <span>Elite Package</span>
-          </div>
-          <div className="auth-preview-tile__title">Entrance &amp; Reception</div>
-          <div className="auth-preview-tile__bar" />
-          <div className="auth-preview-tile__row">
-            <span>Maroon &amp; Gold PDF</span>
-            <span className="auth-preview-tile__tag">WhatsApp QR</span>
-          </div>
+        <div className="auth-spec-row">
+          <dt className="auth-spec-row__label">Design studio</dt>
+          <dd className="auth-spec-row__value auth-spec-row__value--swatches">
+            <span>15 PDF themes</span>
+            <span className="auth-swatch-row" aria-hidden="true">
+              <span className="dot dot--gold" />
+              <span className="dot dot--wine" />
+              <span className="dot dot--forest" />
+              <span className="dot dot--slate" />
+              <span className="dot dot--rose" />
+            </span>
+          </dd>
         </div>
-
-        <div className="auth-preview-tile auth-preview-tile--luxury">
-          <div className="auth-preview-tile__top">
-            <FileText size={14} />
-            <span>15 Design Themes</span>
-          </div>
-          <div className="auth-preview-tile__title">Live Preview Studio</div>
-          <div className="auth-preview-tile__swatches">
-            <span className="dot dot--gold" />
-            <span className="dot dot--wine" />
-            <span className="dot dot--forest" />
-            <span className="dot dot--slate" />
-            <span className="dot dot--rose" />
-          </div>
+        <div className="auth-spec-row">
+          <dt className="auth-spec-row__label">Client delivery</dt>
+          <dd className="auth-spec-row__value">Maroon &amp; Gold PDF · WhatsApp QR</dd>
         </div>
-      </div>
-
-      <div className="auth-showcase__foot">Chennai · Quotes · Invoices · Payment Receipts</div>
-    </aside>
+      </dl>
+    </section>
   );
 }
 
@@ -240,6 +226,9 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
   const [info, setInfo] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
 
+  const [emailInvalid, setEmailInvalid] = useState(false);
+  const [pwInvalid, setPwInvalid] = useState(false);
+
   useEffect(() => {
     if (redirectError) setErr(redirectError);
   }, [redirectError]);
@@ -250,6 +239,20 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
     e.preventDefault();
     setErr(null);
     setInfo(null);
+    setEmailInvalid(false);
+    setPwInvalid(false);
+
+    if (!email.trim()) {
+      setEmailInvalid(true);
+      setErr('Enter your email address to continue.');
+      return;
+    }
+    if (!password) {
+      setPwInvalid(true);
+      setErr('Enter your password to continue.');
+      return;
+    }
+
     setBusy(true);
     try {
       if (mode === 'signin') {
@@ -264,6 +267,9 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
         }
       }
     } catch (e: any) {
+      const code = String(e?.code || '');
+      if (code.includes('email') || code.includes('user-not-found')) setEmailInvalid(true);
+      if (code.includes('password') || code.includes('credential')) setPwInvalid(true);
       setErr(e?.message || 'Authentication failed. Please try again.');
     } finally {
       setBusy(false);
@@ -271,7 +277,10 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
   };
 
   const onReset = async () => {
-    if (!email) {
+    setEmailInvalid(false);
+    setPwInvalid(false);
+    if (!email.trim()) {
+      setEmailInvalid(true);
       setErr('Enter your email address first.');
       return;
     }
@@ -291,6 +300,8 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
   const onGoogleSignIn = async () => {
     setErr(null);
     setInfo(null);
+    setEmailInvalid(false);
+    setPwInvalid(false);
     setBusy(true);
     try {
       await signInWithGoogle();
@@ -309,19 +320,28 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
     }
   };
 
+  const switchMode = (next: 'signin' | 'signup') => {
+    setMode(next);
+    setErr(null);
+    setInfo(null);
+    setEmailInvalid(false);
+    setPwInvalid(false);
+  };
+
   return (
     <>
+      <div className="auth-card-head">
+        <h2 className="auth-card-title">{isSignup ? 'Create your account' : 'Sign in to workspace'}</h2>
+        <p className="auth-card-subtitle">Event quotes, invoices &amp; packages</p>
+      </div>
+
       <div className="auth-mode-pills" role="tablist" aria-label="Sign in or Sign up">
         <button
           type="button"
           role="tab"
           aria-selected={!isSignup}
           className={`auth-mode-pill${!isSignup ? ' active' : ''}`}
-          onClick={() => {
-            setMode('signin');
-            setErr(null);
-            setInfo(null);
-          }}
+          onClick={() => switchMode('signin')}
           id="auth-tab-signin"
         >
           Sign In
@@ -331,11 +351,7 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
           role="tab"
           aria-selected={isSignup}
           className={`auth-mode-pill${isSignup ? ' active' : ''}`}
-          onClick={() => {
-            setMode('signup');
-            setErr(null);
-            setInfo(null);
-          }}
+          onClick={() => switchMode('signup')}
           id="auth-tab-signup"
         >
           Create Account
@@ -357,20 +373,39 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
               placeholder="you@example.com"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailInvalid) setEmailInvalid(false);
+              }}
               autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
               required
+              aria-required="true"
+              aria-invalid={emailInvalid || undefined}
+              aria-describedby={err ? 'auth-form-status' : undefined}
               aria-label="Email address"
             />
           </div>
         </div>
 
         <div className="auth-field">
-          <label className="auth-field-label" htmlFor="auth-password">
-            Password
-          </label>
+          <div className="auth-field-head">
+            <label className="auth-field-label" htmlFor="auth-password">
+              Password
+            </label>
+            {!isSignup && (
+              <button
+                type="button"
+                className="auth-link-btn"
+                onClick={onReset}
+                disabled={busy}
+                aria-label="Forgot password"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
           <div className="auth-input-wrap">
             <span className="auth-input-icon" aria-hidden="true">
               <Lock size={16} />
@@ -381,9 +416,15 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
               placeholder={isSignup ? 'Create a strong password' : 'Enter your password'}
               type={showPw ? 'text' : 'password'}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (pwInvalid) setPwInvalid(false);
+              }}
               autoComplete={isSignup ? 'new-password' : 'current-password'}
               required
+              aria-required="true"
+              aria-invalid={pwInvalid || undefined}
+              aria-describedby={err ? 'auth-form-status' : undefined}
               aria-label="Password"
             />
             <button
@@ -391,6 +432,7 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
               className="auth-pw-toggle"
               onClick={() => setShowPw((v) => !v)}
               aria-label={showPw ? 'Hide password' : 'Show password'}
+              aria-pressed={showPw}
             >
               {showPw ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             </button>
@@ -417,32 +459,8 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
           )}
         </button>
 
-        <div className="auth-links-row">
-          <button
-            type="button"
-            className="auth-link-btn"
-            onClick={onReset}
-            disabled={busy}
-            aria-label="Forgot password"
-          >
-            Forgot password?
-          </button>
-          <button
-            type="button"
-            className="auth-link-btn primary"
-            onClick={() => {
-              setMode(isSignup ? 'signin' : 'signup');
-              setErr(null);
-              setInfo(null);
-            }}
-            disabled={busy}
-          >
-            {isSignup ? 'Sign in instead' : 'Create account'}
-          </button>
-        </div>
-
         {err && (
-          <div className="auth-msg auth-msg--error" role="alert">
+          <div id="auth-form-status" className="auth-msg auth-msg--error" role="alert">
             {err}
           </div>
         )}
@@ -469,6 +487,18 @@ function AuthForm({ redirectError }: { redirectError?: string | null }) {
           <GoogleSVG />
           Continue with Google
         </button>
+
+        <div className="auth-switch-row">
+          <span className="auth-switch-prompt">{isSignup ? 'Already have an account?' : 'New to M Decorator?'}</span>
+          <button
+            type="button"
+            className="auth-link-btn primary"
+            onClick={() => switchMode(isSignup ? 'signin' : 'signup')}
+            disabled={busy}
+          >
+            {isSignup ? 'Sign in instead' : 'Create account'}
+          </button>
+        </div>
       </form>
     </>
   );
@@ -537,38 +567,44 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return (
-      <div className="auth-split" aria-label="Sign in to M Decorator">
-        <AuthShowcasePanel />
-        <main className="auth-pane">
-          <div className="auth-card">
-            <div className="auth-brand">
-              <div className="auth-logo-wrap">
-                <img src={BRAND_LOGO_URL} alt="M Decorator logo" width={36} height={36} />
-              </div>
-              <div className="auth-brand-text">
-                <h1>M Decorator</h1>
-                <div className="auth-tagline">Event quotes, invoices &amp; packages</div>
-              </div>
+      <div className="auth-shell" aria-label="Sign in to M Decorator">
+        <header className="auth-masthead">
+          <div className="auth-masthead__brand">
+            <div className="auth-masthead__logo">
+              <img src={BRAND_LOGO_URL} alt="M Decorator logo" width={30} height={30} />
             </div>
-
-            <AuthForm redirectError={redirectError} />
-
-            {persistenceMode === 'memory' && (
-              <div className="auth-memory-warn" role="alert">
-                <AlertTriangle size={16} aria-hidden="true" />
-                <span>Your browser is blocking storage — sign-in will not persist. Try normal mode.</span>
-              </div>
-            )}
-            {redirecting && (
-              <div className="auth-redirect-note" aria-live="polite">
-                <span className="auth-redirect-spinner" />
-                Redirecting…
-              </div>
-            )}
-
-            <div className="auth-footer-hint">Secured with Firebase Auth · Private workspace</div>
+            <span className="auth-masthead__wordmark">M Decorator Studio</span>
           </div>
+          <div className="auth-masthead__meta">Chennai · Workspace</div>
+        </header>
+
+        <main className="auth-workspace">
+          <AuthShowcasePanel />
+
+          <section className="auth-pane" aria-label="Account access">
+            <div className="auth-card">
+              <AuthForm redirectError={redirectError} />
+
+              {persistenceMode === 'memory' && (
+                <div className="auth-memory-warn" role="alert">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  <span>Your browser is blocking storage — sign-in will not persist. Try normal mode.</span>
+                </div>
+              )}
+              {redirecting && (
+                <div className="auth-redirect-note" aria-live="polite">
+                  <span className="auth-redirect-spinner" />
+                  Redirecting…
+                </div>
+              )}
+            </div>
+          </section>
         </main>
+
+        <footer className="auth-page-foot">
+          <span>Quotes · Invoices · Payment Receipts</span>
+          <span>Secured with Firebase Auth · Private workspace</span>
+        </footer>
       </div>
     );
   }

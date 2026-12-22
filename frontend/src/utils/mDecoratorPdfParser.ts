@@ -26,6 +26,7 @@ export async function parseMDecoratorPdf(file: File): Promise<ParsedMDecoratorPd
 
   const buffer = await file.arrayBuffer();
   return parseMDecoratorPdfBuffer(buffer, file.name, (data) =>
-    pdfjsLib.getDocument({ data }).promise as unknown as Promise<PdfDocumentLike>
+    // Disable WebAssembly in PDF.js so text/metadata parsing works cleanly under strict CSP without 'wasm-unsafe-eval'.
+    pdfjsLib.getDocument({ data, useWasm: false }).promise as unknown as Promise<PdfDocumentLike>
   );
 }

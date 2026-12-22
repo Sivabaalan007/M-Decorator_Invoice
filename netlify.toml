@@ -16,3 +16,27 @@
 SECRETS_SCAN_ENABLED = "false"
 
 ## Note: This site only builds the frontend. API calls should use VITE_API_BASE to point to the separate backend site.
+
+# Security headers for all frontend routes:
+# - Issue #1 (hdr.csp): Enforce Content-Security-Policy
+# - Issue #2 (hdr.frame): Clickjacking protection via X-Frame-Options + CSP frame-ancestors
+# - Issue #3 (hdr.xcto): Prevent MIME-type sniffing via X-Content-Type-Options
+# - Issue #4 (hdr.referrer): Limit cross-origin referrer leakage via Referrer-Policy
+# - Issue #5 (hdr.permissions): Restrict unused hardware/sensor/payment APIs via Permissions-Policy
+# - Info (COOP/CORP): Harden opener/resource isolation while preserving Firebase signInWithPopup
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://apis.google.com https://mdecorator-95873.firebaseapp.com https://www.googletagmanager.com https://www.google.com https://www.gstatic.com https://ssl.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://lh1.googleusercontent.com https://lh2.googleusercontent.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com https://www.google-analytics.com https://www.googletagmanager.com https://www.gstatic.com https://ssl.gstatic.com; connect-src 'self' https://mdecoratorapi.netlify.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebase.googleapis.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com https://mdecorator-95873.firebaseapp.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://www.googletagmanager.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' https://mdecorator-95873.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), gyroscope=(), magnetometer=(), accelerometer=(), display-capture=()"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Cross-Origin-Resource-Policy = "same-origin"
+
+# Ensure the PWA web manifest is served with the standard MIME type when nosniff is active
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=UTF-8"

@@ -219,7 +219,7 @@ export default function PackagesBuilder({
       items: chosen.map((c) => ({
         name: c.name,
         subtitle: c.subtitle,
-        quantityText: c.quantityText || '1',
+        quantityText: c.quantityText ?? '',
       })),
     };
 
@@ -247,7 +247,7 @@ export default function PackagesBuilder({
         kind: 'single',
         name: it.name,
         subtitle: it.subtitle,
-        quantityText: it.quantityText || '1',
+        quantityText: it.quantityText ?? '',
         amount: 0,
       }));
       const next = [...entries];
@@ -271,7 +271,7 @@ export default function PackagesBuilder({
         kind: 'single',
         name: pulled.name,
         subtitle: pulled.subtitle,
-        quantityText: pulled.quantityText || '1',
+        quantityText: pulled.quantityText ?? '',
         amount: 0,
       };
       const next = [...entries];
@@ -304,7 +304,7 @@ export default function PackagesBuilder({
         kind: 'single',
         name: it.name,
         subtitle: it.subtitle,
-        quantityText: it.quantityText || '1',
+        quantityText: it.quantityText ?? '',
         amount: Number(it.amount) || 0,
       }));
 
@@ -640,7 +640,6 @@ export default function PackagesBuilder({
                                       list.map((x) => (x.id === entry.id ? { ...x, quantityText: e.target.value } : x))
                                     )
                                   }
-                                  placeholder="1"
                                   aria-label="Quantity"
                                 />
                               </div>
@@ -809,7 +808,6 @@ export default function PackagesBuilder({
                                         onChange={(e) =>
                                           updateBundleItem(set.id, entry.id, bIdx, { quantityText: e.target.value })
                                         }
-                                        placeholder="1"
                                         aria-label="Bundle item quantity"
                                       />
                                     </div>

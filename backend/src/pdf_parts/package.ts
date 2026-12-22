@@ -220,7 +220,7 @@ function deriveSetsFromInvoice(invoice: Invoice): PackageSet[] {
         entries: [],
       });
     }
-    const qty = item.quantity === null || item.quantity === '' || item.quantity === undefined ? '1' : String(item.quantity);
+    const qty = item.quantity === null || item.quantity === '' || item.quantity === undefined ? '' : String(item.quantity);
     const amt =
       item.amount !== undefined && item.amount !== null && item.amount !== ''
         ? Number(item.amount)
@@ -507,6 +507,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
   } else {
     // Elevated Set Cards
     const cardPadX = 12;
+    const innerX = marginX + cardPadX;
     const innerW = contentW - cardPadX * 2;
     const qtyColW = 60;
     const rightColWidth = 98;
@@ -532,12 +533,21 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
       return Math.max(14.2, titleH + subH + 4.5);
     };
 
+    const drawQtyCell = (rawQty: string | undefined, fontSize: number, qy: number) => {
+      const qtyStr = rawQty?.trim() || '';
+      if (!qtyStr) return;
+      doc.font(inter.fontRegular).fontSize(fontSize).fillColor(palette.muted).text(qtyStr, innerX + serviceColW, qy, {
+        width: qtyColW,
+        align: 'center',
+      });
+    };
+
     sets.forEach((set, sIdx) => {
       const rawEntries = normalizeSetEntries(set);
       const entries: PackageEntry[] =
         rawEntries.length > 0
           ? rawEntries
-          : [{ id: `${set.id}-empty`, kind: 'single', name: '-', quantityText: '1', amount: 0 }];
+          : [{ id: `${set.id}-empty`, kind: 'single', name: '-', quantityText: '', amount: 0 }];
       const hasSingle = entries.some((e) => e.kind === 'single');
       const hasCombined = entries.some((e) => e.kind === 'combined');
       const headerMode: 'itemized' | 'combined' | 'mixed' =
@@ -612,8 +622,6 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
         doc.restore();
       };
 
-      const innerX = marginX + cardPadX;
-
       if (y + fullSetH <= bottomLimit) {
         // Draw full single elevated card container first, then render crisp content inside it!
         drawElevatedCard(doc, marginX, y, contentW, fullSetH, 10, palette.cardBg, palette.cardBorder);
@@ -642,14 +650,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
                 .fillColor(palette.muted)
                 .text(subStr, innerX + 8, textY + titleH + 1, { width: serviceColW - 14 });
             }
-            doc
-              .font(inter.fontRegular)
-              .fontSize(8.2)
-              .fillColor(palette.muted)
-              .text(entry.quantityText?.trim() || '1', innerX + serviceColW, cy + (rowH - 9) / 2, {
-                width: qtyColW,
-                align: 'center',
-              });
+            drawQtyCell(entry.quantityText, 8.2, cy + (rowH - 9) / 2);
             doc
               .font(inter.fontSemiBold)
               .fontSize(8.4)
@@ -662,7 +663,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
             cy += rowH;
           } else {
             const bundleItems =
-              entry.items && entry.items.length > 0 ? entry.items : [{ name: entry.label || 'Package', quantityText: '1' }];
+              entry.items && entry.items.length > 0 ? entry.items : [{ name: entry.label || 'Package', quantityText: '' }];
             const bundleStartY = cy + 2;
             const bundleRowsH = bundleItems.reduce((s, it) => s + measureBundleRow(it), 0);
             const pkgX = innerX + serviceColW + qtyColW;
@@ -722,14 +723,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
                   .fillColor(palette.muted)
                   .text(subStr, innerX + 16, textY + titleH + 1, { width: serviceColW - 20 });
               }
-              doc
-                .font(inter.fontRegular)
-                .fontSize(8)
-                .fillColor(palette.muted)
-                .text(item.quantityText?.trim() || '1', innerX + serviceColW, rY + (rowH - 8.5) / 2, {
-                  width: qtyColW,
-                  align: 'center',
-                });
+              drawQtyCell(item.quantityText, 8, rY + (rowH - 8.5) / 2);
               doc.restore();
               rY += rowH;
             });
@@ -779,10 +773,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
             doc.font(inter.fontSemiBold).fontSize(8.3).fillColor(palette.ink).text(entry.name || '-', innerX + 8, y + 4, {
               width: serviceColW - 14,
             });
-            doc.font(inter.fontRegular).fontSize(8.2).fillColor(palette.muted).text(entry.quantityText || '1', innerX + serviceColW, y + 4, {
-              width: qtyColW,
-              align: 'center',
-            });
+            drawQtyCell(entry.quantityText, 8.2, y + 4);
             doc.font(inter.fontSemiBold).fontSize(8.4).fillColor(palette.ink).text(
               formatAmount(Number(entry.amount) || 0, useRupeeGlyph, true),
               innerX + serviceColW + qtyColW,
@@ -792,7 +783,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
             doc.restore();
             y += rowH + 2;
           } else {
-            const bundleItems = entry.items?.length ? entry.items : [{ name: entry.label || 'Package', quantityText: '1' }];
+            const bundleItems = entry.items?.length ? entry.items : [{ name: entry.label || 'Package', quantityText: '' }];
             bundleItems.forEach((item, bIdx) => {
               const rowH = measureBundleRow(item) + 2;
               if (y + rowH > bottomLimit) {
@@ -806,10 +797,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
               doc.font(inter.fontRegular).fontSize(8).fillColor(palette.ink).text(item.name || '-', innerX + 14, y + 3, {
                 width: serviceColW - 18,
               });
-              doc.font(inter.fontRegular).fontSize(8).fillColor(palette.muted).text(item.quantityText || '1', innerX + serviceColW, y + 3, {
-                width: qtyColW,
-                align: 'center',
-              });
+              drawQtyCell(item.quantityText, 8, y + 3);
               if (bIdx === 0) {
                 doc.font(inter.fontBold).fontSize(8.4).fillColor(palette.accentDark).text(
                   formatAmount(Number(entry.amount) || 0, useRupeeGlyph, true),
