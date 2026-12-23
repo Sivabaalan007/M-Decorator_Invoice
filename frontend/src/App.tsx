@@ -50,6 +50,8 @@ const DecoratorTemplateAccordion = lazy(() => import('./components/DecoratorTemp
 const PackagesBuilder = lazy(() => import('./components/PackagesBuilder'));
 import { API_BASE, VENDOR } from './config';
 import { computePackageSetSubtotal, createElitePresetSets, normalizeSetEntries } from './data/packagePresets';
+import type { HistoryLoadMode } from './components/HistoryRecordDetails';
+import { getRecordValue, type HistoryRecord } from './utils/historyUtils';
 import { useDraftAutosave } from './hooks/useDraftAutosave';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { applyServiceWorkerUpdate } from './pwa/registerSW';
@@ -361,13 +363,23 @@ export default function App() {
     watchedPayment?.amount,
   ]);
 
-  // Reuse / Duplicate a saved document from History directly into the editor
-  const handleReuseFromHistory = useCallback(
-    (record: any) => {
-      const nextType: DocType = record.docType || 'quote';
-      const freshNumber = generateInvoiceNumber();
+  // Load a saved document from History (reuse, edit in-place, or convert to invoice/receipt)
+  const handleLoadFromHistory = useCallback(
+    (record: HistoryRecord, mode: HistoryLoadMode = 'reuse') => {
+      const nextType: DocType =
+        mode === 'convert-invoice'
+          ? 'invoice'
+          : mode === 'convert-receipt'
+            ? 'receipt'
+            : record.docType || 'quote';
+      const isEdit = mode === 'edit';
+      const targetNumber =
+        isEdit && record.invoiceNumber ? String(record.invoiceNumber) : generateInvoiceNumber();
+      const targetDate =
+        isEdit && record.invoiceDate ? String(record.invoiceDate) : toLocalISODate();
       const restoredTimeline = Array.isArray(record.timeline) ? record.timeline : [];
       const restoredTerms = typeof record.terms === 'string' ? record.terms : '';
+      const restoredNotes = typeof record.notes === 'string' ? record.notes : '';
 
       if (record.isPackageDoc) {
         const tier: PackageTier = record.packageTier === 'premium' ? 'premium' : 'elite';
@@ -376,7 +388,11 @@ export default function App() {
         setPkgOutputDocType(nextType);
         setPkgTier(tier);
         setPkgBadge(record.packageBadge || (tier === 'elite' ? 'ELITE PACKAGE' : 'PREMIUM PACKAGE'));
-        setPkgSets(Array.isArray(record.packageSets) && record.packageSets.length > 0 ? record.packageSets : createElitePresetSets());
+        setPkgSets(
+          Array.isArray(record.packageSets) && record.packageSets.length > 0
+            ? record.packageSets
+            : createElitePresetSets()
+        );
         setPkgTaxRate(Number(record.taxRate) || 0);
         setPkgUseCustomTotal(Boolean(record.useCustomTotal));
         setPkgCustomTotal(record.customTotal);
@@ -385,11 +401,30 @@ export default function App() {
         setActiveTab(nextType);
       }
 
+      const nextPayment =
+        mode === 'convert-receipt'
+          ? {
+              amount: getRecordValue(record),
+              date: toLocalISODate(),
+              method: 'Online',
+              type: 'Advance' as const,
+              reference: record.invoiceNumber || '',
+            }
+          : record.payment
+            ? {
+                amount: Number(record.payment.amount) || 0,
+                date: isEdit && record.payment.date ? String(record.payment.date) : toLocalISODate(),
+                method: record.payment.method || 'Online',
+                type: record.payment.type || 'Advance',
+                reference: record.payment.reference || '',
+              }
+            : undefined;
+
       reset({
         ...defaultValues,
-        invoiceNumber: freshNumber,
-        invoiceDate: toLocalISODate(),
-        dueDate: record.dueDate || '',
+        invoiceNumber: targetNumber,
+        invoiceDate: targetDate,
+        dueDate: isEdit || mode === 'reuse' ? record.dueDate || '' : '',
         docType: nextType,
         designStyle:
           record.designStyle && record.designStyle !== 'elitePackage' && record.designStyle !== 'premiumPackage'
@@ -406,7 +441,7 @@ export default function App() {
         },
         items:
           !record.isPackageDoc && Array.isArray(record.items) && record.items.length > 0
-            ? record.items.map((it: any) => ({
+            ? record.items.map((it) => ({
                 description: it.description || '',
                 quantity: it.quantity ?? 1,
                 unitPrice: it.unitPrice ?? 0,
@@ -417,23 +452,26 @@ export default function App() {
         taxRate: Number(record.taxRate) || 0,
         useCustomTotal: Boolean(record.useCustomTotal),
         customTotal: record.customTotal,
-        payment: record.payment
-          ? {
-              amount: Number(record.payment.amount) || 0,
-              date: toLocalISODate(),
-              method: record.payment.method || 'Online',
-              type: record.payment.type || 'Advance',
-              reference: record.payment.reference || '',
-            }
-          : undefined,
+        payment: nextPayment,
         timeline: restoredTimeline,
         terms: restoredTerms,
+        notes: restoredNotes,
       });
 
       setTimelineOpen(restoredTimeline.length > 0);
       setTermsOpen(restoredTerms.trim() !== '');
       setView('form');
-      showSnack(`Loaded "${record.client?.name || record.invoiceNumber}" as a new draft.`, 'info');
+
+      const label = record.client?.name || record.invoiceNumber || 'document';
+      if (mode === 'edit') {
+        showSnack(`Editing "${record.invoiceNumber}" — generating PDF will update this record.`, 'info');
+      } else if (mode === 'convert-invoice') {
+        showSnack(`Converted "${label}" into a new invoice draft.`, 'info');
+      } else if (mode === 'convert-receipt') {
+        showSnack(`Prepared a new payment receipt from "${label}".`, 'info');
+      } else {
+        showSnack(`Loaded "${label}" as a new draft.`, 'info');
+      }
     },
     [reset, showSnack]
   );
@@ -848,7 +886,7 @@ export default function App() {
           <Suspense fallback={<div className="history-state">Loading history…</div>}>
             <InvoiceHistory
               showSnack={showSnack}
-              onReuseDocument={handleReuseFromHistory}
+              onLoadDocument={handleLoadFromHistory}
               onStartNew={() => setView('form')}
             />
           </Suspense>

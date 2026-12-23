@@ -15,6 +15,8 @@ import {
   validateInvoicePayload,
   saveInvoiceToFirestore,
   listInvoicesForUser,
+  deleteInvoiceForUser,
+  migrateLegacyInvoicesForUser,
   renderPdfToBuffer,
 } from './firebaseAdmin.js';
 import { buildSwaggerDefinition } from './swagger.js';
@@ -97,7 +99,12 @@ app.get('/api/invoices', verifyBearerToken, async (req: AuthenticatedRequest, re
     if (!user) {
       return res.json([]);
     }
-    const invoices = await listInvoicesForUser(user.uid);
+    const invoices = await listInvoicesForUser(
+      user.uid,
+      500,
+      user.email || null,
+      Boolean(user.email_verified)
+    );
     return res.json(invoices);
   } catch (err) {
     console.error('Failed to list invoices:', (err as Error).message);
@@ -105,7 +112,31 @@ app.get('/api/invoices', verifyBearerToken, async (req: AuthenticatedRequest, re
   }
 });
 
+async function handleMigrateInvoices(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required to organize database.' });
+    }
+    const result = await migrateLegacyInvoicesForUser(
+      user.uid,
+      user.email || user.name || 'Anonymous',
+      user.email || null,
+      Boolean(user.email_verified)
+    );
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('Failed to migrate legacy invoices:', (err as Error).message);
+    return next(err);
+  }
+}
+
+app.post('/api/invoices/migrate', verifyBearerToken, handleMigrateInvoices);
+
 app.post('/api/invoices', verifyBearerToken, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  if (req.query.action === 'migrate') {
+    return handleMigrateInvoices(req, res, next);
+  }
   try {
     let invoice: Invoice;
     try {
@@ -126,13 +157,54 @@ app.post('/api/invoices', verifyBearerToken, async (req: AuthenticatedRequest, r
       return res.status(401).json({ error: 'Authentication required to save invoices.' });
     }
 
-    const docId = await saveInvoiceToFirestore(user.uid, user.email || user.name || 'Anonymous', invoice);
+    const docId = await saveInvoiceToFirestore(
+      user.uid,
+      user.email || user.name || 'Anonymous',
+      invoice,
+      user.email || null,
+      user.name || null
+    );
     return res.json({ ok: true, id: docId, invoiceNumber: invoice.invoiceNumber });
   } catch (err) {
     console.error('Failed to save invoice:', (err as Error).message);
     return next(err);
   }
 });
+
+async function handleDeleteInvoice(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required to delete invoices.' });
+    }
+
+    const rawId = req.params.id ?? req.query.id ?? (req.body as { id?: unknown } | undefined)?.id;
+    const docId = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!docId || docId.includes('/')) {
+      return res.status(400).json({ error: 'Valid document id is required.' });
+    }
+
+    const outcome = await deleteInvoiceForUser(
+      user.uid,
+      docId,
+      user.email || null,
+      Boolean(user.email_verified)
+    );
+    if (outcome.forbidden) {
+      return res.status(403).json({ error: 'You do not have permission to delete this document.' });
+    }
+    if (!outcome.deleted) {
+      return res.status(404).json({ error: 'Document not found.' });
+    }
+    return res.json({ ok: true, id: docId });
+  } catch (err) {
+    console.error('Failed to delete invoice:', (err as Error).message);
+    return next(err);
+  }
+}
+
+app.delete('/api/invoices/:id', verifyBearerToken, handleDeleteInvoice);
+app.delete('/api/invoices', verifyBearerToken, handleDeleteInvoice);
 
 app.post('/api/generate-pdf', verifyBearerToken, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
@@ -154,7 +226,13 @@ app.post('/api/generate-pdf', verifyBearerToken, async (req: AuthenticatedReques
     const user = req.user;
     if (user && !skipSave) {
       // Save asynchronously so PDF generation is never delayed, while logging unexpected failures.
-      void saveInvoiceToFirestore(user.uid, user.email || user.name || 'Anonymous', invoice).catch((dbErr) => {
+      void saveInvoiceToFirestore(
+        user.uid,
+        user.email || user.name || 'Anonymous',
+        invoice,
+        user.email || null,
+        user.name || null
+      ).catch((dbErr) => {
         console.error('Background Firestore invoice save failed:', (dbErr as Error).message);
       });
     }

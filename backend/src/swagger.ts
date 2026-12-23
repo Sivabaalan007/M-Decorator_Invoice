@@ -241,6 +241,40 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
             500: { description: 'Server error' },
           },
         },
+        delete: {
+          tags: ['Invoices'],
+          summary: 'Delete a saved invoice from Firestore',
+          security: [{ bearerAuth: [] as string[] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'query',
+              required: true,
+              schema: { type: 'string' },
+              description: 'Firestore document id to delete',
+            },
+          ],
+          responses: {
+            200: { description: 'Document deleted' },
+            400: { description: 'Invalid document id' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Document not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/api/invoices/migrate': {
+        post: {
+          tags: ['Invoices'],
+          summary: 'Organize legacy flat invoices into categorized account folders with readable IDs',
+          security: [{ bearerAuth: [] as string[] }],
+          responses: {
+            200: { description: 'Migration summary (accountDocId, migratedCount, skippedCount)' },
+            401: { description: 'Unauthorized' },
+            500: { description: 'Server error' },
+          },
+        },
       },
       '/api/generate-pdf': {
         post: {

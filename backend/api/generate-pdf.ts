@@ -65,7 +65,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const user = authResult.user;
     if (user && !skipSave) {
       try {
-        await saveInvoiceToFirestore(user.uid, user.email || user.name || 'Anonymous', invoice);
+        await saveInvoiceToFirestore(
+          user.uid,
+          user.email || user.name || 'Anonymous',
+          invoice,
+          user.email || null,
+          user.name || null
+        );
       } catch (dbErr) {
         console.error('Vercel Firestore save failed:', (dbErr as Error).message);
       }

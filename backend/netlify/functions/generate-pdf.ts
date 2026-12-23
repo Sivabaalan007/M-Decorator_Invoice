@@ -82,7 +82,13 @@ export const handler = async (event: NetlifyEvent) => {
     const user = authResult.user;
     if (user && !skipSave) {
       try {
-        await saveInvoiceToFirestore(user.uid, user.email || user.name || 'Anonymous', invoice);
+        await saveInvoiceToFirestore(
+          user.uid,
+          user.email || user.name || 'Anonymous',
+          invoice,
+          user.email || null,
+          user.name || null
+        );
       } catch (dbErr) {
         console.error('Netlify Firestore save failed:', (dbErr as Error).message);
       }

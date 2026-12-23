@@ -3,14 +3,23 @@ import { initializeApp, cert, getApps, type App, type ServiceAccount } from 'fir
 import { getAuth as getAdminAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import type { Response } from 'express';
-import type { Invoice } from '@m-decorator/shared';
+import { EVENT_META, type Invoice } from '@m-decorator/shared';
 import { generateInvoicePdf } from './pdf.js';
 import { generateInvoicePdfModern } from './pdf_modern.js';
 import { generateInvoicePdfPremium } from './pdf_premium.js';
 import { generatePackagePdf } from './pdf_parts/package.js';
-import { isPremiumThemeId } from './pdf_parts/premium/theme.js';
+import { PREMIUM_THEMES, isPremiumThemeId } from './pdf_parts/premium/theme.js';
 
 let cachedApp: App | undefined;
+const accountIdCache = new Map<string, string>();
+
+export type DocumentCategoryCollection = 'quotes' | 'invoices' | 'receipts' | 'packages';
+export const DOCUMENT_CATEGORIES: readonly DocumentCategoryCollection[] = [
+  'quotes',
+  'invoices',
+  'receipts',
+  'packages',
+];
 
 /**
  * Initialize Firebase Admin once from FIREBASE_SERVICE_ACCOUNT_JSON or
@@ -119,7 +128,7 @@ export function sanitizeFilename(name: string): string {
 }
 
 /**
- * Build a safe Firestore document ID scoped to user + docType + sanitized invoiceNumber.
+ * Build a legacy flat Firestore document ID scoped to user + docType + sanitized invoiceNumber.
  */
 export function invoiceDocId(uid: string, invoice: Invoice): string {
   const safeUid = uid.replace(/[^A-Za-z0-9_-]/g, '_');
@@ -128,18 +137,291 @@ export function invoiceDocId(uid: string, invoice: Invoice): string {
   return `${safeUid}_${safeType}_${safeNum}`;
 }
 
+export function getCategoryCollection(invoice: Partial<Invoice>): DocumentCategoryCollection {
+  if (
+    invoice.isPackageDoc ||
+    invoice.designStyle === 'elitePackage' ||
+    invoice.designStyle === 'premiumPackage'
+  ) {
+    return 'packages';
+  }
+  if (invoice.docType === 'quote') return 'quotes';
+  if (invoice.docType === 'receipt') return 'receipts';
+  return 'invoices';
+}
+
+function slugifySegment(raw: unknown, maxLen: number, fallback: string): string {
+  const slug = String(raw ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLen)
+    .replace(/-+$/g, '');
+  return slug || fallback;
+}
+
+export function buildReadableDocId(invoice: Partial<Invoice>): string {
+  const dateMatch = /^(\d{4}-\d{2}-\d{2})/.exec(String(invoice.invoiceDate || invoice.payment?.date || ''));
+  const datePart = dateMatch ? dateMatch[1] : new Date().toISOString().slice(0, 10);
+  const numberPart =
+    sanitizeInvoiceNumber(invoice.invoiceNumber)
+      .replace(/[^A-Za-z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'DOC';
+  const clientSlug = slugifySegment(invoice.client?.name, 32, 'unnamed');
+  const categoryCol = getCategoryCollection(invoice);
+
+  if (categoryCol === 'packages') {
+    const tier =
+      invoice.packageTier === 'premium' || invoice.designStyle === 'premiumPackage' ? 'premium' : 'elite';
+    const docType =
+      invoice.docType === 'invoice' || invoice.docType === 'receipt' ? invoice.docType : 'quote';
+    return `${datePart}__${tier}-${docType}__${numberPart}__${clientSlug}`;
+  }
+  return `${datePart}__${numberPart}__${clientSlug}`;
+}
+
+function resolveThemeLabel(invoice: Partial<Invoice>): string {
+  if (invoice.isPackageDoc || invoice.designStyle === 'elitePackage' || invoice.designStyle === 'premiumPackage') {
+    return invoice.packageTier === 'premium' || invoice.designStyle === 'premiumPackage'
+      ? 'Premium Package'
+      : 'Elite Package';
+  }
+  if (invoice.designStyle === 'modern') return 'Modern';
+  if (invoice.designStyle === 'legacy' || !invoice.designStyle) return 'Legacy Rose';
+  if (isPremiumThemeId(invoice.designStyle)) {
+    return PREMIUM_THEMES[invoice.designStyle].label;
+  }
+  return String(invoice.designStyle);
+}
+
+function computeEffectiveAmount(invoice: Partial<Invoice>): number {
+  if (invoice.docType === 'receipt') {
+    return Number(invoice.payment?.amount) || 0;
+  }
+  if (invoice.useCustomTotal && typeof invoice.customTotal === 'number' && Number.isFinite(invoice.customTotal)) {
+    return invoice.customTotal;
+  }
+  if (typeof invoice.totalAmount === 'number' && Number.isFinite(invoice.totalAmount)) {
+    return invoice.totalAmount;
+  }
+  const sub = Array.isArray(invoice.items)
+    ? invoice.items.reduce((s, it) => s + (Number(it?.quantity) || 0) * (Number(it?.unitPrice) || 0), 0)
+    : 0;
+  const tax = sub * (Number(invoice.taxRate) || 0);
+  return sub + tax;
+}
+
+export function buildSearchMetadata(invoice: Partial<Invoice>): Record<string, unknown> {
+  const categoryCol = getCategoryCollection(invoice);
+  const category =
+    categoryCol === 'packages'
+      ? 'package'
+      : categoryCol === 'quotes'
+        ? 'quote'
+        : categoryCol === 'receipts'
+          ? 'receipt'
+          : 'invoice';
+
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(invoice.invoiceDate || invoice.payment?.date || ''));
+  const year = dateMatch ? Number(dateMatch[1]) : null;
+  const yearMonth = dateMatch ? `${dateMatch[1]}-${dateMatch[2]}` : '';
+
+  const rawName = String(invoice.client?.name || '').trim();
+  const clientName = rawName
+    ? invoice.client?.title
+      ? `${invoice.client.title}. ${rawName}`
+      : rawName
+    : 'Unnamed Client';
+  const clientNameLower = rawName.toLowerCase();
+  const clientPhone = String(invoice.client?.phone || '').trim();
+  const eventLabel = invoice.eventType ? EVENT_META[invoice.eventType]?.label || String(invoice.eventType) : '';
+  const themeLabel = resolveThemeLabel(invoice);
+  const effectiveAmount = computeEffectiveAmount(invoice);
+  const itemCount = Array.isArray(invoice.items) ? invoice.items.length : 0;
+
+  const keywords = new Set<string>();
+  const addTokens = (val: unknown) => {
+    const str = String(val ?? '')
+      .toLowerCase()
+      .trim();
+    if (!str) return;
+    if (str.length <= 48) keywords.add(str);
+    for (const part of str.split(/[\s,./_-]+/)) {
+      if (part.length >= 2 && keywords.size < 45) {
+        keywords.add(part);
+      }
+    }
+  };
+
+  addTokens(invoice.invoiceNumber);
+  addTokens(clientNameLower);
+  addTokens(clientPhone);
+  const digitsOnly = clientPhone.replace(/\D+/g, '');
+  if (digitsOnly.length >= 4) {
+    keywords.add(digitsOnly);
+    keywords.add(digitsOnly.slice(-4));
+  }
+  addTokens(invoice.client?.email);
+  addTokens(invoice.client?.address);
+  addTokens(invoice.docType || 'invoice');
+  if (invoice.isPackageDoc) {
+    keywords.add('package');
+    keywords.add(invoice.packageTier === 'premium' ? 'premium' : 'elite');
+  }
+  if (year) keywords.add(String(year));
+  if (yearMonth) keywords.add(yearMonth);
+  addTokens(eventLabel);
+  addTokens(themeLabel);
+  addTokens(invoice.payment?.method);
+  addTokens(invoice.payment?.type);
+  addTokens(invoice.payment?.reference);
+
+  if (Array.isArray(invoice.packageSets)) {
+    for (const s of invoice.packageSets.slice(0, 8)) {
+      addTokens(s.title);
+    }
+  }
+  if (Array.isArray(invoice.items)) {
+    for (const it of invoice.items.slice(0, 10)) {
+      addTokens(it?.description);
+    }
+  }
+
+  return {
+    category,
+    year,
+    yearMonth,
+    clientName,
+    clientNameLower,
+    clientPhone,
+    eventLabel,
+    themeLabel,
+    effectiveAmount,
+    itemCount,
+    searchKeywords: Array.from(keywords).slice(0, 45),
+  };
+}
+
 /**
- * Remove server-managed and request-control fields before persisting to Firestore.
+ * Remove server-managed and computed index fields before persisting to Firestore.
  */
 export function sanitizeForFirestore(invoice: Invoice): Record<string, unknown> {
   const clone = { ...(invoice as unknown as Record<string, unknown>) };
-  delete clone.id;
-  delete clone.createdAt;
-  delete clone.updatedAt;
-  delete clone.userId;
-  delete clone.createdBy;
-  delete clone.skipSave;
+  const stripped = [
+    'id',
+    'createdAt',
+    'updatedAt',
+    'userId',
+    'createdBy',
+    'skipSave',
+    'isLegacyRecord',
+    'storageCategory',
+    'category',
+    'year',
+    'yearMonth',
+    'clientName',
+    'clientNameLower',
+    'clientPhone',
+    'eventLabel',
+    'themeLabel',
+    'effectiveAmount',
+    'itemCount',
+    'searchKeywords',
+  ];
+  for (const key of stripped) {
+    delete clone[key];
+  }
   return clone;
+}
+
+function stripInternalDbFields(data: Record<string, unknown>): Record<string, unknown> {
+  const clone = { ...data };
+  delete clone.searchKeywords;
+  delete clone.clientNameLower;
+  return clone;
+}
+
+function parseCompositeDocId(rawDocId: string):
+  | { kind: 'organized'; category: DocumentCategoryCollection; docId: string }
+  | { kind: 'legacy'; docId: string }
+  | null {
+  const trimmed = String(rawDocId || '').trim();
+  if (!trimmed || trimmed.includes('/')) return null;
+
+  const colonIdx = trimmed.indexOf(':');
+  if (colonIdx > 0) {
+    const prefix = trimmed.slice(0, colonIdx);
+    const docId = trimmed.slice(colonIdx + 1).trim();
+    if (!docId || docId.includes('/')) return null;
+    if ((DOCUMENT_CATEGORIES as readonly string[]).includes(prefix)) {
+      return { kind: 'organized', category: prefix as DocumentCategoryCollection, docId };
+    }
+    if (prefix === 'legacy') {
+      return { kind: 'legacy', docId };
+    }
+  }
+  return { kind: 'legacy', docId: trimmed };
+}
+
+async function findExistingAccountDocId(uid: string): Promise<string | null> {
+  const cached = accountIdCache.get(uid);
+  if (cached) return cached;
+
+  const db = getFirestore();
+  const snap = await db.collection('accounts').where('uid', '==', uid).limit(1).get();
+  if (snap.empty) return null;
+
+  const docId = snap.docs[0].id;
+  accountIdCache.set(uid, docId);
+  return docId;
+}
+
+export async function resolveAccountDocId(
+  uid: string,
+  email?: string | null,
+  displayName?: string | null
+): Promise<string> {
+  const existing = await findExistingAccountDocId(uid);
+  const db = getFirestore();
+
+  if (existing) {
+    const patch: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
+    if (email) patch.email = email;
+    if (displayName) patch.displayName = displayName;
+    void db.collection('accounts').doc(existing).set(patch, { merge: true }).catch(() => {});
+    return existing;
+  }
+
+  const baseSlug = email
+    ? slugifySegment(email, 48, `account-${uid.slice(0, 8)}`)
+    : displayName
+      ? `${slugifySegment(displayName, 32, 'user')}-${uid.slice(0, 6)}`
+      : `account-${uid.slice(0, 10)}`;
+
+  let candidate = baseSlug;
+  const candidateRef = db.collection('accounts').doc(candidate);
+  const candidateSnap = await candidateRef.get();
+  if (candidateSnap.exists && candidateSnap.data()?.uid !== uid) {
+    candidate = `${baseSlug.slice(0, 40)}-${uid.slice(0, 6)}`;
+  }
+
+  await db
+    .collection('accounts')
+    .doc(candidate)
+    .set(
+      {
+        uid,
+        email: email || null,
+        displayName: displayName || null,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+  accountIdCache.set(uid, candidate);
+  return candidate;
 }
 
 export function parseInvoiceBody(body: unknown): { invoice: Invoice; skipSave: boolean } {
@@ -179,46 +461,285 @@ export function validateInvoicePayload(invoice: Invoice): string | null {
 export async function saveInvoiceToFirestore(
   uid: string,
   createdBy: string,
-  invoice: Invoice
+  invoice: Invoice,
+  userEmail?: string | null,
+  userName?: string | null
 ): Promise<string> {
   initFirebaseAdmin();
   const db = getFirestore();
-  const docId = invoiceDocId(uid, invoice);
-  const docRef = db.collection('invoices').doc(docId);
+  const inferredEmail = userEmail ?? (createdBy.includes('@') ? createdBy : null);
+  const accountDocId = await resolveAccountDocId(uid, inferredEmail, userName);
+  const categoryCol = getCategoryCollection(invoice);
+  const colRef = db.collection('accounts').doc(accountDocId).collection(categoryCol);
+  const desiredDocId = buildReadableDocId(invoice);
   const cleanInvoice = sanitizeForFirestore(invoice);
+  const searchMeta = buildSearchMetadata(invoice);
+  const payload = { ...cleanInvoice, ...searchMeta };
+  const targetDocType = invoice.docType || 'invoice';
 
-  const docSnap = await docRef.get();
-  if (docSnap.exists) {
-    await docRef.update({ ...cleanInvoice, updatedAt: FieldValue.serverTimestamp() });
-  } else {
-    await docRef.set({
-      ...cleanInvoice,
-      userId: uid,
-      createdBy: createdBy || 'Anonymous',
-      createdAt: FieldValue.serverTimestamp(),
-    });
+  // Look up existing record in this category by invoiceNumber so edits update in place
+  // (or cleanly rename the readable doc ID if client name / date changed).
+  const existingQuery = await colRef.where('invoiceNumber', '==', invoice.invoiceNumber).limit(5).get();
+  const matchingExisting = existingQuery.docs.find(
+    (d) => String(d.data().docType || 'invoice') === targetDocType
+  );
+
+  if (matchingExisting) {
+    if (matchingExisting.id === desiredDocId) {
+      await matchingExisting.ref.update({
+        ...payload,
+        userId: uid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else {
+      const prevData = matchingExisting.data();
+      await colRef.doc(desiredDocId).set({
+        ...payload,
+        userId: uid,
+        createdBy: prevData.createdBy || createdBy || 'Anonymous',
+        createdAt: prevData.createdAt || FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      await matchingExisting.ref.delete();
+    }
+    return `${categoryCol}:${desiredDocId}`;
   }
-  return docId;
+
+  // If promoting an older flat-collection record via Edit, preserve its original timestamps and clean up old flat entry.
+  const legacyRef = db.collection('invoices').doc(invoiceDocId(uid, invoice));
+  const legacySnap = await legacyRef.get();
+  if (legacySnap.exists && legacySnap.data()?.userId === uid) {
+    const legacyData = legacySnap.data()!;
+    await colRef.doc(desiredDocId).set({
+      ...payload,
+      userId: uid,
+      createdBy: legacyData.createdBy || createdBy || 'Anonymous',
+      createdAt: legacyData.createdAt || FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    await legacyRef.delete();
+    return `${categoryCol}:${desiredDocId}`;
+  }
+
+  await colRef.doc(desiredDocId).set({
+    ...payload,
+    userId: uid,
+    createdBy: createdBy || 'Anonymous',
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  return `${categoryCol}:${desiredDocId}`;
 }
 
-export async function listInvoicesForUser(uid: string, maxRows = 200): Promise<Array<Record<string, unknown>>> {
+function serializeTimestamp(raw: unknown): string | null {
+  if (!raw) return null;
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'object') {
+    const obj = raw as { toDate?: () => Date; _seconds?: number; seconds?: number };
+    if (typeof obj.toDate === 'function') {
+      return obj.toDate().toISOString();
+    }
+    const secs = typeof obj._seconds === 'number' ? obj._seconds : obj.seconds;
+    if (typeof secs === 'number' && Number.isFinite(secs)) {
+      return new Date(secs * 1000).toISOString();
+    }
+  }
+  return null;
+}
+
+function isOwnedLegacyDoc(
+  data: Record<string, unknown> | undefined,
+  uid: string,
+  userEmail?: string | null,
+  emailVerified = false
+): boolean {
+  if (!data) return false;
+  if (data.userId === uid) return true;
+  if (!data.userId && emailVerified && userEmail && data.createdBy === userEmail) return true;
+  return false;
+}
+
+async function fetchOwnedLegacyDocs(
+  uid: string,
+  maxRows: number,
+  userEmail?: string | null,
+  emailVerified = false
+) {
+  const db = getFirestore();
+  const byUidSnap = await db.collection('invoices').where('userId', '==', uid).limit(maxRows).get();
+  const docsMap = new Map(byUidSnap.docs.map((d) => [d.id, d]));
+
+  if (emailVerified && userEmail) {
+    const byEmailSnap = await db
+      .collection('invoices')
+      .where('createdBy', '==', userEmail)
+      .limit(maxRows)
+      .get();
+    for (const d of byEmailSnap.docs) {
+      if (!docsMap.has(d.id) && isOwnedLegacyDoc(d.data(), uid, userEmail, emailVerified)) {
+        docsMap.set(d.id, d);
+      }
+    }
+  }
+
+  return Array.from(docsMap.values());
+}
+
+export async function listInvoicesForUser(
+  uid: string,
+  maxRows = 500,
+  userEmail?: string | null,
+  emailVerified = false
+): Promise<Array<Record<string, unknown>>> {
   initFirebaseAdmin();
   const db = getFirestore();
-  const snapshot = await db.collection('invoices').where('userId', '==', uid).limit(maxRows).get();
+  const results: Array<Record<string, unknown>> = [];
 
-  return snapshot.docs.map((doc) => {
-    const data = doc.data();
-    const createdAtObj = data.createdAt as { toDate?: () => Date } | string | undefined;
-    const createdAt =
-      createdAtObj && typeof createdAtObj === 'object' && typeof createdAtObj.toDate === 'function'
-        ? createdAtObj.toDate().toISOString()
-        : (createdAtObj ?? null);
-    return {
-      id: doc.id,
+  const accountDocId = await findExistingAccountDocId(uid);
+  if (accountDocId) {
+    const accountRef = db.collection('accounts').doc(accountDocId);
+    const categorySnaps = await Promise.all(
+      DOCUMENT_CATEGORIES.map((cat) => accountRef.collection(cat).limit(maxRows).get())
+    );
+    categorySnaps.forEach((snap, idx) => {
+      const cat = DOCUMENT_CATEGORIES[idx];
+      for (const doc of snap.docs) {
+        const cleanData = stripInternalDbFields(doc.data());
+        results.push({
+          ...cleanData,
+          id: `${cat}:${doc.id}`,
+          storageCategory: cat,
+          isLegacyRecord: false,
+          createdAt: serializeTimestamp(cleanData.createdAt),
+          updatedAt: serializeTimestamp(cleanData.updatedAt),
+        });
+      }
+    });
+  }
+
+  const legacyDocs = await fetchOwnedLegacyDocs(uid, maxRows, userEmail, emailVerified);
+  for (const doc of legacyDocs) {
+    const cleanData = stripInternalDbFields(doc.data());
+    results.push({
+      ...cleanData,
+      id: `legacy:${doc.id}`,
+      isLegacyRecord: true,
+      createdAt: serializeTimestamp(cleanData.createdAt),
+      updatedAt: serializeTimestamp(cleanData.updatedAt),
+    });
+  }
+
+  return results;
+}
+
+export async function deleteInvoiceForUser(
+  uid: string,
+  rawDocId: string,
+  userEmail?: string | null,
+  emailVerified = false
+): Promise<{ deleted: boolean; forbidden?: boolean }> {
+  const parsed = parseCompositeDocId(rawDocId);
+  if (!parsed) {
+    return { deleted: false };
+  }
+
+  initFirebaseAdmin();
+  const db = getFirestore();
+
+  if (parsed.kind === 'organized') {
+    const accountDocId = await findExistingAccountDocId(uid);
+    if (!accountDocId) return { deleted: false };
+    const docRef = db
+      .collection('accounts')
+      .doc(accountDocId)
+      .collection(parsed.category)
+      .doc(parsed.docId);
+    const snap = await docRef.get();
+    if (!snap.exists) return { deleted: false };
+    const data = snap.data();
+    if (!data || data.userId !== uid) {
+      return { deleted: false, forbidden: true };
+    }
+    await docRef.delete();
+    return { deleted: true };
+  }
+
+  const docRef = db.collection('invoices').doc(parsed.docId);
+  const snap = await docRef.get();
+  if (!snap.exists) {
+    return { deleted: false };
+  }
+
+  const data = snap.data();
+  if (!isOwnedLegacyDoc(data, uid, userEmail, emailVerified)) {
+    return { deleted: false, forbidden: true };
+  }
+
+  await docRef.delete();
+  return { deleted: true };
+}
+
+export async function migrateLegacyInvoicesForUser(
+  uid: string,
+  createdBy: string,
+  userEmail?: string | null,
+  emailVerified = false
+): Promise<{ accountDocId: string; migratedCount: number; skippedCount: number }> {
+  initFirebaseAdmin();
+  const db = getFirestore();
+  const accountDocId = await resolveAccountDocId(uid, userEmail, createdBy);
+  const legacyDocs = await fetchOwnedLegacyDocs(uid, 500, userEmail, emailVerified);
+
+  let migratedCount = 0;
+  let skippedCount = 0;
+
+  for (const legacyDoc of legacyDocs) {
+    const data = legacyDoc.data();
+    const createdIso = serializeTimestamp(data.createdAt);
+    const fallbackDate = createdIso ? createdIso.slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const normalizedInvoice = {
       ...data,
-      createdAt,
-    };
-  });
+      invoiceNumber: sanitizeInvoiceNumber(data.invoiceNumber || legacyDoc.id),
+      invoiceDate: String(data.invoiceDate || fallbackDate),
+      docType: (data.docType as Invoice['docType']) || 'invoice',
+      company: (data.company as Invoice['company']) || { name: 'M DECORATER' },
+      client: (data.client as Invoice['client']) || {},
+      items: Array.isArray(data.items) ? data.items : [],
+    } as Invoice;
+
+    const categoryCol = getCategoryCollection(normalizedInvoice);
+    const colRef = db.collection('accounts').doc(accountDocId).collection(categoryCol);
+    const desiredDocId = buildReadableDocId(normalizedInvoice);
+    const targetDocType = normalizedInvoice.docType || 'invoice';
+
+    const existingQuery = await colRef
+      .where('invoiceNumber', '==', normalizedInvoice.invoiceNumber)
+      .limit(5)
+      .get();
+    const alreadyExists = existingQuery.docs.some(
+      (d) => String(d.data().docType || 'invoice') === targetDocType
+    );
+
+    if (alreadyExists) {
+      await legacyDoc.ref.delete();
+      skippedCount += 1;
+      continue;
+    }
+
+    const cleanInvoice = sanitizeForFirestore(normalizedInvoice);
+    const searchMeta = buildSearchMetadata(normalizedInvoice);
+    await colRef.doc(desiredDocId).set({
+      ...cleanInvoice,
+      ...searchMeta,
+      userId: uid,
+      createdBy: data.createdBy || createdBy || 'Anonymous',
+      createdAt: data.createdAt || FieldValue.serverTimestamp(),
+      ...(data.updatedAt ? { updatedAt: data.updatedAt } : {}),
+    });
+    await legacyDoc.ref.delete();
+    migratedCount += 1;
+  }
+
+  return { accountDocId, migratedCount, skippedCount };
 }
 
 type StreamWithHeaders = PassThrough & { setHeader?: (key: string, val: string) => void };
