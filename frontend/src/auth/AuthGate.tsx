@@ -535,8 +535,10 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       setUser(u ? { displayName: u.displayName, email: u.email, photoURL: (u as any)?.photoURL || null } : null);
       setLoading(false);
       if (u) {
-        setEmailVerified((u as any)?.emailVerified ?? null);
-        if ((u as any)?.emailVerified) {
+        const verified = Boolean((u as any)?.emailVerified);
+        setEmailVerified(verified);
+        if (verified) {
+          setShowVerifyPrompt(false);
           if (location.pathname !== '/home') {
             setRedirecting(true);
             nav('/home', { replace: true });
@@ -545,6 +547,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           setShowVerifyPrompt(true);
         }
       } else {
+        setEmailVerified(null);
         setShowVerifyPrompt(false);
       }
     });
@@ -609,7 +612,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (showVerifyPrompt && emailVerified === false) {
+  if (showVerifyPrompt || emailVerified !== true) {
     return (
       <div className="auth-screen" aria-label="Verify your email">
         <div className="auth-card auth-verify-card" role="main">

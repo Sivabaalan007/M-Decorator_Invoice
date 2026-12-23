@@ -1,14 +1,18 @@
-import type { Invoice } from '@m-decorator/shared';
 import {
   initFirebaseAdmin,
   isAuthRequired,
   verifyBearerHeader,
   sanitizeInvoiceNumber,
-  parseInvoiceBody,
-  validateInvoicePayload,
+  parseAndValidateInvoiceBody,
   saveInvoiceToFirestore,
   renderPdfToBuffer,
 } from '../../src/firebaseAdmin.js';
+import {
+  SECURITY_RESPONSE_HEADERS,
+  buildCorsHeaders,
+  checkRateLimit,
+  extractClientIp,
+} from '../../src/security.js';
 
 interface NetlifyEvent {
   httpMethod: string;
@@ -16,21 +20,17 @@ interface NetlifyEvent {
   body: string | null;
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-};
-
 export const handler = async (event: NetlifyEvent) => {
+  const origin = event.headers.origin || event.headers.Origin;
+  const baseHeaders = {
+    ...SECURITY_RESPONSE_HEADERS,
+    ...buildCorsHeaders(origin, 'POST, OPTIONS', 'Content-Disposition'),
+  };
+
   if (event.httpMethod === 'OPTIONS') {
     return {
       statusCode: 204,
-      headers: {
-        ...CORS_HEADERS,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-        'Access-Control-Expose-Headers': 'Content-Disposition',
-        'Access-Control-Max-Age': '86400',
-      },
+      headers: baseHeaders,
       body: '',
     };
   }
@@ -38,7 +38,7 @@ export const handler = async (event: NetlifyEvent) => {
   if (event.httpMethod !== 'POST') {
     return {
       statusCode: 405,
-      headers: { ...CORS_HEADERS, Allow: 'POST, OPTIONS' },
+      headers: { ...baseHeaders, Allow: 'POST, OPTIONS' },
       body: JSON.stringify({ error: 'Method Not Allowed' }),
     };
   }
@@ -50,33 +50,56 @@ export const handler = async (event: NetlifyEvent) => {
     if ('error' in authResult) {
       return {
         statusCode: authResult.status,
-        headers: CORS_HEADERS,
+        headers: { ...baseHeaders, 'Content-Type': 'application/json' },
         body: JSON.stringify({ error: authResult.error }),
       };
     }
 
-    let invoice: Invoice;
-    let skipSave = false;
-    try {
-      const rawBody = event.body ? (JSON.parse(event.body) as unknown) : {};
-      ({ invoice, skipSave } = parseInvoiceBody(rawBody));
-    } catch {
+    const identity = authResult.user?.uid
+      ? `uid:${authResult.user.uid}`
+      : `ip:${extractClientIp(event.headers)}`;
+    const rateDecision = checkRateLimit(`netlify:pdf:${identity}`, 30, 60_000);
+    if (!rateDecision.allowed) {
       return {
-        statusCode: 400,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({ error: 'Failed to decode payload' }),
+        statusCode: 429,
+        headers: {
+          ...baseHeaders,
+          'Content-Type': 'application/json',
+          'Retry-After': String(rateDecision.retryAfterSeconds),
+        },
+        body: JSON.stringify({ error: 'Too many requests. Please try again shortly.' }),
       };
     }
 
-    const validationError = validateInvoicePayload(invoice);
-    if (validationError) {
-      return {
-        statusCode: 400,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({ error: validationError }),
-      };
+    let rawBody: unknown = {};
+    if (event.body) {
+      if (Buffer.byteLength(event.body, 'utf8') > 1_200_000) {
+        return {
+          statusCode: 413,
+          headers: { ...baseHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ error: 'Payload too large.' }),
+        };
+      }
+      try {
+        rawBody = JSON.parse(event.body) as unknown;
+      } catch {
+        return {
+          statusCode: 400,
+          headers: { ...baseHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ error: 'Failed to decode payload' }),
+        };
+      }
     }
 
+    const parsed = parseAndValidateInvoiceBody(rawBody);
+    if ('error' in parsed) {
+      return {
+        statusCode: 400,
+        headers: { ...baseHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: parsed.error }),
+      };
+    }
+    const { invoice, skipSave } = parsed;
     invoice.invoiceNumber = sanitizeInvoiceNumber(invoice.invoiceNumber);
 
     const user = authResult.user;
@@ -98,7 +121,7 @@ export const handler = async (event: NetlifyEvent) => {
     return {
       statusCode: 200,
       headers: {
-        ...CORS_HEADERS,
+        ...baseHeaders,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -114,7 +137,7 @@ export const handler = async (event: NetlifyEvent) => {
     console.error('Netlify generate-pdf failed:', (err as Error).message);
     return {
       statusCode: 500,
-      headers: CORS_HEADERS,
+      headers: { ...baseHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({ error: 'Internal Server Error' }),
     };
   }

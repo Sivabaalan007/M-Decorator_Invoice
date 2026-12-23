@@ -324,4 +324,4 @@ export function buildSwaggerDefinition(requireAuth: boolean) {
   };
 }
 
-export const swaggerDefinition = buildSwaggerDefinition(false);
+export const swaggerDefinition = buildSwaggerDefinition(true);

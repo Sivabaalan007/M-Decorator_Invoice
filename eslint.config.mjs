@@ -6,7 +6,7 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/.cache/**', '**/vite.config.ts'],
+    ignores: ['**/dist/**', '**/node_modules/**', '**/.cache/**', '**/vite.config.ts', 'backend/public/vendor/**'],
   },
   {
     languageOptions: {

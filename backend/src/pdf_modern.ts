@@ -258,17 +258,18 @@ export function generateInvoicePdfModern(res: any, invoice: Invoice) {
       return { name, type, qty };
     };
 
-    const groups: Record<string, any[]> = {};
+    const groups = new Map<string, any[]>();
     for (const it of invoice.items || []) {
       const desc = (it.description || (it.showHyphen ? '-' : '')).trim();
       const splitIdx = desc.indexOf(' - ');
       const cat = splitIdx > -1 ? desc.slice(0, splitIdx).trim() : 'Items';
       const itemText = splitIdx > -1 ? desc.slice(splitIdx + 3).trim() : desc;
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push({ ...it, text: itemText });
+      const list = groups.get(cat) ?? [];
+      list.push({ ...it, text: itemText });
+      groups.set(cat, list);
     }
 
-    for (const [cat, items] of Object.entries(groups)) {
+    for (const [cat, items] of groups.entries()) {
       if (y > pageHeight - PAGE_BOTTOM_RESERVE - 60) {
         flushHiddenBlock();
         doc.addPage();

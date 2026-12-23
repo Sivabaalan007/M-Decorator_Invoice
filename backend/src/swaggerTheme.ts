@@ -1289,12 +1289,50 @@ body {
 export interface RenderSwaggerPageOptions {
   specUrl: string;
   healthUrl: string;
-  spec?: Record<string, unknown>;
   swaggerCssHref: string;
   swaggerBundleSrc: string;
+  initScriptSrc: string;
   requireAuth: boolean;
   version?: string;
 }
+
+export const SWAGGER_INIT_JS = `(function () {
+  var root = document.getElementById('swagger');
+  function showError(message) {
+    if (!root) return;
+    root.textContent = '';
+    var box = document.createElement('div');
+    box.className = 'api-status api-status--error';
+    box.textContent = message;
+    root.appendChild(box);
+  }
+  if (typeof window.SwaggerUIBundle !== 'function') {
+    showError('Could not load Swagger UI assets. Open the raw OpenAPI JSON link above instead.');
+    return;
+  }
+  var specUrl = (root && root.getAttribute('data-spec-url')) || '/api-docs.json';
+  window.ui = window.SwaggerUIBundle({
+    url: specUrl,
+    dom_id: '#swagger',
+    deepLinking: true,
+    docExpansion: 'list',
+    defaultModelsExpandDepth: 1,
+    defaultModelExpandDepth: 2,
+    filter: true,
+    persistAuthorization: false,
+    displayRequestDuration: true,
+    tryItOutEnabled: true,
+    showCommonExtensions: true,
+    syntaxHighlight: {
+      activate: true,
+      theme: 'agate',
+    },
+    onFailure: function () {
+      showError('Could not load the OpenAPI specification. Try refreshing or open the raw JSON link.');
+    },
+  });
+})();
+`;
 
 function escapeHtml(value: string): string {
   return value
@@ -1308,10 +1346,6 @@ export function renderSwaggerPage(opts: RenderSwaggerPageOptions): string {
   const version = opts.version ?? '1.0.0';
   const authLabel = opts.requireAuth ? 'Auth: Bearer JWT required' : 'Auth: Optional (JWT for saves)';
   const authClass = opts.requireAuth ? 'api-chip api-chip--auth-required' : 'api-chip api-chip--auth-optional';
-  const inlineSpecJson = opts.spec ? JSON.stringify(opts.spec).replace(/</g, '\\u003c') : '';
-  const sourceConfig = opts.spec
-    ? `spec: ${inlineSpecJson},`
-    : `url: ${JSON.stringify(opts.specUrl)},`;
 
   return `<!doctype html>
 <html lang="en">
@@ -1359,7 +1393,7 @@ export function renderSwaggerPage(opts: RenderSwaggerPageOptions): string {
       </section>
 
       <main class="api-main">
-        <div id="swagger" aria-live="polite">
+        <div id="swagger" data-spec-url="${escapeHtml(opts.specUrl)}" aria-live="polite">
           <div class="api-status">Loading API reference…</div>
         </div>
       </main>
@@ -1373,43 +1407,7 @@ export function renderSwaggerPage(opts: RenderSwaggerPageOptions): string {
     </div>
 
     <script src="${escapeHtml(opts.swaggerBundleSrc)}"></script>
-    <script>
-      (function () {
-        var root = document.getElementById('swagger');
-        function showError(message) {
-          if (!root) return;
-          root.innerHTML = '';
-          var box = document.createElement('div');
-          box.className = 'api-status api-status--error';
-          box.textContent = message;
-          root.appendChild(box);
-        }
-        if (typeof window.SwaggerUIBundle !== 'function') {
-          showError('Could not load Swagger UI assets. Open the raw OpenAPI JSON link above instead.');
-          return;
-        }
-        window.ui = window.SwaggerUIBundle({
-          ${sourceConfig}
-          dom_id: '#swagger',
-          deepLinking: true,
-          docExpansion: 'list',
-          defaultModelsExpandDepth: 1,
-          defaultModelExpandDepth: 2,
-          filter: true,
-          persistAuthorization: true,
-          displayRequestDuration: true,
-          tryItOutEnabled: true,
-          showCommonExtensions: true,
-          syntaxHighlight: {
-            activate: true,
-            theme: 'agate',
-          },
-          onFailure: function () {
-            showError('Could not load the OpenAPI specification. Try refreshing or open the raw JSON link.');
-          },
-        });
-      })();
-    </script>
+    <script src="${escapeHtml(opts.initScriptSrc)}"></script>
   </body>
 </html>
 `;

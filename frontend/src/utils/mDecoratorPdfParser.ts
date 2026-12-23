@@ -11,9 +11,14 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export type { ParsedMDecoratorPdf, ParsedTemplateRow };
 
+const MAX_UPLOAD_PDF_BYTES = 15 * 1024 * 1024; // 15 MB cap
+
 export async function parseMDecoratorPdf(file: File): Promise<ParsedMDecoratorPdf> {
   if (!file) {
     throw new Error('Please select a PDF file.');
+  }
+  if (file.size > MAX_UPLOAD_PDF_BYTES) {
+    throw new Error('PDF file is too large (maximum 15 MB).');
   }
   const isPdfName = file.name.toLowerCase().endsWith('.pdf');
   const mime = (file.type || '').toLowerCase();

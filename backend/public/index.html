@@ -13,7 +13,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+    <link rel="stylesheet" href="./vendor/swagger-ui.css" />
     <style>/* Hallmark · redesign: api docs · genre: modern-minimal · tone: luxury
  * theme: custom "Brass & Ivory" (shared with frontend/src/styles/variables.css, anchor #C9A227)
  * paper: oklch(96% 0.013 85) warm ivory · accent: oklch(64% 0.135 82) brass gold
@@ -1320,12 +1320,12 @@ body {
         <div class="api-meta" aria-label="API details">
           <span class="api-chip">v1.0.0</span>
           <span class="api-chip">OpenAPI 3.0</span>
-          <span class="api-chip api-chip--auth-optional"><span class="api-chip__dot" aria-hidden="true"></span>Auth: Optional (JWT for saves)</span>
+          <span class="api-chip api-chip--auth-required"><span class="api-chip__dot" aria-hidden="true"></span>Auth: Bearer JWT required</span>
         </div>
       </section>
 
       <main class="api-main">
-        <div id="swagger" aria-live="polite">
+        <div id="swagger" data-spec-url="/.netlify/functions/swagger" aria-live="polite">
           <div class="api-status">Loading API reference…</div>
         </div>
       </main>
@@ -1338,43 +1338,7 @@ body {
       </footer>
     </div>
 
-    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
-    <script>
-      (function () {
-        var root = document.getElementById('swagger');
-        function showError(message) {
-          if (!root) return;
-          root.innerHTML = '';
-          var box = document.createElement('div');
-          box.className = 'api-status api-status--error';
-          box.textContent = message;
-          root.appendChild(box);
-        }
-        if (typeof window.SwaggerUIBundle !== 'function') {
-          showError('Could not load Swagger UI assets. Open the raw OpenAPI JSON link above instead.');
-          return;
-        }
-        window.ui = window.SwaggerUIBundle({
-          url: "/.netlify/functions/swagger",
-          dom_id: '#swagger',
-          deepLinking: true,
-          docExpansion: 'list',
-          defaultModelsExpandDepth: 1,
-          defaultModelExpandDepth: 2,
-          filter: true,
-          persistAuthorization: true,
-          displayRequestDuration: true,
-          tryItOutEnabled: true,
-          showCommonExtensions: true,
-          syntaxHighlight: {
-            activate: true,
-            theme: 'agate',
-          },
-          onFailure: function () {
-            showError('Could not load the OpenAPI specification. Try refreshing or open the raw JSON link.');
-          },
-        });
-      })();
-    </script>
+    <script src="./vendor/swagger-ui-bundle.js"></script>
+    <script src="./swagger-init.js"></script>
   </body>
 </html>

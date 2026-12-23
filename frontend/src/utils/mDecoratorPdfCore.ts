@@ -416,11 +416,17 @@ function verifyMDecoratorPdf(
   return { valid: true, isReceipt: false };
 }
 
+const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const MAX_PDF_PAGES = 50;
+
 export async function parseMDecoratorPdfBuffer(
   buffer: ArrayBuffer,
   fileName: string,
   loadPdf: (data: Uint8Array) => Promise<PdfDocumentLike>
 ): Promise<ParsedMDecoratorPdf> {
+  if (buffer.byteLength > MAX_PDF_BYTES) {
+    throw new Error('PDF file is too large (maximum 15 MB).');
+  }
   const bytes = new Uint8Array(buffer);
   const headerStr = String.fromCharCode(...bytes.slice(0, 5));
   if (headerStr !== '%PDF-') {
@@ -442,8 +448,9 @@ export async function parseMDecoratorPdfBuffer(
 
   const pageLinesList: PageLine[][] = [];
   const pageTexts: string[] = [];
+  const pageCount = Math.min(Math.max(0, Number(pdf.numPages) || 0), MAX_PDF_PAGES);
 
-  for (let p = 1; p <= pdf.numPages; p++) {
+  for (let p = 1; p <= pageCount; p++) {
     const page = await pdf.getPage(p);
     const textContent = await page.getTextContent();
     const lines = groupPageItemsIntoLines(textContent.items as any[]);
@@ -460,11 +467,12 @@ export async function parseMDecoratorPdfBuffer(
   const embedded = tryParseEmbeddedMetadata(metaInfo);
   if (embedded.items && embedded.items.length > 0) {
     const rows = embedded.items
-      .filter((it) => (it.d || '').trim().length > 0)
+      .filter((it) => Boolean(it) && typeof it.d === 'string' && it.d.trim().length > 0)
+      .slice(0, 500)
       .map((it, idx) =>
         buildTemplateRowFromParts(it.d, idx, {
-          quantity: it.q,
-          unitPrice: it.p,
+          quantity: typeof it.q === 'number' || typeof it.q === 'string' ? it.q : null,
+          unitPrice: typeof it.p === 'number' || typeof it.p === 'string' ? it.p : null,
         })
       );
     if (rows.length > 0) {

@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UseFormReset, UseFormWatch } from 'react-hook-form';
+import { auth } from '../auth/firebase';
 
-const DRAFT_KEY = 'mdecorator:invoice-draft:v1';
+const DRAFT_KEY_PREFIX = 'mdecorator:invoice-draft:v1';
 const SAVE_DEBOUNCE_MS = 1500;
+
+function getDraftStorageKey(): string {
+  const uid = auth?.currentUser?.uid;
+  return uid ? `${DRAFT_KEY_PREFIX}:${uid}` : DRAFT_KEY_PREFIX;
+}
 
 interface DraftEnvelope<T, P = unknown> {
   savedAt: string;
@@ -32,7 +38,7 @@ function hasMeaningfulContent(data: Record<string, any>, pkg?: unknown): boolean
 
 function readDraft<T, P>(): DraftEnvelope<T, P> | null {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(getDraftStorageKey());
     if (!raw) return null;
     const parsed = JSON.parse(raw) as DraftEnvelope<T, P>;
     if (!parsed?.data || !hasMeaningfulContent(parsed.data as Record<string, any>, parsed.pkg)) return null;
@@ -74,7 +80,7 @@ export function useDraftAutosave<T extends Record<string, any>, P = unknown>(
               data: values,
               ...(pkgRef.current !== undefined ? { pkg: pkgRef.current } : {}),
             };
-            localStorage.setItem(DRAFT_KEY, JSON.stringify(envelope));
+            localStorage.setItem(getDraftStorageKey(), JSON.stringify(envelope));
             setLastSavedAt(new Date());
           }
         } catch {
@@ -134,7 +140,8 @@ export function useDraftAutosave<T extends Record<string, any>, P = unknown>(
       timerRef.current = null;
     }
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(getDraftStorageKey());
+      localStorage.removeItem(DRAFT_KEY_PREFIX);
     } catch {
       // ignore
     }
@@ -147,7 +154,8 @@ export function useDraftAutosave<T extends Record<string, any>, P = unknown>(
       timerRef.current = null;
     }
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(getDraftStorageKey());
+      localStorage.removeItem(DRAFT_KEY_PREFIX);
     } catch {
       // ignore
     }

@@ -5,6 +5,12 @@ import {
   deleteInvoiceForUser,
   migrateLegacyInvoicesForUser,
 } from '../../src/firebaseAdmin.js';
+import {
+  SECURITY_RESPONSE_HEADERS,
+  buildCorsHeaders,
+  checkRateLimit,
+  extractClientIp,
+} from '../../src/security.js';
 
 interface NetlifyEvent {
   httpMethod: string;
@@ -13,20 +19,17 @@ interface NetlifyEvent {
   body?: string | null;
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-};
-
 export const handler = async (event: NetlifyEvent) => {
+  const origin = event.headers.origin || event.headers.Origin;
+  const baseHeaders = {
+    ...SECURITY_RESPONSE_HEADERS,
+    ...buildCorsHeaders(origin, 'GET, POST, DELETE, OPTIONS', ''),
+  };
+
   if (event.httpMethod === 'OPTIONS') {
     return {
       statusCode: 204,
-      headers: {
-        ...CORS_HEADERS,
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-        'Access-Control-Max-Age': '86400',
-      },
+      headers: baseHeaders,
       body: '',
     };
   }
@@ -34,7 +37,7 @@ export const handler = async (event: NetlifyEvent) => {
   if (event.httpMethod !== 'GET' && event.httpMethod !== 'POST' && event.httpMethod !== 'DELETE') {
     return {
       statusCode: 405,
-      headers: { ...CORS_HEADERS, Allow: 'GET, POST, DELETE, OPTIONS' },
+      headers: { ...baseHeaders, Allow: 'GET, POST, DELETE, OPTIONS' },
       body: JSON.stringify({ error: 'Method Not Allowed' }),
     };
   }
@@ -46,19 +49,36 @@ export const handler = async (event: NetlifyEvent) => {
     if ('error' in authResult) {
       return {
         statusCode: authResult.status,
-        headers: CORS_HEADERS,
+        headers: { ...baseHeaders, 'Content-Type': 'application/json' },
         body: JSON.stringify({ error: authResult.error }),
       };
     }
 
     const user = authResult.user!;
+    const isMigrate = event.httpMethod === 'POST' && event.queryStringParameters?.action === 'migrate';
+    const rateDecision = checkRateLimit(
+      `netlify:${isMigrate ? 'migrate' : 'invoices'}:uid:${user.uid}:${extractClientIp(event.headers)}`,
+      isMigrate ? 5 : 60,
+      60_000
+    );
+    if (!rateDecision.allowed) {
+      return {
+        statusCode: 429,
+        headers: {
+          ...baseHeaders,
+          'Content-Type': 'application/json',
+          'Retry-After': String(rateDecision.retryAfterSeconds),
+        },
+        body: JSON.stringify({ error: 'Too many requests. Please try again shortly.' }),
+      };
+    }
 
     if (event.httpMethod === 'POST') {
       const action = event.queryStringParameters?.action;
       if (action !== 'migrate') {
         return {
           statusCode: 400,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...baseHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify({ error: 'Unsupported action. Use ?action=migrate.' }),
         };
       }
@@ -70,7 +90,7 @@ export const handler = async (event: NetlifyEvent) => {
       );
       return {
         statusCode: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...baseHeaders, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ok: true, ...outcome }),
       };
     }
@@ -89,7 +109,7 @@ export const handler = async (event: NetlifyEvent) => {
       if (!docId || docId.includes('/')) {
         return {
           statusCode: 400,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...baseHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify({ error: 'Valid document id is required.' }),
         };
       }
@@ -103,20 +123,20 @@ export const handler = async (event: NetlifyEvent) => {
       if (outcome.forbidden) {
         return {
           statusCode: 403,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...baseHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify({ error: 'You do not have permission to delete this document.' }),
         };
       }
       if (!outcome.deleted) {
         return {
           statusCode: 404,
-          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          headers: { ...baseHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify({ error: 'Document not found.' }),
         };
       }
       return {
         statusCode: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...baseHeaders, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ok: true, id: docId }),
       };
     }
@@ -130,7 +150,7 @@ export const handler = async (event: NetlifyEvent) => {
     return {
       statusCode: 200,
       headers: {
-        ...CORS_HEADERS,
+        ...baseHeaders,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(invoices),
@@ -139,7 +159,7 @@ export const handler = async (event: NetlifyEvent) => {
     console.error('Netlify invoices failed:', (err as Error).message);
     return {
       statusCode: 500,
-      headers: CORS_HEADERS,
+      headers: { ...baseHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({ error: 'Internal Server Error' }),
     };
   }

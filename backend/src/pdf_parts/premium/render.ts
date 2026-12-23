@@ -674,16 +674,17 @@ function drawLineItemsTable(doc: Doc, theme: PdfTheme, invoice: Invoice, fonts: 
   };
 
   if (isQuote) {
-    const groups: Record<string, Array<{ text: string; showHyphen?: boolean }>> = {};
+    const groups = new Map<string, Array<{ text: string; showHyphen?: boolean }>>();
     for (const it of invoice.items || []) {
       const desc = (it.description || (it.showHyphen ? '-' : '')).trim();
       const splitIdx = desc.indexOf(' - ');
       const cat = splitIdx > -1 ? desc.slice(0, splitIdx).trim() : 'Items';
       const itemText = splitIdx > -1 ? desc.slice(splitIdx + 3).trim() : desc;
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push({ text: itemText, showHyphen: it.showHyphen });
+      const list = groups.get(cat) ?? [];
+      list.push({ text: itemText, showHyphen: it.showHyphen });
+      groups.set(cat, list);
     }
-    Object.entries(groups).forEach(([cat, items]) => {
+    Array.from(groups.entries()).forEach(([cat, items]) => {
       // Deduplicate identical items to prevent UI double-clicks from repeating identical rows
       const uniqueItems = items.filter(
         (item, index, self) =>

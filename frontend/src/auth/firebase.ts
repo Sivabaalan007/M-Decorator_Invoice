@@ -141,7 +141,27 @@ export function sendReset(email: string) {
   return sendPasswordResetEmail(auth, email, { url: window.location.origin + '/login' });
 }
 
+export function clearSavedDrafts() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const prefix = 'mdecorator:invoice-draft:v1';
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access failures.
+  }
+}
+
 export function signOutUser() {
+  clearSavedDrafts();
   if (!isFirebaseConfigured) return Promise.resolve();
   return signOut(auth);
 }

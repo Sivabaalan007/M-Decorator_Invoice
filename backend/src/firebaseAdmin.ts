@@ -9,9 +9,23 @@ import { generateInvoicePdfModern } from './pdf_modern.js';
 import { generateInvoicePdfPremium } from './pdf_premium.js';
 import { generatePackagePdf } from './pdf_parts/package.js';
 import { PREMIUM_THEMES, isPremiumThemeId } from './pdf_parts/premium/theme.js';
+import {
+  MAX_DECODED_JSON_BYTES,
+  MAX_ENCODED_PAYLOAD_CHARS,
+  validateAndNormalizeInvoice,
+} from './security.js';
 
 let cachedApp: App | undefined;
 const accountIdCache = new Map<string, string>();
+const MAX_ACCOUNT_CACHE_SIZE = 2000;
+
+function cacheAccountId(uid: string, docId: string) {
+  if (accountIdCache.size >= MAX_ACCOUNT_CACHE_SIZE && !accountIdCache.has(uid)) {
+    const oldestKey = accountIdCache.keys().next().value;
+    if (oldestKey !== undefined) accountIdCache.delete(oldestKey);
+  }
+  accountIdCache.set(uid, docId);
+}
 
 export type DocumentCategoryCollection = 'quotes' | 'invoices' | 'receipts' | 'packages';
 export const DOCUMENT_CATEGORIES: readonly DocumentCategoryCollection[] = [
@@ -65,10 +79,12 @@ export function initFirebaseAdmin(): App | undefined {
 }
 
 export function isAuthRequired(): boolean {
+  if (process.env.NODE_ENV === 'production') {
+    return true;
+  }
   const raw = String(process.env.REQUIRE_AUTH || '').trim().toLowerCase();
-  if (raw === 'true' || raw === '1') return true;
   if (raw === 'false' || raw === '0') return false;
-  return process.env.NODE_ENV === 'production' && Boolean(initFirebaseAdmin());
+  return true;
 }
 
 export type AuthVerifyResult =
@@ -77,7 +93,7 @@ export type AuthVerifyResult =
 
 /**
  * Verify a Firebase Bearer ID token from an Authorization header.
- * Rejects malformed/expired tokens whenever a token is supplied, even when auth is optional.
+ * Rejects malformed/expired/revoked tokens and unverified email accounts.
  */
 export async function verifyBearerHeader(authHeader: string | undefined, requireAuth: boolean): Promise<AuthVerifyResult> {
   const header = authHeader || '';
@@ -90,12 +106,14 @@ export async function verifyBearerHeader(authHeader: string | undefined, require
 
   const app = initFirebaseAdmin();
   if (!app && !getApps().length) {
-    if (requireAuth) return { ok: false, status: 500, error: 'Auth not configured on server' };
     return { ok: false, status: 500, error: 'Auth not configured on server' };
   }
 
   try {
     const decoded = await getAdminAuth().verifyIdToken(match[1], true);
+    if (decoded.email_verified !== true) {
+      return { ok: false, status: 403, error: 'Verified email address is required.' };
+    }
     return { ok: true, user: decoded };
   } catch {
     return { ok: false, status: 401, error: 'Invalid or expired token' };
@@ -304,35 +322,14 @@ export function buildSearchMetadata(invoice: Partial<Invoice>): Record<string, u
 }
 
 /**
- * Remove server-managed and computed index fields before persisting to Firestore.
+ * Allowlist and strip server-managed/computed fields before persisting to Firestore.
  */
 export function sanitizeForFirestore(invoice: Invoice): Record<string, unknown> {
-  const clone = { ...(invoice as unknown as Record<string, unknown>) };
-  const stripped = [
-    'id',
-    'createdAt',
-    'updatedAt',
-    'userId',
-    'createdBy',
-    'skipSave',
-    'isLegacyRecord',
-    'storageCategory',
-    'category',
-    'year',
-    'yearMonth',
-    'clientName',
-    'clientNameLower',
-    'clientPhone',
-    'eventLabel',
-    'themeLabel',
-    'effectiveAmount',
-    'itemCount',
-    'searchKeywords',
-  ];
-  for (const key of stripped) {
-    delete clone[key];
+  const validated = validateAndNormalizeInvoice(invoice);
+  if ('error' in validated) {
+    throw new Error(validated.error);
   }
-  return clone;
+  return { ...(validated.invoice as unknown as Record<string, unknown>) };
 }
 
 function stripInternalDbFields(data: Record<string, unknown>): Record<string, unknown> {
@@ -340,6 +337,13 @@ function stripInternalDbFields(data: Record<string, unknown>): Record<string, un
   delete clone.searchKeywords;
   delete clone.clientNameLower;
   return clone;
+}
+
+function isValidFirestoreDocSegment(docId: string): boolean {
+  if (!docId || docId.length > 256 || docId.includes('/') || docId.includes('\\')) return false;
+  if (docId === '.' || docId === '..') return false;
+  if (/^__.*__$/.test(docId)) return false;
+  return true;
 }
 
 function parseCompositeDocId(rawDocId: string):
@@ -353,7 +357,7 @@ function parseCompositeDocId(rawDocId: string):
   if (colonIdx > 0) {
     const prefix = trimmed.slice(0, colonIdx);
     const docId = trimmed.slice(colonIdx + 1).trim();
-    if (!docId || docId.includes('/')) return null;
+    if (!isValidFirestoreDocSegment(docId)) return null;
     if ((DOCUMENT_CATEGORIES as readonly string[]).includes(prefix)) {
       return { kind: 'organized', category: prefix as DocumentCategoryCollection, docId };
     }
@@ -361,6 +365,7 @@ function parseCompositeDocId(rawDocId: string):
       return { kind: 'legacy', docId };
     }
   }
+  if (!isValidFirestoreDocSegment(trimmed)) return null;
   return { kind: 'legacy', docId: trimmed };
 }
 
@@ -373,7 +378,7 @@ async function findExistingAccountDocId(uid: string): Promise<string | null> {
   if (snap.empty) return null;
 
   const docId = snap.docs[0].id;
-  accountIdCache.set(uid, docId);
+  cacheAccountId(uid, docId);
   return docId;
 }
 
@@ -420,16 +425,26 @@ export async function resolveAccountDocId(
       { merge: true }
     );
 
-  accountIdCache.set(uid, candidate);
+  cacheAccountId(uid, candidate);
   return candidate;
 }
 
 export function parseInvoiceBody(body: unknown): { invoice: Invoice; skipSave: boolean } {
-  const payload = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const payload = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
   const skipSave = Boolean(payload.skipSave);
 
   if (typeof payload.encodedPayload === 'string' && payload.encodedPayload.length > 0) {
-    const decoded = decodeURIComponent(Buffer.from(payload.encodedPayload, 'base64').toString('utf8'));
+    if (payload.encodedPayload.length > MAX_ENCODED_PAYLOAD_CHARS) {
+      throw new Error('Encoded payload exceeds maximum allowed size');
+    }
+    const decodedBytes = Buffer.from(payload.encodedPayload, 'base64');
+    if (decodedBytes.byteLength > MAX_DECODED_JSON_BYTES) {
+      throw new Error('Decoded payload exceeds maximum allowed size');
+    }
+    const decoded = decodeURIComponent(decodedBytes.toString('utf8'));
+    if (Buffer.byteLength(decoded, 'utf8') > MAX_DECODED_JSON_BYTES) {
+      throw new Error('Decoded payload exceeds maximum allowed size');
+    }
     const parsed = JSON.parse(decoded) as Invoice;
     return { invoice: parsed, skipSave };
   }
@@ -438,24 +453,25 @@ export function parseInvoiceBody(body: unknown): { invoice: Invoice; skipSave: b
 }
 
 export function validateInvoicePayload(invoice: Invoice): string | null {
-  if (!invoice?.invoiceDate || !invoice?.company?.name) {
-    return 'Invalid payload. Required: invoiceDate, company.name.';
-  }
+  const res = validateAndNormalizeInvoice(invoice);
+  return 'error' in res ? res.error : null;
+}
 
-  const docType = invoice.docType || 'invoice';
-  if (docType === 'invoice' || docType === 'quote') {
-    if (!Array.isArray(invoice.items) || invoice.items.length === 0) {
-      return 'Quote/Invoice require at least one line item.';
-    }
-  } else if (docType === 'receipt') {
-    const amt = invoice.payment?.amount;
-    const pdate = invoice.payment?.date;
-    if (typeof amt !== 'number' || Number.isNaN(amt) || !pdate) {
-      return 'Receipt requires payment.amount (number) and payment.date (ISO date).';
-    }
+export function parseAndValidateInvoiceBody(body: unknown):
+  | { ok: true; invoice: Invoice; skipSave: boolean }
+  | { ok: false; error: string } {
+  let rawInvoice: unknown;
+  let skipSave: boolean;
+  try {
+    ({ invoice: rawInvoice, skipSave } = parseInvoiceBody(body));
+  } catch {
+    return { ok: false, error: 'Failed to decode payload' };
   }
-
-  return null;
+  const res = validateAndNormalizeInvoice(rawInvoice);
+  if ('error' in res) {
+    return { ok: false, error: res.error };
+  }
+  return { ok: true, invoice: res.invoice, skipSave };
 }
 
 export async function saveInvoiceToFirestore(
@@ -590,6 +606,7 @@ export async function listInvoicesForUser(
   userEmail?: string | null,
   emailVerified = false
 ): Promise<Array<Record<string, unknown>>> {
+  const clampedMax = Math.min(Math.max(1, Math.floor(maxRows)), 500);
   initFirebaseAdmin();
   const db = getFirestore();
   const results: Array<Record<string, unknown>> = [];
@@ -598,7 +615,7 @@ export async function listInvoicesForUser(
   if (accountDocId) {
     const accountRef = db.collection('accounts').doc(accountDocId);
     const categorySnaps = await Promise.all(
-      DOCUMENT_CATEGORIES.map((cat) => accountRef.collection(cat).limit(maxRows).get())
+      DOCUMENT_CATEGORIES.map((cat) => accountRef.collection(cat).limit(clampedMax).get())
     );
     categorySnaps.forEach((snap, idx) => {
       const cat = DOCUMENT_CATEGORIES[idx];
@@ -616,7 +633,7 @@ export async function listInvoicesForUser(
     });
   }
 
-  const legacyDocs = await fetchOwnedLegacyDocs(uid, maxRows, userEmail, emailVerified);
+  const legacyDocs = await fetchOwnedLegacyDocs(uid, clampedMax, userEmail, emailVerified);
   for (const doc of legacyDocs) {
     const cleanData = stripInternalDbFields(doc.data());
     results.push({

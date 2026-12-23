@@ -84,14 +84,15 @@ export function renderQuote(res: Response, invoice: Invoice) {
     drawInfoCard(contentX, cardY, 'From', fromLines);
   }
 
-  const groups: Record<string, any[]> = {};
+  const groups = new Map<string, any[]>();
   for (const it of invoice.items || []) {
     const desc = (it.description || (it.showHyphen ? '-' : '')).trim();
     const splitIdx = desc.indexOf(' - ');
     const cat = splitIdx > -1 ? desc.slice(0, splitIdx).trim() : 'Items';
     const itemText = splitIdx > -1 ? desc.slice(splitIdx + 3).trim() : desc;
-    if (!groups[cat]) groups[cat] = [];
-    groups[cat].push({ text: itemText, showHyphen: it.showHyphen });
+    const list = groups.get(cat) ?? [];
+    list.push({ text: itemText, showHyphen: it.showHyphen });
+    groups.set(cat, list);
   }
 
   function parseParts(txt: string): { name: string; type: string; qty: number } {
@@ -126,7 +127,7 @@ export function renderQuote(res: Response, invoice: Invoice) {
   const qtyX = contentX + Math.floor(tableW * 0.86);
   const qtyW = contentX + tableW - qtyX - 12;
 
-  Object.entries(groups).forEach(([cat, items]) => {
+  Array.from(groups.entries()).forEach(([cat, items]) => {
     const uniqueItems = items.filter(
       (item, index, self) =>
         index === self.findIndex((t) => t.text === item.text && t.showHyphen === item.showHyphen)

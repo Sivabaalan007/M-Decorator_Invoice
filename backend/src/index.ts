@@ -11,8 +11,7 @@ import {
   isAuthRequired,
   verifyBearerHeader,
   sanitizeInvoiceNumber,
-  parseInvoiceBody,
-  validateInvoicePayload,
+  parseAndValidateInvoiceBody,
   saveInvoiceToFirestore,
   listInvoicesForUser,
   deleteInvoiceForUser,
@@ -20,32 +19,74 @@ import {
   renderPdfToBuffer,
 } from './firebaseAdmin.js';
 import { buildSwaggerDefinition } from './swagger.js';
-import { renderSwaggerPage } from './swaggerTheme.js';
+import { renderSwaggerPage, SWAGGER_INIT_JS } from './swaggerTheme.js';
+import {
+  SECURITY_RESPONSE_HEADERS,
+  checkRateLimit,
+  extractClientIp,
+  isOriginAllowed,
+} from './security.js';
 
 interface AuthenticatedRequest extends Request {
   user?: DecodedIdToken | null;
 }
 
 const app = express();
+app.disable('x-powered-by');
 const rawPort = process.env.PORT ? Number(process.env.PORT) : 5000;
 const PORT = Number.isInteger(rawPort) && rawPort >= 0 && rawPort < 65536 ? rawPort : 5000;
 
 initFirebaseAdmin();
 const REQUIRE_AUTH = isAuthRequired();
 
-const allowedOrigins = process.env.FRONTEND_URL
-  ? process.env.FRONTEND_URL.split(',').map((s) => s.trim()).filter(Boolean)
-  : '*';
+app.use((req: Request, res: Response, next: NextFunction) => {
+  for (const [k, v] of Object.entries(SECURITY_RESPONSE_HEADERS)) {
+    res.setHeader(k, v);
+  }
+  const proto = req.headers['x-forwarded-proto'];
+  if (process.env.NODE_ENV === 'production' && (req.secure || proto === 'https')) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  return next();
+});
 
 app.use(compression());
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin(origin, callback) {
+      if (isOriginAllowed(origin)) {
+        callback(null, true);
+      } else {
+        callback(null, false);
+      }
+    },
     exposedHeaders: ['Content-Disposition'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   })
 );
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '1mb' }));
+
+function createRateLimiter(bucket: string, limit: number, windowMs: number) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    const identity = req.user?.uid
+      ? `uid:${req.user.uid}`
+      : `ip:${extractClientIp(req.headers as Record<string, string | string[] | undefined>, req.ip)}`;
+    const decision = checkRateLimit(`${bucket}:${identity}`, limit, windowMs);
+    res.setHeader('RateLimit-Limit', String(decision.limit));
+    res.setHeader('RateLimit-Remaining', String(decision.remaining));
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
+    }
+    return next();
+  };
+}
+
+const preAuthIpLimit = createRateLimiter('preauth', 120, 60_000);
+const invoicesRateLimit = createRateLimiter('invoices', 60, 60_000);
+const migrateRateLimit = createRateLimiter('migrate', 5, 60_000);
+const pdfRateLimit = createRateLimiter('pdf', 30, 60_000);
 
 async function verifyBearerToken(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const result = await verifyBearerHeader(req.headers.authorization, REQUIRE_AUTH);
@@ -67,14 +108,25 @@ if (enableSwagger) {
   const swaggerHtml = renderSwaggerPage({
     specUrl: '/api-docs.json',
     healthUrl: '/health',
-    spec: swaggerSpec,
     swaggerCssHref: '/api-docs/swagger-ui.css',
     swaggerBundleSrc: '/api-docs/swagger-ui-bundle.js',
+    initScriptSrc: '/api-docs/swagger-init.js',
     requireAuth: REQUIRE_AUTH,
     version: '1.0.0',
   });
-  app.use('/api-docs', swaggerUi.serve);
-  app.get(['/api-docs', '/api-docs/'], (_req: Request, res: Response) => {
+  const setSwaggerHeaders = (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+    );
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    return next();
+  };
+  app.use('/api-docs', setSwaggerHeaders, swaggerUi.serve);
+  app.get('/api-docs/swagger-init.js', setSwaggerHeaders, (_req: Request, res: Response) => {
+    res.type('application/javascript').send(SWAGGER_INIT_JS);
+  });
+  app.get(['/api-docs', '/api-docs/'], setSwaggerHeaders, (_req: Request, res: Response) => {
     res.type('html').send(swaggerHtml);
   });
   app.get('/api-docs.json', (_req: Request, res: Response) => {
@@ -93,24 +145,30 @@ app.get('/health', (_req: Request, res: Response) => {
   res.json({ ok: true, uptime: process.uptime() });
 });
 
-app.get('/api/invoices', verifyBearerToken, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-  try {
-    const user = req.user;
-    if (!user) {
-      return res.json([]);
+app.get(
+  '/api/invoices',
+  preAuthIpLimit,
+  verifyBearerToken,
+  invoicesRateLimit,
+  async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ error: 'Authentication required to list invoices.' });
+      }
+      const invoices = await listInvoicesForUser(
+        user.uid,
+        500,
+        user.email || null,
+        Boolean(user.email_verified)
+      );
+      return res.json(invoices);
+    } catch (err) {
+      console.error('Failed to list invoices:', (err as Error).message);
+      return next(err);
     }
-    const invoices = await listInvoicesForUser(
-      user.uid,
-      500,
-      user.email || null,
-      Boolean(user.email_verified)
-    );
-    return res.json(invoices);
-  } catch (err) {
-    console.error('Failed to list invoices:', (err as Error).message);
-    return next(err);
   }
-});
+);
 
 async function handleMigrateInvoices(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
@@ -131,45 +189,51 @@ async function handleMigrateInvoices(req: AuthenticatedRequest, res: Response, n
   }
 }
 
-app.post('/api/invoices/migrate', verifyBearerToken, handleMigrateInvoices);
+app.post(
+  '/api/invoices/migrate',
+  preAuthIpLimit,
+  verifyBearerToken,
+  migrateRateLimit,
+  handleMigrateInvoices
+);
 
-app.post('/api/invoices', verifyBearerToken, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-  if (req.query.action === 'migrate') {
-    return handleMigrateInvoices(req, res, next);
+app.post(
+  '/api/invoices',
+  preAuthIpLimit,
+  verifyBearerToken,
+  async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    if (req.query.action === 'migrate') {
+      return migrateRateLimit(req, res, () => handleMigrateInvoices(req, res, next));
+    }
+    return invoicesRateLimit(req, res, async () => {
+      try {
+        const parsed = parseAndValidateInvoiceBody(req.body);
+        if (!parsed.ok) {
+          return res.status(400).json({ error: parsed.error });
+        }
+        const invoice: Invoice = parsed.invoice;
+        invoice.invoiceNumber = sanitizeInvoiceNumber(invoice.invoiceNumber);
+
+        const user = req.user;
+        if (!user) {
+          return res.status(401).json({ error: 'Authentication required to save invoices.' });
+        }
+
+        const docId = await saveInvoiceToFirestore(
+          user.uid,
+          user.email || user.name || 'Anonymous',
+          invoice,
+          user.email || null,
+          user.name || null
+        );
+        return res.json({ ok: true, id: docId, invoiceNumber: invoice.invoiceNumber });
+      } catch (err) {
+        console.error('Failed to save invoice:', (err as Error).message);
+        return next(err);
+      }
+    });
   }
-  try {
-    let invoice: Invoice;
-    try {
-      ({ invoice } = parseInvoiceBody(req.body));
-    } catch {
-      return res.status(400).json({ error: 'Failed to decode payload' });
-    }
-
-    const validationError = validateInvoicePayload(invoice);
-    if (validationError) {
-      return res.status(400).json({ error: validationError });
-    }
-
-    invoice.invoiceNumber = sanitizeInvoiceNumber(invoice.invoiceNumber);
-
-    const user = req.user;
-    if (!user) {
-      return res.status(401).json({ error: 'Authentication required to save invoices.' });
-    }
-
-    const docId = await saveInvoiceToFirestore(
-      user.uid,
-      user.email || user.name || 'Anonymous',
-      invoice,
-      user.email || null,
-      user.name || null
-    );
-    return res.json({ ok: true, id: docId, invoiceNumber: invoice.invoiceNumber });
-  } catch (err) {
-    console.error('Failed to save invoice:', (err as Error).message);
-    return next(err);
-  }
-});
+);
 
 async function handleDeleteInvoice(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
@@ -203,53 +267,51 @@ async function handleDeleteInvoice(req: AuthenticatedRequest, res: Response, nex
   }
 }
 
-app.delete('/api/invoices/:id', verifyBearerToken, handleDeleteInvoice);
-app.delete('/api/invoices', verifyBearerToken, handleDeleteInvoice);
+app.delete('/api/invoices/:id', preAuthIpLimit, verifyBearerToken, invoicesRateLimit, handleDeleteInvoice);
+app.delete('/api/invoices', preAuthIpLimit, verifyBearerToken, invoicesRateLimit, handleDeleteInvoice);
 
-app.post('/api/generate-pdf', verifyBearerToken, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-  try {
-    let invoice: Invoice;
-    let skipSave = false;
+app.post(
+  '/api/generate-pdf',
+  preAuthIpLimit,
+  verifyBearerToken,
+  pdfRateLimit,
+  async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
-      ({ invoice, skipSave } = parseInvoiceBody(req.body));
-    } catch {
-      return res.status(400).json({ error: 'Failed to decode payload' });
-    }
+      const parsed = parseAndValidateInvoiceBody(req.body);
+      if (!parsed.ok) {
+        return res.status(400).json({ error: parsed.error });
+      }
+      const { invoice, skipSave } = parsed;
+      invoice.invoiceNumber = sanitizeInvoiceNumber(invoice.invoiceNumber);
 
-    const validationError = validateInvoicePayload(invoice);
-    if (validationError) {
-      return res.status(400).json({ error: validationError });
-    }
+      const user = req.user;
+      if (user && !skipSave) {
+        // Save asynchronously so PDF generation is never delayed, while logging unexpected failures.
+        void saveInvoiceToFirestore(
+          user.uid,
+          user.email || user.name || 'Anonymous',
+          invoice,
+          user.email || null,
+          user.name || null
+        ).catch((dbErr) => {
+          console.error('Background Firestore invoice save failed:', (dbErr as Error).message);
+        });
+      }
 
-    invoice.invoiceNumber = sanitizeInvoiceNumber(invoice.invoiceNumber);
-
-    const user = req.user;
-    if (user && !skipSave) {
-      // Save asynchronously so PDF generation is never delayed, while logging unexpected failures.
-      void saveInvoiceToFirestore(
-        user.uid,
-        user.email || user.name || 'Anonymous',
-        invoice,
-        user.email || null,
-        user.name || null
-      ).catch((dbErr) => {
-        console.error('Background Firestore invoice save failed:', (dbErr as Error).message);
+      const { buffer, filename } = await renderPdfToBuffer(invoice);
+      return res.json({
+        ok: true,
+        key: invoice.invoiceNumber,
+        username: user?.email || user?.name || 'Guest',
+        time: new Date().toISOString(),
+        filename,
+        data: buffer.toString('base64'),
       });
+    } catch (err) {
+      return next(err);
     }
-
-    const { buffer, filename } = await renderPdfToBuffer(invoice);
-    return res.json({
-      ok: true,
-      key: invoice.invoiceNumber,
-      username: user?.email || user?.name || 'Guest',
-      time: new Date().toISOString(),
-      filename,
-      data: buffer.toString('base64'),
-    });
-  } catch (err) {
-    return next(err);
   }
-});
+);
 
 // Error handler
 app.use((_err: unknown, _req: Request, res: Response, _next: NextFunction) => {
