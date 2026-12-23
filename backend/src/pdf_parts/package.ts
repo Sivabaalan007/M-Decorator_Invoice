@@ -868,23 +868,38 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
 
   // --- Floating Bottom Card: Next Steps + Framed Gradient WhatsApp QR ---
   const customTerms = (invoice.terms || '').trim();
-  const nextSteps = [
-    'Review this proposal and let us know of any adjustments.',
-    'Confirm your booking by placing an advance payment.',
-    'Sit back and relax while we bring your vision to life.',
-  ];
+  const evtLabel =
+    invoice.eventType && Object.prototype.hasOwnProperty.call(EVENT_META, invoice.eventType)
+      ? EVENT_META[invoice.eventType].label.toLowerCase()
+      : 'celebration';
+  const nextSteps =
+    invoice.docType === 'invoice'
+      ? [
+          'Verify your confirmed package scope & event timings above.',
+          'Complete your booking or balance payment as scheduled.',
+          'Sit back while our crew delivers seamless setup & styling.',
+        ]
+      : [
+          'Review your curated package & share any custom touches.',
+          'Confirm your event date with an advance booking payment.',
+          'Relax with your family while our team crafts every detail.',
+        ];
   const thankLine = clientName
-    ? `Thank you, ${clientName} — we look forward to crafting your celebration.`
-    : 'Thank you — we look forward to crafting your celebration.';
+    ? `Thank you, ${clientName} — we look forward to styling your ${evtLabel}.`
+    : `Thank you — we look forward to styling your ${evtLabel}.`;
 
   const qrBoxW = qrBuffer ? 94 : 0;
   const textAreaW = qrBuffer ? contentW - qrBoxW - 32 : contentW - 24;
+  const stepHeights = nextSteps.map((step) =>
+    Math.max(11.2, doc.font(inter.fontRegular).fontSize(7.7).heightOfString(step, { width: textAreaW - 15 }) + 2.5)
+  );
+  const stepsTotalH = 12 + stepHeights.reduce((a, b) => a + b, 0) + 4;
   const termsH = customTerms
     ? doc.font(inter.fontRegular).fontSize(7.4).heightOfString(customTerms, { width: textAreaW }) + 14
     : 0;
   const thankH = doc.font(inter.fontSemiBold).fontSize(8).heightOfString(thankLine, { width: textAreaW }) + 4;
-  const leftTextBlockH = (invoice.docType === 'receipt' ? 28 + thankH : 58 + thankH) + termsH;
-  const qrMinH = qrBuffer ? 88 : 0;
+  const leftTextBlockH = 18 + (invoice.docType === 'receipt' ? 36 : stepsTotalH) + termsH + thankH;
+  const qrMinH = qrBuffer ? 90 : 0;
   const cardH = Math.max(leftTextBlockH, qrMinH);
 
   ensureSpace(cardH + 6);
@@ -893,7 +908,7 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
   doc.save();
   let ny = y + 9;
   if (invoice.docType !== 'receipt') {
-    doc.font(inter.fontBold).fontSize(7).fillColor(palette.subtle).text('NEXT STEPS', marginX + 14, ny, {
+    doc.font(inter.fontBold).fontSize(7).fillColor(palette.subtle).text('YOUR JOURNEY · NEXT STEPS', marginX + 14, ny, {
       characterSpacing: 0.9,
     });
     ny += 12;
@@ -907,9 +922,9 @@ export async function generatePackagePdf(res: Response, invoice: Invoice): Promi
       doc.font(inter.fontRegular).fontSize(7.7).fillColor(palette.muted).text(nextSteps[idx], marginX + 29, ny, {
         width: textAreaW - 15,
       });
-      ny += 11.2;
+      ny += stepHeights[idx];
     }
-    ny += 3;
+    ny += 4;
   } else {
     doc.font(inter.fontBold).fontSize(7).fillColor(palette.subtle).text('CONNECT ON WHATSAPP', marginX + 14, ny, {
       characterSpacing: 0.9,
